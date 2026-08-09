@@ -1,0 +1,73 @@
+#include "Pch.h"
+#include "ImGuiHelper.h"
+
+#include "imgui.h"
+#include "imgui_impl_win32.h"
+#include "imgui_impl_dx12.h"
+
+#include "Nectarine/RHI/Device.h"
+
+namespace ImGuiHelper {
+
+	static DescriptorHeap* sCbvSrvUavHeap = nullptr;
+
+	void Initialize(HWND inWindowHandle, Device* inDevice)
+	{
+		// Setup Dear ImGui context
+		IMGUI_CHECKVERSION();
+		ImGui::CreateContext();
+		ImGuiIO& io = ImGui::GetIO();
+		io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;     // Enable Keyboard Controls
+		io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;      // Enable Gamepad Controls
+		// io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;         // IF using Docking Branch
+
+		ImGui::StyleColorsDark();
+
+		// Setup Platform/Renderer backends
+		ImGui_ImplWin32_Init(inWindowHandle);
+
+		ImGui_ImplDX12_InitInfo init_info = {};
+		init_info.Device = inDevice->GetDevice();
+		init_info.CommandQueue = inDevice->GetGraphicsQueue()->GetQueue();
+		init_info.NumFramesInFlight = inDevice->GetFrameCount();
+		init_info.RTVFormat = inDevice->GetSwapChain()->cBackBufferFormat;
+
+		sCbvSrvUavHeap = inDevice->GetCbvSrvUavHeap();
+		init_info.SrvDescriptorHeap = sCbvSrvUavHeap->GetHeap();
+		init_info.SrvDescriptorAllocFn = []
+			(ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE* out_cpu_handle, D3D12_GPU_DESCRIPTOR_HANDLE* out_gpu_handle)
+			{
+				DescriptorAllocation descriptor = sCbvSrvUavHeap->Allocate();
+				*out_cpu_handle = descriptor.CPUHandle;
+				*out_gpu_handle = descriptor.GPUHandle;
+			};
+		init_info.SrvDescriptorFreeFn = []
+			(ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE cpu_handle, D3D12_GPU_DESCRIPTOR_HANDLE gpu_handle)
+			{
+				sCbvSrvUavHeap->Free(cpu_handle);
+			};
+
+		ImGui_ImplDX12_Init(&init_info);
+	}
+
+	void Shutdown()
+	{
+		ImGui_ImplDX12_Shutdown();
+		ImGui_ImplWin32_Shutdown();
+		ImGui::DestroyContext();
+	}
+
+	void BeginFrame()
+	{
+		ImGui_ImplDX12_NewFrame();
+		ImGui_ImplWin32_NewFrame();
+		ImGui::NewFrame();
+	}
+
+	void Render(ID3D12GraphicsCommandList* inCommandList)
+	{
+		ImGui::Render();
+		ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), inCommandList);
+	}
+
+}

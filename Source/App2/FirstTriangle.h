@@ -1,0 +1,104 @@
+#pragma once
+
+#include "Nectarine/Core/Application.h"
+#include "Nectarine/RHI/Buffer.h"
+#include "Nectarine/RHI/Texture.h"
+#include "UploadBuffer.h"
+#include "Nectarine/Graphics/Camera.h"
+#include "Nectarine/Graphics/PrimitiveGenerator.h"
+
+#include "../Shaders/SharedWithShaders.h"
+
+enum MainPass_RootParameters
+{
+	MainPass_ObjectCBV = 0,
+	MainPass_PassCBV,
+
+	NumMainPassRootParameters
+};
+
+struct ObjectConstants
+{
+	Matrix World = Matrix::Identity;
+};
+
+struct PassConstants
+{
+	Matrix ViewProj = Matrix::Identity;
+	Vector3 CameraPosition = Vector3::Zero;
+	uint32_t GridTexureSRV;
+	Vector3 AmbientLight = Vector3::Zero;
+	uint32_t NumLights = 0;
+
+	// For now, lights will be part of Pass Constants
+	static const uint32_t cMaxNumLights = 16;
+	SharedWithShaders::Light Lights[cMaxNumLights];
+};
+
+struct RenderItem
+{
+	// Any per-object constants
+	ObjectConstants ObjectCB;
+
+	// Data to correctly draw a submesh stored in MeshGeometry
+	SubmeshGeometry Submesh;
+};
+
+class FirstTriangleApp : public Application
+{
+public:
+	FirstTriangleApp();
+	~FirstTriangleApp();
+
+private:
+	void Initialize() override;
+	void Shutdown() override;
+
+	void Update() override;
+	void Render() override;
+
+	void AfterResize() override;
+
+	void CreateDepthBuffer(int inWidth, int inHeight);
+
+	void CreateShapeGeometry();
+	void CreateRenderItems();
+
+	PerspectiveCamera mCamera;
+	Ref<Texture> mTexture;
+
+	// Vertex and index buffer containing mesh geometries
+	Ref<Buffer> mVertexBuffer;
+	Ref<Buffer> mIndexBuffer;
+
+	// Map of submeshes contained in the GPU buffers
+	std::unordered_map<std::string, SubmeshGeometry> mSubmeshes;
+
+	// Container with all render items
+	std::vector<std::unique_ptr<RenderItem>> mAllRenderItems;
+
+	// Render items sorted by PSO
+	std::vector<RenderItem*> mOpaqueRenderItems;
+	std::vector<RenderItem*> mTransparentRenderItems;
+	
+	//==================================================
+
+	// Depth buffer is now managed by the client application
+	ComPtr<ID3D12Resource> mDepthBuffer;
+	DescriptorAllocation mDSV;
+
+	ComPtr<ID3D12RootSignature> mRootSignature;
+	ComPtr<ID3D12PipelineState> mPSOSolid;
+	ComPtr<ID3D12PipelineState> mPSOWireframe;
+
+	// Use solid or wireframe rendering
+	int mWireframe = 0;
+
+	ComPtr<ID3DBlob> mVSByteCode;
+	ComPtr<ID3DBlob> mPSByteCode;
+
+	PassConstants mPassConstants;
+
+	float mSunAzimuth = 0.0f;
+	float mSunElevation = 45.0f;
+};

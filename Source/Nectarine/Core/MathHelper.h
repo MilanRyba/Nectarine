@@ -1,0 +1,106 @@
+#pragma once
+
+#include "SimpleMath.h"
+
+using namespace DirectX::SimpleMath;
+
+namespace Math {
+
+	constexpr float PI = 3.14159265358979323846f;
+	constexpr float PI_Div_2 = 1.57079632679489661923f;
+	constexpr float PI2 = 6.28318530717958647692f;
+
+	template<typename T>
+	constexpr T Max(const T& inA, const T& inB)
+	{
+		return inA > inB ? inA : inB;
+	}
+
+	template<typename T>
+	constexpr T Min(const T& inA, const T& inB)
+	{
+		return inA < inB ? inA : inB;
+	}
+
+	template<typename T>
+	constexpr T Clamp(const T& inV, const T& inMin, const T& inMax)
+	{
+		return Max(Min(inV, inMax), inMin);
+	}
+
+	template<typename T>
+	bool IsPowerOf2(T inV)
+	{
+		return (inV & (inV - 1)) == 0;
+	}
+
+	// Shift the given value upwards if/as necessary to ensure it is aligned to the given number of bytes.
+	template<typename T>
+	T AlignUp(T inV, T inAlignment)
+	{
+		ASSERT(IsPowerOf2(inAlignment), "inAlignment is not a power of 2");
+		return (inV + (inAlignment - 1)) & ~(inAlignment - 1);
+	}
+
+	// Shift the given value downwards if/as necessary to ensure it is aligned to the given number of bytes.
+	template<typename T>
+	T AlignDown(T inV, T inAlignment)
+	{
+		ASSERT(IsPowerOf2(inAlignment), "inAlignment is not a power of 2");
+		return inV & ~(inAlignment - 1);
+	}
+
+	uint32_t NumberOfMipmapLevels(uint32_t inWidth, uint32_t inHeight);
+
+	Matrix CreatePerspectiveMatrix(float inFOV, float inAspectRatio, float inNearPlane, float inFarPlane);
+	Matrix CreateOrthographicMatrix(float inWidth, float inHeight, float inNearPlane, float inFarPlane);
+	Matrix CreateOrthographicOffCenterMatrix(float inLeft, float inRight, float inBottom, float inTop, float inNearPlane, float inFarPlane);
+
+	Matrix CreateLookAtMatrix(const Vector3& inPosition, const Vector3& inTarget, const Vector3& inUp);
+	Matrix CreateLookToMatrix(const Vector3& inPosition, const Vector3& inDirection, const Vector3& inUp);
+
+	/// Inverse 4x4 matrix that only contains translation and rotation
+	/// @param inMat The matrix to be inversed
+	/// @return The inversed matrix
+	Matrix InversedTranslationRotation(const Matrix& inMat);
+
+	/// Convert angle in radians to the range [-PI, PI]
+	inline float ModAngle(float inAngle)
+	{
+		// Normalize the range from 0.0 to (PI * 2)
+		inAngle += PI;
+
+		float temp = std::fabs(inAngle);
+		temp = temp - (PI2 * static_cast<float>(static_cast<int32_t>(temp / PI2)));
+
+		// Restore the number to the range of -PI to PI
+		temp -= PI;
+
+		if (inAngle < 0.0f)
+			temp = -temp;
+
+		return temp;
+	}
+
+	inline Vector2 CartesianToSpherical(const Vector3& inXYZ)
+	{
+		float elevation = DirectX::XMScalarASin(inXYZ.y);
+
+		float azimuth = Vector2(DirectX::XMVectorATan2(Vector2(inXYZ.z), Vector2(inXYZ.x))).x;
+		if (azimuth < 0.0f)
+			azimuth = PI2 + azimuth;
+
+		return Vector2(azimuth, elevation);
+	}
+
+	inline Vector3 SphericalToCartesian(float inAzimuth, float inElevation)
+	{
+		using namespace DirectX;
+
+		Vector3 xyz;
+		xyz.x = XMScalarCos(inAzimuth) * XMScalarCos(inElevation);
+		xyz.y = XMScalarSin(inElevation);
+		xyz.z = XMScalarSin(inAzimuth) * XMScalarCos(inElevation);
+		return xyz;
+	}
+}

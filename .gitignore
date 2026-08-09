@@ -1,0 +1,9 @@
+.vs/
+
+*.vcxproj
+*.filters
+*.user
+*.sln
+
+Build
+
