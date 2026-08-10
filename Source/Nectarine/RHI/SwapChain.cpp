@@ -22,13 +22,13 @@ void SwapChain::Resize(uint32_t inWidth, uint32_t inHeight)
             mBackBuffers[i].Reset();
         }
 
-        FatalErrorIfFailed(mSwapChain->ResizeBuffers(mNumFrames, inWidth, inHeight, cBackBufferFormat, 0));
+        NCR_DX12(mSwapChain->ResizeBuffers(mNumFrames, inWidth, inHeight, cBackBufferFormat, 0));
 
         mCurrentBackBufferIdx = mSwapChain->GetCurrentBackBufferIndex();
 
         for (uint32_t i = 0; i < mNumFrames; i++)
         {
-            FatalErrorIfFailed(mSwapChain->GetBuffer(i, IID_PPV_ARGS(&mBackBuffers[i])));
+            NCR_DX12(mSwapChain->GetBuffer(i, IID_PPV_ARGS(&mBackBuffers[i])));
 
             mRenderTargetViews[i] = rtv_heap->Allocate();
             mDevice->GetDevice()->CreateRenderTargetView(mBackBuffers[i].Get(), nullptr, mRenderTargetViews[i].CPUHandle);
@@ -38,7 +38,7 @@ void SwapChain::Resize(uint32_t inWidth, uint32_t inHeight)
 
 void SwapChain::Present()
 {
-    FatalErrorIfFailed(mSwapChain->Present(0, 0));
+    NCR_DX12(mSwapChain->Present(0, 0));
     mCurrentBackBufferIdx = mSwapChain->GetCurrentBackBufferIndex();
 }
 
@@ -70,12 +70,12 @@ void SwapChain::RecreateSwapChain()
     CommandQueue* graphics_queue = mDevice->GetGraphicsQueue();
 
     ComPtr<IDXGISwapChain1> swap_chain;
-    FatalErrorIfFailed(mDevice->GetFactory()->CreateSwapChainForHwnd(
+    NCR_DX12(mDevice->GetFactory()->CreateSwapChainForHwnd(
         graphics_queue->GetQueue(), mhWnd, &desc, &fs_desc, nullptr, &swap_chain));
-    FatalErrorIfFailed(swap_chain.As(&mSwapChain));
+    NCR_DX12(swap_chain.As(&mSwapChain));
 
     // Disable full screen transitions
-    FatalErrorIfFailed(mDevice->GetFactory()->MakeWindowAssociation(mhWnd, DXGI_MWA_NO_ALT_ENTER));
+    NCR_DX12(mDevice->GetFactory()->MakeWindowAssociation(mhWnd, DXGI_MWA_NO_ALT_ENTER));
 
     mWidth = 0;
     mHeight = 0;

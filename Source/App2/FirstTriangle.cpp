@@ -62,9 +62,9 @@ void FirstTriangleApp::Initialize()
 
 		if (error_blob)
 			NCR_ERROR((char*)error_blob->GetBufferPointer());
-		FatalErrorIfFailed(hr);
+		NCR_DX12(hr);
 
-		FatalErrorIfFailed(device->CreateRootSignature(
+		NCR_DX12(device->CreateRootSignature(
 			0, serialized_root_sig->GetBufferPointer(), serialized_root_sig->GetBufferSize(), IID_PPV_ARGS(&mRootSignature)));
 	}
 
@@ -101,12 +101,12 @@ void FirstTriangleApp::Initialize()
 		desc.SampleDesc.Count = 1;
 		desc.SampleDesc.Quality = 0;
 		desc.DSVFormat = DXGI_FORMAT_D32_FLOAT;
-		FatalErrorIfFailed(device->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&mPSOSolid)));
-		FatalErrorIfFailed(mPSOSolid->SetName(L"Pipeline State Opaque"));
+		NCR_DX12(device->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&mPSOSolid)));
+		NCR_DX12(mPSOSolid->SetName(L"Pipeline State Opaque"));
 
 		desc.RasterizerState.FillMode = D3D12_FILL_MODE_WIREFRAME;
-		FatalErrorIfFailed(device->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&mPSOWireframe)));
-		FatalErrorIfFailed(mPSOSolid->SetName(L"Pipeline State Wireframe"));
+		NCR_DX12(device->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&mPSOWireframe)));
+		NCR_DX12(mPSOSolid->SetName(L"Pipeline State Wireframe"));
 	}
 
 	// TODO: This should be done by the internal application
@@ -247,7 +247,7 @@ void FirstTriangleApp::CreateDepthBuffer(int inWidth, int inHeight)
 
 	D3D12_HEAP_PROPERTIES heap_props = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
 	ID3D12Device* device = mDevice->GetDevice();
-	FatalErrorIfFailed(device->CreateCommittedResource(&heap_props, D3D12_HEAP_FLAG_NONE, &depth_desc,
+	NCR_DX12(device->CreateCommittedResource(&heap_props, D3D12_HEAP_FLAG_NONE, &depth_desc,
 		D3D12_RESOURCE_STATE_DEPTH_WRITE, &opt_clear, IID_PPV_ARGS(&mDepthBuffer)));
 	mDepthBuffer->SetName(L"Main Depth Buffer");
 

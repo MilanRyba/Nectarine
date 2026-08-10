@@ -22,8 +22,6 @@ using IDXGISwapChainX = IDXGISwapChain3;
 
 #include "Nectarine/Core/Core.h"
 #include "Nectarine/Core/Logger.h"
-
-#include "Nectarine/Core/Log.h"
 #include "Nectarine/Core/StringTools.h"
 #include "Nectarine/Core/IssueReporting.h"
 #include "Nectarine/Core/MathHelper.h"

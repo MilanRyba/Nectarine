@@ -1,56 +1,70 @@
 #pragma once
 
-#if defined(_DEBUG) && !defined(ENABLE_ASSERTS)
-	#define ENABLE_ASSERTS
+#include "Logger.h"
+
+#if defined(NCR_DEBUG) && !defined(ENABLE_ASSERTS)
+	#define NCR_ENABLE_ASSERTS
 #endif
 
-#ifdef ENABLE_ASSERTS
-	inline bool AssertFailed(const char* inExpression, const char* inMessage, const char* inFile, uint32_t inLine)
+#ifdef NCR_ENABLE_ASSERTS
+	inline void AssertFailed(const char* inExpression, const char* inMessage, const char* inFile, uint32_t inLine)
 	{
-		// Trace("%s (%d): Assert Failed: %s", inFile, inLine, inMessage != nullptr ? inMessage : inExpression);
-		return true;
+		NCR_ERROR("{}, ({}): Assert Failed: {}", inFile, inLine, inMessage != nullptr ? inMessage : inExpression);
 	}
 	
-	inline bool AssertFailedParamHelper(const char* inExpression, const char* inFile, uint32_t inLine)
+	inline void AssertFailedParamHelper(const char* inExpression, const char* inFile, uint32_t inLine)
 	{
 		return AssertFailed(inExpression, nullptr, inFile, inLine);
 	}
 	
-	inline bool AssertFailedParamHelper(const char* inExpression, const char* inFile, uint32_t inLine, const char* inMessage)
+	inline void AssertFailedParamHelper(const char* inExpression, const char* inFile, uint32_t inLine, const char* inMessage)
 	{
-		return AssertFailed(inExpression, inMessage, inFile, inLine);
+		AssertFailed(inExpression, inMessage, inFile, inLine);
 	}
 
-	#define ASSERT(inExpression, ...) \
+	#define NCR_ASSERT(inExpression, ...) \
 		do \
 		{ \
-			if (!(inExpression) && AssertFailedParamHelper(#inExpression, __FILE__, __LINE__, ##__VA_ARGS__)) \
+			if (!(inExpression)) \
 			{ \
+				AssertFailedParamHelper(#inExpression, __FILE__, __LINE__, ##__VA_ARGS__); \
 				__debugbreak(); \
 			} \
 		} while(false)
 
-	#define VERIFY(inExpression, inValidation) \
+	inline std::string GetWin32ErrorString(DWORD inErrorCode)
+	{
+		char error_string[MAX_PATH];
+		FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM, 0, inErrorCode, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), error_string, MAX_PATH, NULL);
+		std::string message = "Win32 Error: ";
+		message += error_string;
+		return message;
+	}
+
+	#define NCR_WIN32(inExpression, ...) \
+		do \
+		{\
+			BOOL res = inExpression; \
+			NCR_ASSERT(res != 0, GetWin32ErrorString(GetLastError()).c_str()); \
+		} while (false)
+
+
+	#define NCR_DX12(inDX12Function) \
 		do \
 		{ \
-			if (!((inExpression) inValidation)) \
+			HRESULT _hr = inDX12Function; \
+			if (FAILED(_hr)) \
 			{ \
+				std::string message = std::system_category().message(_hr); \
+				AssertFailedParamHelper(nullptr, __FILE__, __LINE__, message.c_str()); \
 				__debugbreak(); \
 			} \
-		} while(false)
-
-#define gVerify(expression, validation, ...)													\
-	do																							\
-	{																							\
-		if(!((expression) validation))															\
-		{																						\
-			__debugbreak();																		\
-		}																						\
-	} while(0)
+		} while (false)
 #else
-	#define ASSERT(inExpression, ...) ((void)0)
-	#define VERIFY(inExpression, inValidation) (inExpression)
+	#define NCR_ASSERT(inExpression, ...) ((void)0)
+	#define NCR_WIN32(inExpression, ...) (inExpression)
+	#define NCR_DX12(inDX12Function) (inDX12Function)
 #endif
 
-#define UNREACHABLE_POINT ASSERT(false, "Should not have reached this point!")
+#define UNREACHABLE_POINT NCR_ASSERT(false, "Should not have reached this point!")
 

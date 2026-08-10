@@ -66,6 +66,12 @@ solution (SOLUTION_NAME)
 			(SOURCE_DIR .. "**.c"),
         }
 
+        filter "configurations:Debug"
+            defines { "NCR_DEBUG" }
+        filter "configurations:Release"
+            defines { "NCR_RELEASE" }
+        filter {}
+
         filter ("files:" .. THIRD_PARTY_DIR .. "**")
             enablepch "Off"
             warnings "Off"
@@ -74,16 +80,10 @@ solution (SOLUTION_NAME)
         includedirs {
             "$(SolutionDir)" .. THIRD_PARTY_DIR .. "D3D12/include",
             "$(SolutionDir)" .. THIRD_PARTY_DIR .. "DirectXMath/include",
-            "$(SolutionDir)" .. THIRD_PARTY_DIR .. "SimpleMath",
             "$(SolutionDir)" .. THIRD_PARTY_DIR .. "DirectXTex/Include",
         }
 
-        files {
-            (THIRD_PARTY_DIR .. "SimpleMath/*.cpp"),
-            (THIRD_PARTY_DIR .. "SimpleMath/*.h"),
-            (THIRD_PARTY_DIR .. "SimpleMath/*.inl"),
-        }
-
+        compileThirdPartyLibrary("SimpleMath")
         compileThirdPartyLibrary("ImGui")
 
         links {

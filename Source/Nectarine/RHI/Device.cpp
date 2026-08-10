@@ -22,7 +22,7 @@ Device::Device(Window* inWindow)
 #endif
 
     // Create DXGI Factory
-    FatalErrorIfFailed(CreateDXGIFactory1(IID_PPV_ARGS(&mDXGIFactory)));
+    NCR_DX12(CreateDXGIFactory1(IID_PPV_ARGS(&mDXGIFactory)));
 
     // Find adapter
     ComPtr<IDXGIAdapter1> adapter;
@@ -67,7 +67,9 @@ Device::Device(Window* inWindow)
     }
 
     // Check if we managed to obtain a device
-    FatalErrorIfFailed(result);
+    NCR_DX12(result);
+
+    mGraphicsCapabilities.Initialize(this);
 
     mGraphicsQueue = new CommandQueue(mDevice.Get(), D3D12_COMMAND_LIST_TYPE_DIRECT);
     mComputeQueue = new CommandQueue(mDevice.Get(), D3D12_COMMAND_LIST_TYPE_COMPUTE);
@@ -134,7 +136,7 @@ CommandContext* Device::AllocateCommandContext(D3D12_COMMAND_LIST_TYPE inType)
         if (mContextFreeList[type_idx].empty())
         {
             ComPtr<ID3D12CommandList> list;
-            FatalErrorIfFailed(mDevice->CreateCommandList1(0, inType, D3D12_COMMAND_LIST_FLAG_NONE, IID_PPV_ARGS(&list)));
+            NCR_DX12(mDevice->CreateCommandList1(0, inType, D3D12_COMMAND_LIST_FLAG_NONE, IID_PPV_ARGS(&list)));
             // FatalErrorIfFailed(list->SetName(std::format(L"Pooled {} Command List {}",
             //     DX12::CommandListTypeToString(inType), mContextPool[type_idx].size()).c_str()));
             context = mContextPool[type_idx].emplace_back(new CommandContext(this, list, inType, mTempBufferManager));
@@ -162,7 +164,7 @@ ComPtr<ID3D12CommandAllocator> Device::AllocateCommandAllocator(D3D12_COMMAND_LI
     auto CreateAllocator = [this, inType]()
         {
             ComPtr<ID3D12CommandAllocator> allocator;
-            FatalErrorIfFailed(mDevice->CreateCommandAllocator(inType, IID_PPV_ARGS(&allocator)));
+            NCR_DX12(mDevice->CreateCommandAllocator(inType, IID_PPV_ARGS(&allocator)));
             // FatalErrorIfFailed(allocator->SetName(std::format(L"Pooled Allocator {} - {}", 0, DX12::CommandListTypeToString(inType)).c_str()));
             return allocator;
         };
@@ -171,7 +173,7 @@ ComPtr<ID3D12CommandAllocator> Device::AllocateCommandAllocator(D3D12_COMMAND_LI
     ComPtr<ID3D12CommandAllocator> allocator = mCommandAllocatorPool[type_idx].Allocate(CreateAllocator);
 
     // Re-use the memory that is associated with the command allocator
-    FatalErrorIfFailed(allocator->Reset());
+    NCR_DX12(allocator->Reset());
 
     return allocator;
 }
@@ -184,7 +186,7 @@ void Device::FreeCommandAllocator(ComPtr<ID3D12CommandAllocator>& inAllocator, D
 
 Ref<Texture> Device::CreateTexture(const TextureSettings& inSettings, const char* inName, std::span<D3D12_SUBRESOURCE_DATA> inInitData)
 {
-    ASSERT(EnumHasAllFlags(inSettings.Flags, ETextureFlags::RenderTarget | ETextureFlags::DepthStencil) == false);
+    NCR_ASSERT(EnumHasAllFlags(inSettings.Flags, ETextureFlags::RenderTarget | ETextureFlags::DepthStencil) == false);
 
     D3D12_RESOURCE_DESC desc = DX12::GetResourceDesc(inSettings);
     D3D12_HEAP_TYPE heap_type = D3D12_HEAP_TYPE_DEFAULT;
@@ -202,7 +204,7 @@ Ref<Texture> Device::CreateTexture(const TextureSettings& inSettings, const char
     {
         initial_state = D3D12_RESOURCE_STATE_RENDER_TARGET;
 
-        ASSERT(inSettings.ClearValue.Type == TextureClearValue::EClearValueType::Color);
+        NCR_ASSERT(inSettings.ClearValue.Type == TextureClearValue::EClearValueType::Color);
         memcpy(clear_value.Color, &inSettings.ClearValue.Color, sizeof(Color));
         clear_ptr = &clear_value;
     }
@@ -211,7 +213,7 @@ Ref<Texture> Device::CreateTexture(const TextureSettings& inSettings, const char
     {
         initial_state = D3D12_RESOURCE_STATE_DEPTH_WRITE;
 
-        ASSERT(inSettings.ClearValue.Type == TextureClearValue::EClearValueType::DepthStencil);
+        NCR_ASSERT(inSettings.ClearValue.Type == TextureClearValue::EClearValueType::DepthStencil);
         clear_value.DepthStencil.Depth = inSettings.ClearValue.DepthStencil.Depth;
         clear_value.DepthStencil.Stencil = inSettings.ClearValue.DepthStencil.Stencil;
         clear_ptr = &clear_value;
@@ -219,8 +221,8 @@ Ref<Texture> Device::CreateTexture(const TextureSettings& inSettings, const char
 
     ID3D12ResourceX* resource;
     D3D12_HEAP_PROPERTIES heap_props = CD3DX12_HEAP_PROPERTIES(heap_type);
-    FatalErrorIfFailed(mDevice->CreateCommittedResource(&heap_props, D3D12_HEAP_FLAG_NONE, &desc, initial_state, clear_ptr, IID_PPV_ARGS(&resource)));
-    FatalErrorIfFailed(resource->SetName(TO_WSTRING(inName)));
+    NCR_DX12(mDevice->CreateCommittedResource(&heap_props, D3D12_HEAP_FLAG_NONE, &desc, initial_state, clear_ptr, IID_PPV_ARGS(&resource)));
+    NCR_DX12(resource->SetName(TO_WSTRING(inName)));
 
     Ref<Texture> texture = new Texture(this, resource, inSettings);
 
@@ -232,7 +234,7 @@ Ref<Texture> Device::CreateTexture(const TextureSettings& inSettings, const char
         uint64_t* row_sizes = (uint64_t*)_alloca(sizeof(uint64_t) * inInitData.size());
 
         uint64_t total_mem_size = 0;
-        mDevice->GetCopyableFootprints(&desc, 0, inInitData.size(), 0, layouts, num_rows, row_sizes, &total_mem_size);
+        mDevice->GetCopyableFootprints(&desc, 0, (uint32_t)inInitData.size(), 0, layouts, num_rows, row_sizes, &total_mem_size);
 
         RingBufferAllocation allocation = mUploadRingBuffer->Allocate(total_mem_size);
 
@@ -312,8 +314,7 @@ Ref<Texture> Device::CreateTexture(const TextureSettings& inSettings, const char
 Ref<Texture> Device::CreateTextureFromFile(const char* inFileName, const char* inName, bool inSRGB)
 {
     std::filesystem::path file(inFileName);
-    if (!std::filesystem::exists(file))
-        FatalError("File '%s' does not exist.", inFileName);
+    NCR_ASSERT(std::filesystem::exists(file), "File does not exist.");
 
     // TODO: Check that the texture is not already loaded.
     // This is more of a asset manager thing and I don't know if it fits into Nectarine
@@ -322,16 +323,16 @@ Ref<Texture> Device::CreateTextureFromFile(const char* inFileName, const char* i
     
     if (file.extension() == ".dds")
     {
-        FatalErrorIfFailed(DirectX::LoadFromDDSFile(file.c_str(), DirectX::DDS_FLAGS_NONE, nullptr, image));
+        NCR_DX12(DirectX::LoadFromDDSFile(file.c_str(), DirectX::DDS_FLAGS_NONE, nullptr, image));
     }
     else if (file.extension() == ".tga")
     {
-        FatalErrorIfFailed(DirectX::LoadFromTGAFile(file.c_str(), nullptr, image));
+        NCR_DX12(DirectX::LoadFromTGAFile(file.c_str(), nullptr, image));
         // TODO: Apparently you can generate mip maps
     }
     else
     {
-        FatalErrorIfFailed(DirectX::LoadFromWICFile(file.c_str(), DirectX::WIC_FLAGS_IGNORE_SRGB, nullptr, image));
+        NCR_DX12(DirectX::LoadFromWICFile(file.c_str(), DirectX::WIC_FLAGS_IGNORE_SRGB, nullptr, image));
         // TODO: Apparently you can generate mip maps
     }
 
@@ -384,14 +385,14 @@ Ref<Buffer> Device::CreateBuffer(const BufferSettings& inSettings, const char* i
     // Create resource
     ID3D12ResourceX* resource;
     D3D12_HEAP_PROPERTIES heap_props = CD3DX12_HEAP_PROPERTIES(heap_type);
-    FatalErrorIfFailed(mDevice->CreateCommittedResource(&heap_props, D3D12_HEAP_FLAG_NONE, &desc, initial_state, nullptr, IID_PPV_ARGS(&resource)));
-    FatalErrorIfFailed(resource->SetName(TO_WSTRING(inName)));
+    NCR_DX12(mDevice->CreateCommittedResource(&heap_props, D3D12_HEAP_FLAG_NONE, &desc, initial_state, nullptr, IID_PPV_ARGS(&resource)));
+    NCR_DX12(resource->SetName(TO_WSTRING(inName)));
 
     Ref<Buffer> buffer = new Buffer(this, resource, inSettings);
 
     if (EnumHasAllFlags(inSettings.Flags, EBufferFlags::Upload))
     {
-        FatalErrorIfFailed(resource->Map(0, nullptr, reinterpret_cast<void**>(&buffer->mMappedData)));
+        NCR_DX12(resource->Map(0, nullptr, reinterpret_cast<void**>(&buffer->mMappedData)));
     }
 
     // TODO: Create SRV and UAV
@@ -433,7 +434,7 @@ ComPtr<ID3DBlob> Device::CompileShader(const std::wstring& inFilename, const D3D
     if (errors)
         NCR_INFO((char*)errors->GetBufferPointer());
 
-    FatalErrorIfFailed(hr);
+    NCR_DX12(hr);
 
     return byte_code;
 }
@@ -494,7 +495,7 @@ Device::DeferredReleaseQueue::~DeferredReleaseQueue()
 {
     GetDevice()->WaitForGPU();
     CollectGarbage();
-    ASSERT(mReleaseQueue.empty());
+    NCR_ASSERT(mReleaseQueue.empty());
 }
 
 void Device::DeferredReleaseQueue::EnqueueObject(ID3D12Object* inObject, Fence* inFence)
@@ -518,7 +519,7 @@ void Device::DeferredReleaseQueue::CollectGarbage()
             break;
 
         ULONG ref_count = obj.Object->Release();
-        ASSERT(ref_count == 0); // TODO: Improve the way we do this
+        NCR_ASSERT(ref_count == 0); // TODO: Improve the way we do this
 
         mReleaseQueue.pop();
     }
@@ -526,9 +527,9 @@ void Device::DeferredReleaseQueue::CollectGarbage()
 
 void GraphicsCapabilities::Initialize(Device* inDevice)
 {
-    FatalErrorIfFailed(mFeatureSupport.Init(inDevice->GetDevice()));
-    ASSERT(mFeatureSupport.HighestShaderModel() > D3D_SHADER_MODEL_6_6, "Device does not support SM 6.6 which is required for dynamic resources.");
-    ASSERT(mFeatureSupport.ResourceBindingTier() > D3D12_RESOURCE_BINDING_TIER_3, "Device does not support Resource Binding Tier 3 or higher.");
+    NCR_DX12(mFeatureSupport.Init(inDevice->GetDevice()));
+    NCR_ASSERT(mFeatureSupport.HighestShaderModel() >= D3D_SHADER_MODEL_6_6, "Device does not support SM 6.6 which is required for dynamic resources.");
+    NCR_ASSERT(mFeatureSupport.ResourceBindingTier() >= D3D12_RESOURCE_BINDING_TIER_3, "Device does not support Resource Binding Tier 3 or higher.");
 }
 
 void GraphicsCapabilities::GetShaderModel(uint8_t& outMajor, uint8_t& outMinor) const

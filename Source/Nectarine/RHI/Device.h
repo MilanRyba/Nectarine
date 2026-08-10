@@ -84,6 +84,8 @@ private:
 
 	ComPtr<IDXGIFactoryX> mDXGIFactory;
 
+	GraphicsCapabilities mGraphicsCapabilities;
+
 	Ref<CommandQueue> mGraphicsQueue;
 	Ref<CommandQueue> mComputeQueue;
 	Ref<CommandQueue> mUploadQueue;

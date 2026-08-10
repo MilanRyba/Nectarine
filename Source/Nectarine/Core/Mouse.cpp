@@ -49,14 +49,14 @@ void Mouse::UpdateMouseWheel(float inMouseWheel)
 bool Mouse::IsButtonDown(EMouseButton inButton) const
 {
 	uint32_t button_idx = FromMouseButton(inButton);
-	ASSERT(button_idx < mPersistentButtonStates.size());
+	NCR_ASSERT(button_idx < mPersistentButtonStates.size());
 	return mPersistentButtonStates[button_idx];
 }
 
 bool Mouse::IsButtonPressed(EMouseButton inButton) const
 {
 	uint32_t button_idx = FromMouseButton(inButton);
-	ASSERT(button_idx < mPersistentButtonStates.size());
+	NCR_ASSERT(button_idx < mPersistentButtonStates.size());
 	return mPersistentButtonStates[button_idx] && mCurrentButtonStates[button_idx];
 }
 

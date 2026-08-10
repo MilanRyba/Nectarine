@@ -17,17 +17,18 @@ void Window::Initialize(const char* inTitle)
     wcex.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wcex.hbrBackground = nullptr;
     wcex.lpszMenuName = nullptr;
-    wcex.lpszClassName = TEXT("DirectXLabClass");
+    wcex.lpszClassName = TEXT("NectarineClass");
     wcex.hIconSm = nullptr;
     // if (!RegisterClassEx(&wcex))
     //     FatalError("Failed to register window class");
-    VERIFY(RegisterClassEx(&wcex), != 0);
+    // VERIFY(RegisterClassEx(&wcex), != 0);
+    NCR_WIN32(RegisterClassEx(&wcex));
 
     // Create window
     RECT rc = { 0, 0, mWidth, mHeight };
     AdjustWindowRect(&rc, WS_OVERLAPPEDWINDOW, FALSE);
-    mhWnd = CreateWindow(TEXT("DirectXLabClass"),
-        TEXT("HelloD3D12"),
+    mhWnd = CreateWindow(TEXT("NectarineClass"),
+        TEXT("Nectarine"),
         WS_OVERLAPPEDWINDOW,
         CW_USEDEFAULT,
         CW_USEDEFAULT,
@@ -37,9 +38,8 @@ void Window::Initialize(const char* inTitle)
         nullptr, // We are not using menus
         wcex.hInstance,
         this);
-    // if (!mhWnd)
-    //     FatalError("Failed to create window");
-    ASSERT(mhWnd, "Failed to create window");
+    //NCR_ASSERT(mhWnd, "Failed to create window");
+    NCR_WIN32(mhWnd != nullptr);
 
     // Show window
     ShowWindow(mhWnd, SW_SHOW);

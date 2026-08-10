@@ -8,17 +8,17 @@ CommandContext::CommandContext(Device* inDevice, ComPtr<ID3D12CommandList> inLis
 {
 	mTempBufferAllocator.Initialize(inTempBufferManager);
 
-	VERIFY(SUCCEEDED(inList->QueryInterface(IID_PPV_ARGS(mCommandList.ReleaseAndGetAddressOf()))));
+	NCR_DX12(inList->QueryInterface(IID_PPV_ARGS(mCommandList.ReleaseAndGetAddressOf())));
 }
 
 void CommandContext::Reset()
 {
-	ASSERT(mCommandList);
-	ASSERT(mAllocator == nullptr);
+	NCR_ASSERT(mCommandList);
+	NCR_ASSERT(mAllocator == nullptr);
 
 	// Get free allocator from device and reset the command list
 	mAllocator = GetDevice()->AllocateCommandAllocator(mContextType);
-	FatalErrorIfFailed(mCommandList->Reset(mAllocator.Get(), nullptr));
+	NCR_DX12(mCommandList->Reset(mAllocator.Get(), nullptr));
 
 	// Calling SetDescriptorHeaps() for D3D12_COMMAND_LIST_TYPE_COPY command list is not valid
 	if (mContextType != D3D12_COMMAND_LIST_TYPE_COPY)
@@ -161,8 +161,8 @@ void CommandContext::ClearDepthStencil(D3D12_CPU_DESCRIPTOR_HANDLE inDSV, float 
 
 void CommandContext::CopyBuffer(const Buffer* inDestination, uint64_t inDestinationOffset, const Buffer* inSource, uint64_t inSourceOffset, uint64_t inSize)
 {
-	ASSERT(inDestination && inDestination->GetResource());
-	ASSERT(inSource && inSource->GetResource());
+	NCR_ASSERT(inDestination && inDestination->GetResource());
+	NCR_ASSERT(inSource && inSource->GetResource());
 
 	mCommandList->CopyBufferRegion(inDestination->GetResource(), inDestinationOffset, inSource->GetResource(), inSourceOffset, inSize);
 }

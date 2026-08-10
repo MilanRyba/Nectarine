@@ -12,10 +12,6 @@
 #include <format>
 #include <mutex>
 
-#ifdef _DEBUG
-	#define NCR_DEBUG
-#endif
-
 #ifdef NCR_DEBUG
 	#define NCR_IF_DEBUG(...) __VA_ARGS__
 	#define NCR_IF_NOT_DEBUG(...)

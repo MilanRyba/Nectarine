@@ -15,7 +15,7 @@ DescriptorHeap::DescriptorHeap(Device* inDevice, uint32_t inNumDescriptors, D3D1
 	heap_desc.Flags = shader_visible ? D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE : D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
 	heap_desc.NodeMask = 0;
 
-	FatalErrorIfFailed(device->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(&mHeap)));
+	NCR_DX12(device->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(&mHeap)));
 
 	std::string name = std::format("Descriptor Heap {}", DX12::DescriptorHeapTypeToString(mType));
 	mHeap->SetName(TO_WSTRING(name.c_str()));
@@ -32,7 +32,7 @@ DescriptorAllocation DescriptorHeap::Allocate()
 {
 	// Lock
 
-	ASSERT(mNumAllocatedDescriptors < mNumDescriptors, "Cannot allocate more descriptors");
+	NCR_ASSERT(mNumAllocatedDescriptors < mNumDescriptors, "Cannot allocate more descriptors");
 	uint32_t idx = mDeadList[mNumAllocatedDescriptors];
 	mNumAllocatedDescriptors++;
 
@@ -57,11 +57,11 @@ void DescriptorHeap::Free(uint32_t inIndex)
 	if (inIndex == uint32_t(-1))
 		return;
 
-	ASSERT(inIndex < mNumDescriptors);
+	NCR_ASSERT(inIndex < mNumDescriptors);
 
 	// Lock
 
-	ASSERT(mNumAllocatedDescriptors > 0);
+	NCR_ASSERT(mNumAllocatedDescriptors > 0);
 	mDeadList[mNumAllocatedDescriptors - 1] = inIndex;
 	mNumAllocatedDescriptors--;
 
@@ -80,9 +80,9 @@ void DescriptorHeap::Free(D3D12_CPU_DESCRIPTOR_HANDLE inHandle)
 uint32_t DescriptorHeap::IndexFromHandle(D3D12_CPU_DESCRIPTOR_HANDLE inHandle) const
 {
 	// TODO: Cache start handle?
-	ASSERT(inHandle.ptr >= mHeap->GetCPUDescriptorHandleForHeapStart().ptr);
-	ASSERT(inHandle.ptr < mHeap->GetCPUDescriptorHandleForHeapStart().ptr + mDescriptorSize * mNumDescriptors);
-	ASSERT((inHandle.ptr - mHeap->GetCPUDescriptorHandleForHeapStart().ptr) % mDescriptorSize == 0);
+	NCR_ASSERT(inHandle.ptr >= mHeap->GetCPUDescriptorHandleForHeapStart().ptr);
+	NCR_ASSERT(inHandle.ptr < mHeap->GetCPUDescriptorHandleForHeapStart().ptr + mDescriptorSize * mNumDescriptors);
+	NCR_ASSERT((inHandle.ptr - mHeap->GetCPUDescriptorHandleForHeapStart().ptr) % mDescriptorSize == 0);
 	return uint32_t((inHandle.ptr - mHeap->GetCPUDescriptorHandleForHeapStart().ptr) / mDescriptorSize);
 
 }

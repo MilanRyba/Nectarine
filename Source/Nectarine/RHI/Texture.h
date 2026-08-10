@@ -75,8 +75,8 @@ struct TextureSettings
 		ETextureFlags inFlags = ETextureFlags::None, const TextureClearValue& inClearValue = TextureClearValue(Color(0, 0, 0, 1)), 
 		uint32_t inSampleCount = 1)
 	{
-		ASSERT(inWidth > 0);
-		ASSERT(inHeight > 0);
+		NCR_ASSERT(inWidth > 0);
+		NCR_ASSERT(inHeight > 0);
 
 		TextureSettings settings = {};
 		settings.Width = inWidth;

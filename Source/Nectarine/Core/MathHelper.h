@@ -38,7 +38,7 @@ namespace Math {
 	template<typename T>
 	T AlignUp(T inV, T inAlignment)
 	{
-		ASSERT(IsPowerOf2(inAlignment), "inAlignment is not a power of 2");
+		NCR_ASSERT(IsPowerOf2(inAlignment), "inAlignment is not a power of 2");
 		return (inV + (inAlignment - 1)) & ~(inAlignment - 1);
 	}
 
@@ -46,7 +46,7 @@ namespace Math {
 	template<typename T>
 	T AlignDown(T inV, T inAlignment)
 	{
-		ASSERT(IsPowerOf2(inAlignment), "inAlignment is not a power of 2");
+		NCR_ASSERT(IsPowerOf2(inAlignment), "inAlignment is not a power of 2");
 		return inV & ~(inAlignment - 1);
 	}
 

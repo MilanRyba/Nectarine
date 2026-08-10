@@ -5,11 +5,11 @@
 Fence::Fence(ID3D12Device* inDevice, const char* inName, uint64_t inInitialValue)
 	: mNextFenceValue(inInitialValue + 1), mLastCompletedFenceValue(inInitialValue)
 {
-	FatalErrorIfFailed(inDevice->CreateFence(mLastCompletedFenceValue, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&mFence)));
-	FatalErrorIfFailed(mFence->SetName(TO_WSTRING(inName)));
+	NCR_DX12(inDevice->CreateFence(mLastCompletedFenceValue, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&mFence)));
+	NCR_DX12(mFence->SetName(TO_WSTRING(inName)));
 
 	mFenceEventHandle = CreateEventEx(nullptr, nullptr, false, EVENT_ALL_ACCESS);
-	ASSERT(mFenceEventHandle != INVALID_HANDLE_VALUE);
+	NCR_ASSERT(mFenceEventHandle != INVALID_HANDLE_VALUE);
 }
 
 Fence::~Fence()
@@ -37,7 +37,7 @@ void Fence::CPUWait(uint64_t inFenceValue)
 
 	std::lock_guard<std::mutex> lock(mEventMutex);
 
-	FatalErrorIfFailed(mFence->SetEventOnCompletion(inFenceValue, mFenceEventHandle));
+	NCR_DX12(mFence->SetEventOnCompletion(inFenceValue, mFenceEventHandle));
 	WaitForSingleObjectEx(mFenceEventHandle, INFINITE, false);
 
 	mLastCompletedFenceValue = mFence->GetCompletedValue();

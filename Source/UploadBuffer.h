@@ -23,7 +23,7 @@ public:
 		FatalErrorIfFailed(inDevice->CreateCommittedResource(&heap_props, D3D12_HEAP_FLAG_NONE, &resource_desc, 
 			D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&mBuffer)));
 
-		FatalErrorIfFailed(mBuffer->Map(0, nullptr, reinterpret_cast<void**>(&mMappedData)));
+		NCR_DX12(mBuffer->Map(0, nullptr, reinterpret_cast<void**>(&mMappedData)));
 	}
 
 	UploadBuffer(const UploadBuffer&) = delete;

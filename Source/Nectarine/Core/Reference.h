@@ -13,7 +13,7 @@ public:
 	void					Release()
 	{
 		uint32_t prev_count = mRefCount.fetch_sub(1, std::memory_order_relaxed);
-		ASSERT(prev_count >= 1);
+		NCR_ASSERT(prev_count >= 1);
 		if (prev_count == 1)
 			delete static_cast<T*>(this);
 	}
