@@ -16,6 +16,12 @@ function compileThirdPartyLibrary(name)
     }
 end
 
+function runtimeDependency(source, destination)
+    postbuildcommands {
+        ("{COPY} \"$(SolutionDir)ThirdParty/" .. source .. "\" \"$(OutDir)" .. destination .. "/\"")
+    }
+end
+
 solution (SOLUTION_NAME)
     basedir (ROOT)
     configurations { "Debug", "Release" }
@@ -81,7 +87,10 @@ solution (SOLUTION_NAME)
             "$(SolutionDir)" .. THIRD_PARTY_DIR .. "D3D12/include",
             "$(SolutionDir)" .. THIRD_PARTY_DIR .. "DirectXMath/include",
             "$(SolutionDir)" .. THIRD_PARTY_DIR .. "DirectXTex/Include",
+            "$(SolutionDir)" .. THIRD_PARTY_DIR .. "DXC/include",
         }
+
+        runtimeDependency("DXC/bin/dxcompiler.dll", "")
 
         compileThirdPartyLibrary("SimpleMath")
         compileThirdPartyLibrary("ImGui")
@@ -90,8 +99,8 @@ solution (SOLUTION_NAME)
             "d3d12",
             "dxgi",
             "dxguid",
-            "d3dcompiler",
-            "DirectXTex.lib"
+            "DirectXTex.lib",
+            "dxcompiler.lib"
         }
 
         filter "configurations:Debug"

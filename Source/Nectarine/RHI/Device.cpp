@@ -85,6 +85,8 @@ Device::Device(Window* inWindow)
     mUploadRingBuffer = new UploadRingBuffer(this, 64 * 1024 * 1024);
 
     mFrameFence = new Fence(mDevice.Get(), "Frame Fence");
+
+    mShaderCompiler = std::make_unique<ShaderCompiler>();
 }
 
 Device::~Device()

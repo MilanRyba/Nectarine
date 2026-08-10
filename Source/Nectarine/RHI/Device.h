@@ -8,6 +8,7 @@
 #include "Texture.h"
 #include "DescriptorHeap.h"
 #include "UploadRingBuffer.h"
+#include "ShaderCompiler.h"
 
 #include <span>
 
@@ -125,6 +126,8 @@ private:
 
 	Ref<Fence> mFrameFence; // Fence object used to signal the end of a frame
 	uint64_t mFrameFenceValues[cFrameCount] = {}; // Values that were used to signal completion of one of the two (or three) frames
+
+	std::unique_ptr<ShaderCompiler> mShaderCompiler;
 
 	bool mShuttingDown = false;
 };
