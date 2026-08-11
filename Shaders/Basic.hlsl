@@ -130,9 +130,8 @@ float3 CalculateLighting(float3 inDiffuseColor, float3 inWorldPosition, float3 i
 
 float4 BasicPS(VertexOut inVertex) : SV_Target
 {
-    // Texture2D texture = ResourceDescriptorHeap[gPassConstants.GridTextureSRV];
-    // float4 color = texture.Sample(sAnisoWrap, inVertex.UV);
-    float4 color = 1.0;
+    Texture2D texture = ResourceDescriptorHeap[gPassConstants.GridTextureSRV];
+    float4 color = texture.Sample(sAnisoWrap, inVertex.UV);
     
     float3 V = normalize(gPassConstants.CameraPosition - inVertex.PositionWS);
     float3 N = normalize(inVertex.Normal);
