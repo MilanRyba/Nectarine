@@ -6,7 +6,6 @@
 #include "Nectarine/Core/Window.h"
 #include "DX12Helper.h"
 
-#include <d3dcompiler.h>
 #include "DirectXTex.h"
 
 #include <filesystem>
@@ -86,7 +85,9 @@ Device::Device(Window* inWindow)
 
     mFrameFence = new Fence(mDevice.Get(), "Frame Fence");
 
-    mShaderCompiler = std::make_unique<ShaderCompiler>();
+    uint8_t major, minor;
+    mGraphicsCapabilities.GetShaderModel(major, minor);
+    mShaderCompiler = std::make_unique<ShaderCompiler>(major, minor);
 }
 
 Device::~Device()
@@ -420,25 +421,9 @@ Ref<Buffer> Device::CreateBuffer(const BufferSettings& inSettings, const char* i
     return buffer;
 }
 
-ComPtr<ID3DBlob> Device::CompileShader(const std::wstring& inFilename, const D3D_SHADER_MACRO* inDefines, const std::string& inEntryPoint, const std::string& inTarget)
+ComPtr<ID3DBlob> Device::CompileShader(const char* inFileName, const char* inEntryPoint, EShaderType inType)
 {
-    uint32_t compile_flags = 0;
-#if defined(_DEBUG)
-    compile_flags = D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION;
-#endif
-
-    HRESULT hr = S_OK;
-    ComPtr<ID3DBlob> byte_code = nullptr;
-    ComPtr<ID3DBlob> errors = nullptr;
-    hr = D3DCompileFromFile(inFilename.c_str(), inDefines, D3D_COMPILE_STANDARD_FILE_INCLUDE,
-        inEntryPoint.c_str(), inTarget.c_str(), compile_flags, 0, &byte_code, &errors);
-
-    if (errors)
-        NCR_INFO((char*)errors->GetBufferPointer());
-
-    NCR_DX12(hr);
-
-    return byte_code;
+    return mShaderCompiler->CompileFromFile(inFileName, inEntryPoint, inType);
 }
 
 void Device::SubmitContextWork(CommandContext* inContext)

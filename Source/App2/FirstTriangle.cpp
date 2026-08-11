@@ -70,8 +70,8 @@ void FirstTriangleApp::Initialize()
 
 	// Compile shaders
 	{
-		mVSByteCode = mDevice->CompileShader(L"Shaders/Basic.hlsl", nullptr, "BasicVS", "vs_5_1");
-		mPSByteCode = mDevice->CompileShader(L"Shaders/Basic.hlsl", nullptr, "BasicPS", "ps_5_1");
+		mVSByteCode = mDevice->CompileShader("Shaders/Basic.hlsl", "BasicVS", EShaderType::Vertex);
+		mPSByteCode = mDevice->CompileShader("Shaders/Basic.hlsl", "BasicPS", EShaderType::Pixel);
 	}
 
 	// Create pipeline state

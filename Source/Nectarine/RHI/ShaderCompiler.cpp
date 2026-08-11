@@ -11,7 +11,65 @@ static ComPtr<IDxcLibrary> sDxcLibrary;
 static ComPtr<IDxcValidator2> sDxcValidator;
 static ComPtr<IDxcIncludeHandler> sDxcDefaultIncludeHandler;
 
-ShaderCompiler::ShaderCompiler()
+class CompileArgumentsHelper
+{
+public:
+    void AddArgument(const char* inArgument, const char* inValue = nullptr)
+    {
+        mArguments.push_back(TO_WSTRING(inArgument));
+        if (inValue)
+            mArguments.push_back(TO_WSTRING(inValue));
+    }
+
+    void AddArgument(const wchar_t* inArgument, const wchar_t* inValue = nullptr)
+    {
+        mArguments.push_back(inArgument);
+        if (inValue)
+            mArguments.push_back(inValue);
+    }
+
+    void AddDefine(const char* inDefine, const char* inValue = nullptr)
+    {
+        // Defines are in a format -D MY_DEFINE=1
+
+        // This checks the case that inDefine is already formatted with the equal sign as one string
+        if (strstr(inDefine, "=") != nullptr)
+            AddArgument("-D", inDefine);
+        else
+            AddArgument("-D", std::format("{}={}", inDefine, inValue ? inValue : "1").c_str());
+    }
+
+    const wchar_t** GetArguments()
+    {
+        mRawArguments.reserve(mArguments.size());
+        for (const std::wstring& arg : mArguments)
+            mRawArguments.push_back(arg.c_str());
+
+        return mRawArguments.data();
+    }
+
+    size_t GetNumArguments() const
+    {
+        return mArguments.size();
+    }
+
+private:
+    std::vector<std::wstring> mArguments;
+    std::vector<const wchar_t*> mRawArguments;
+};
+
+static const char* GetShaderTarget(EShaderType inType)
+{
+    switch (inType)
+    {
+    case EShaderType::Vertex: return "vs";
+    case EShaderType::Pixel: return "ps";
+    default: UNREACHABLE_POINT;
+    }
+}
+
+ShaderCompiler::ShaderCompiler(uint8_t inShaderModelMajor, uint8_t inShaderModelMinor)
+    : mShaderModelMajor(inShaderModelMajor), mShaderModelMinor(inShaderModelMinor)
 {
     NCR_DX12(DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&sDxcUtils)));
     NCR_DX12(DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&sDxcCompiler)));
@@ -20,21 +78,64 @@ ShaderCompiler::ShaderCompiler()
     NCR_DX12(sDxcUtils->CreateDefaultIncludeHandler(&sDxcDefaultIncludeHandler));
 }
 
-void* ShaderCompiler::CompileFromFile(const char* inShaderPath, const char* inEntryPoint, EShaderType inType)
+ComPtr<ID3DBlob> ShaderCompiler::CompileFromFile(const char* inShaderPath, const char* inEntryPoint, EShaderType inType)
 {
     NCR_ASSERT(FileExists(inShaderPath), "Shader file does not exist!");
 
     ComPtr<IDxcBlobEncoding> source_code;
     NCR_DX12(sDxcLibrary->CreateBlobFromFile(TO_WSTRING(inShaderPath), nullptr, &source_code));
 
-    DxcBuffer source;
+    DxcBuffer source_buffer;
+    source_buffer.Ptr = source_code->GetBufferPointer();
+    source_buffer.Size = source_code->GetBufferSize();
+    source_buffer.Encoding = DXC_CP_ACP;
 
-    // Fill out arguments
-    std::vector<LPWSTR> arguments;
+    std::string target = std::format("{}_{}_{}", GetShaderTarget(inType), mShaderModelMajor, mShaderModelMinor);
+
+    CompileArgumentsHelper arguments;
+    arguments.AddArgument("-E", inEntryPoint); // -E for the entry point (eg. 'PSMain')
+    arguments.AddArgument("-T", target.c_str()); // -T for the target profile (eg. 'ps_6_6')
+    arguments.AddArgument(DXC_ARG_WARNINGS_ARE_ERRORS);
+    arguments.AddArgument(DXC_ARG_OPTIMIZATION_LEVEL3);
+    arguments.AddArgument(DXC_ARG_PACK_MATRIX_COLUMN_MAJOR);
+    arguments.AddArgument(DXC_ARG_ALL_RESOURCES_BOUND);
+
+    // arguments.AddArgument(DXC_ARG_SKIP_OPTIMIZATIONS); // Disable optimizations (Maybe add an option to turn this on)
+
+#ifdef NCR_DEBUG
+    arguments.AddArgument(DXC_ARG_DEBUG); // Enable debugging information
+    arguments.AddArgument("-Qembed_debug");
+#endif
+
+    arguments.AddArgument("-I", "Shaders");
 
     ComPtr<IDxcResult> compile_result;
-    NCR_DX12(sDxcCompiler->Compile(&source, arguments.data(), (uint32_t)arguments.size(), 
+    NCR_DX12(sDxcCompiler->Compile(&source_buffer, arguments.GetArguments(), (uint32_t)arguments.GetNumArguments(),
         sDxcDefaultIncludeHandler.Get(), IID_PPV_ARGS(&compile_result)));
 
-    return nullptr;
+    ComPtr<IDxcBlobUtf8> errors;
+    if (SUCCEEDED(compile_result->GetOutput(DXC_OUT_ERRORS, IID_PPV_ARGS(&errors), nullptr)))
+    {
+        if (errors && errors->GetStringLength())
+        {
+            // TODO:
+            // For now, when shader compilation fails we stop the application
+            // Later when introduce shader hot-reloading during runtime, we'll forward the error message, 
+            // show a message box and allow the user to retry the compilation.
+            NCR_FATAL("Shader compilation failed ({})", inShaderPath);
+            NCR_FATAL("{}", (char*)errors->GetStringPointer());
+            NCR_ASSERT(false);
+        }
+    }
+
+    HRESULT hr;
+    if (FAILED(compile_result->GetStatus(&hr)) || FAILED(hr))
+    {
+        NCR_ASSERT(false);
+    }
+
+    ComPtr<ID3DBlob> shader_obj;
+    NCR_DX12(compile_result->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(&shader_obj), nullptr));
+
+    return shader_obj;
 }

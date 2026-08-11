@@ -49,8 +49,7 @@ public:
 	Ref<Texture> CreateTextureFromFile(const char* inFileName, const char* inName, bool inSRGB = false);
 	Ref<Buffer> CreateBuffer(const BufferSettings& inSettings, const char* inName, const void* inInitData = nullptr);
 
-	ComPtr<ID3DBlob> CompileShader(const std::wstring& inFilename,
-		const D3D_SHADER_MACRO* inDefines, const std::string& inEntryPoint, const std::string& inTarget);
+	ComPtr<ID3DBlob> CompileShader(const char* inFileName, const char* inEntryPoint, EShaderType inType);
 
 	// TODO: This maybe should take reference to the pointer and set it to nullptr
 	void SubmitContextWork(CommandContext* inContext);

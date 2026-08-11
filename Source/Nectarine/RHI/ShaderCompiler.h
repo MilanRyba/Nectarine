@@ -9,10 +9,11 @@ enum class EShaderType
 class ShaderCompiler
 {
 public:
-	ShaderCompiler();
+	ShaderCompiler(uint8_t inShaderModelMajor, uint8_t inShaderModelMinor);
 
-	void* CompileFromFile(const char* inShaderPath, const char* inEntryPoint, EShaderType inType);
+	ComPtr<ID3DBlob> CompileFromFile(const char* inShaderPath, const char* inEntryPoint, EShaderType inType);
 
 private:
-
+	uint8_t mShaderModelMajor;
+	uint8_t mShaderModelMinor;
 };
