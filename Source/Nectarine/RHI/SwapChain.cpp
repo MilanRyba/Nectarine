@@ -1,6 +1,7 @@
 #include "Pch.h"
 #include "SwapChain.h"
 #include "Device.h"
+#include "Texture.h"
 
 SwapChain::SwapChain(Device* inDevice, uint32_t inNumFrames, HWND inWindowHandle)
     : mDevice(inDevice), mNumFrames(inNumFrames), mhWnd(inWindowHandle)
@@ -8,31 +9,30 @@ SwapChain::SwapChain(Device* inDevice, uint32_t inNumFrames, HWND inWindowHandle
     RecreateSwapChain();
 }
 
+SwapChain::~SwapChain()
+{
+    ReleaseBackBuffers();
+}
+
 void SwapChain::Resize(uint32_t inWidth, uint32_t inHeight)
 {
-    if (mWidth != inWidth || mHeight != inHeight)
+    if (mWidth == inWidth && mHeight == inHeight)
+        return;
+
+    mWidth = inWidth;
+    mHeight = inHeight;
+
+    ReleaseBackBuffers();
+
+    NCR_DX12(mSwapChain->ResizeBuffers(mNumFrames, inWidth, inHeight, cBackBufferFormat, 0));
+
+    mCurrentBackBufferIdx = mSwapChain->GetCurrentBackBufferIndex();
+
+    for (uint32_t i = 0; i < mNumFrames; i++)
     {
-        mWidth = inWidth;
-        mHeight = inHeight;
-
-        DescriptorHeap* rtv_heap = mDevice->GetRtvHeap();
-        for (uint32_t i = 0; i < mNumFrames; i++)
-        {
-            rtv_heap->Free(mRenderTargetViews[i].Index);
-            mBackBuffers[i].Reset();
-        }
-
-        NCR_DX12(mSwapChain->ResizeBuffers(mNumFrames, inWidth, inHeight, cBackBufferFormat, 0));
-
-        mCurrentBackBufferIdx = mSwapChain->GetCurrentBackBufferIndex();
-
-        for (uint32_t i = 0; i < mNumFrames; i++)
-        {
-            NCR_DX12(mSwapChain->GetBuffer(i, IID_PPV_ARGS(&mBackBuffers[i])));
-
-            mRenderTargetViews[i] = rtv_heap->Allocate();
-            mDevice->GetDevice()->CreateRenderTargetView(mBackBuffers[i].Get(), nullptr, mRenderTargetViews[i].CPUHandle);
-        }
+        ID3D12ResourceX* resource;
+        NCR_DX12(mSwapChain->GetBuffer(i, IID_PPV_ARGS(&resource)));
+        mBackBuffers[i] = mDevice->CreateTextureForSwapChain(resource, i);
     }
 }
 
@@ -63,15 +63,12 @@ void SwapChain::RecreateSwapChain()
 
     mBackBuffers.clear();
     mBackBuffers.resize(mNumFrames);
-    mRenderTargetViews.clear();
-    mRenderTargetViews.resize(mNumFrames);
     mSwapChain.Reset();
 
     CommandQueue* graphics_queue = mDevice->GetGraphicsQueue();
 
     ComPtr<IDXGISwapChain1> swap_chain;
-    NCR_DX12(mDevice->GetFactory()->CreateSwapChainForHwnd(
-        graphics_queue->GetQueue(), mhWnd, &desc, &fs_desc, nullptr, &swap_chain));
+    NCR_DX12(mDevice->GetFactory()->CreateSwapChainForHwnd(graphics_queue->GetQueue(), mhWnd, &desc, &fs_desc, nullptr, &swap_chain));
     NCR_DX12(swap_chain.As(&mSwapChain));
 
     // Disable full screen transitions
@@ -83,4 +80,15 @@ void SwapChain::RecreateSwapChain()
     DXGI_SWAP_CHAIN_DESC1 actual_desc = {};
     mSwapChain->GetDesc1(&actual_desc);
     Resize(actual_desc.Width, actual_desc.Height);
+}
+
+void SwapChain::ReleaseBackBuffers()
+{
+    for (Ref<Texture>& back_buffer : mBackBuffers)
+    {
+        if (back_buffer)
+            back_buffer->ReleaseImmediately();
+
+        back_buffer.Reset();
+    }
 }

@@ -22,6 +22,10 @@ public:
 	GraphicsResource(Device* inDevice, ID3D12ResourceX* inResource);
 	~GraphicsResource();
 
+	/// Immediately releases the D3D12 resource instead of submitting it to the deferred release queue.
+	/// Used for e.g. swap chaing back buffers.
+	void ReleaseImmediately();
+
 	ID3D12ResourceX* GetResource() const { return mResource; }
 	D3D12_GPU_VIRTUAL_ADDRESS GetGPUAddress() const { return mResource->GetGPUVirtualAddress(); }
 

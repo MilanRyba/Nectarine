@@ -44,7 +44,7 @@ struct TextureClearValue
 		: Type(EClearValueType::Color), Color(inColor) {}
 
 	TextureClearValue(float inDepth, uint8_t inStencil)
-		: Type(EClearValueType::Color)
+		: Type(EClearValueType::DepthStencil)
 	{
 		DepthStencil.Depth = inDepth;
 		DepthStencil.Stencil = inStencil;
@@ -92,15 +92,29 @@ struct TextureSettings
 	}
 };
 
+struct TextureSRVSettings
+{
+	TextureSRVSettings(uint8_t inMostDetailedMip, uint8_t inNumMipLevels)
+		: MostDetailedMip(inMostDetailedMip), NumMipLevels(inNumMipLevels) {}
+
+	uint8_t MostDetailedMip; ///< The index of the most detailed mipmap level to use.
+	uint8_t NumMipLevels;    ///< The maximum number of mipmap levels for the view of the texture.
+};
+
 class Texture : public GraphicsResource
 {
 public:
 	Texture(Device* inDevice, ID3D12ResourceX* inResource, const TextureSettings& inSettings);
 
+	const TextureSettings& GetSettings() const { return mSettings; }
 	uint32_t GetWidth() const { return mSettings.Width; }
 	uint32_t GetHeight() const { return mSettings.Height; }
 
+	const TextureClearValue& GetClearValue() const { return mSettings.ClearValue; }
+
 	uint32_t GetSRV() const { return mSRV; }
+	D3D12_CPU_DESCRIPTOR_HANDLE GetRTV() const { return mRTV; }
+	D3D12_CPU_DESCRIPTOR_HANDLE GetDSV() const { return mDSV; }
 
 	friend class Device;
 
@@ -108,4 +122,6 @@ private:
 	const TextureSettings mSettings;
 
 	uint32_t mSRV;
+	D3D12_CPU_DESCRIPTOR_HANDLE mRTV;
+	D3D12_CPU_DESCRIPTOR_HANDLE mDSV;
 };

@@ -14,3 +14,11 @@ GraphicsResource::~GraphicsResource()
 
 	mResource = nullptr;
 }
+
+void GraphicsResource::ReleaseImmediately()
+{
+	if (mResource)
+		mResource->Release();
+
+	mResource = nullptr;
+}

@@ -5,6 +5,53 @@
 class Device;
 class SyncPoint;
 class Buffer;
+class Texture;
+
+enum class ERenderPassColorFlags : uint8_t
+{
+	None = 0,
+	Clear = 1 << 0,
+};
+DECLARE_ENUM_CLASS_OPERATORS(ERenderPassColorFlags);
+
+enum class ERenderPassDepthFlags : uint8_t
+{
+	None = 0,
+	ClearDepth = 1 << 0,
+	ClearStencil = 1 << 1,
+
+	Clear = ClearDepth | ClearStencil,
+};
+DECLARE_ENUM_CLASS_OPERATORS(ERenderPassDepthFlags);
+
+struct RenderPassSettings
+{
+	struct RenderTargetSettings
+	{
+		Texture* Target = nullptr;
+		ERenderPassColorFlags Flags = ERenderPassColorFlags::None;
+	};
+
+	struct DepthTargetSettings
+	{
+		Texture* Target = nullptr;
+		ERenderPassDepthFlags Flags = ERenderPassDepthFlags::None;
+	};
+
+	RenderPassSettings() = default;
+	RenderPassSettings(Texture* inRenderTarget, ERenderPassColorFlags inColorFlags, Texture* inDepthBuffer, ERenderPassDepthFlags inDepthFlags)
+		: NumRenderTargets(1)
+	{
+		RenderTargets[0].Target = inRenderTarget;
+		RenderTargets[0].Flags = inColorFlags;
+		DepthStencilTarget.Target = inDepthBuffer;
+		DepthStencilTarget.Flags = inDepthFlags;
+	}
+
+	uint32_t NumRenderTargets = 0;
+	std::array<RenderTargetSettings, D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT> RenderTargets;
+	DepthTargetSettings DepthStencilTarget = {};
+};
 
 class CommandContext : public GraphicsObject
 {
@@ -18,7 +65,12 @@ public:
 	void Reset();
 	void Free(const SyncPoint& inSyncPoint);
 
-	void AddBarrier(ID3D12Resource* inResource, D3D12_RESOURCE_STATES inCurrentState, D3D12_RESOURCE_STATES inNewState);
+	/// Bind and clear render targets + depth buffer described by inRenderPass
+	void BeginRenderPass(const RenderPassSettings& inRenderPass);
+
+	void EndRenderPass();
+
+	void AddBarrier(GraphicsResource* inResource, D3D12_RESOURCE_STATES inNewState);
 	void FlushBarriers();
 
 	void ClearRenderTarget(D3D12_CPU_DESCRIPTOR_HANDLE inRTV, Color inColor);
@@ -48,6 +100,7 @@ public:
 	void DrawIndexedInstanced(uint32_t inNumIndicesPerInstance, uint32_t inNumInstances,
 		uint32_t inStartIndexLocation, uint32_t inBaseVertexLocation, uint32_t inStartInstanceLocation);
 
+	void CopyResource(const GraphicsResource* inDestination, const GraphicsResource* inSource);
 	void CopyBuffer(const Buffer* inDestination, uint64_t inDestinationOffset, const Buffer* inSource, uint64_t inSourceOffset, uint64_t inSize);
 
 	ID3D12GraphicsCommandListX* GetCommandList() const { return mCommandList.Get(); }
@@ -67,4 +120,6 @@ private:
 	std::array<D3D12_RESOURCE_BARRIER, cMaxQueuedBarriers> mResourceBarriers = {};
 	uint32_t mNumQueuedBarriers = 0;
 
+	RenderPassSettings mCurrentRenderPassSettings;
+	bool mIsInRenderPass = false;
 };

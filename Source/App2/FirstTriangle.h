@@ -59,13 +59,16 @@ private:
 
 	void AfterResize() override;
 
-	void CreateDepthBuffer(int inWidth, int inHeight);
+	void CreateRenderTargets();
 
 	void CreateShapeGeometry();
 	void CreateRenderItems();
 
 	PerspectiveCamera mCamera;
 	Ref<Texture> mTexture;
+
+	Ref<Texture> mRenderTarget;
+	Ref<Texture> mDepthBuffer;
 
 	// Vertex and index buffer containing mesh geometries
 	Ref<Buffer> mVertexBuffer;
@@ -80,12 +83,6 @@ private:
 	// Render items sorted by PSO
 	std::vector<RenderItem*> mOpaqueRenderItems;
 	std::vector<RenderItem*> mTransparentRenderItems;
-	
-	//==================================================
-
-	// Depth buffer is now managed by the client application
-	ComPtr<ID3D12Resource> mDepthBuffer;
-	DescriptorAllocation mDSV;
 
 	ComPtr<ID3D12RootSignature> mRootSignature;
 	ComPtr<ID3D12PipelineState> mPSOSolid;

@@ -279,19 +279,7 @@ Ref<Texture> Device::CreateTexture(const TextureSettings& inSettings, const char
 
     if (EnumHasAllFlags(inSettings.Flags, ETextureFlags::ShaderResource))
     {
-        D3D12_SHADER_RESOURCE_VIEW_DESC srv_desc = {};
-        srv_desc.Format = inSettings.Format;
-        srv_desc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-        srv_desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-        srv_desc.Texture2D.MostDetailedMip = 0;
-        srv_desc.Texture2D.MipLevels = inSettings.NumMips;
-        srv_desc.Texture2D.PlaneSlice = 0;
-        srv_desc.Texture2D.ResourceMinLODClamp = 0.0f;
-
-        DescriptorAllocation descriptor = mCbvSrvUavHeap->Allocate();
-        mDevice->CreateShaderResourceView(resource, &srv_desc, descriptor.CPUHandle);
-
-        texture->mSRV = descriptor.Index;
+        texture->mSRV = CreateSRV(texture, TextureSRVSettings(0, inSettings.NumMips));
     }
     if (EnumHasAllFlags(inSettings.Flags, ETextureFlags::UnorderedAccess))
     {
@@ -300,13 +288,21 @@ Ref<Texture> Device::CreateTexture(const TextureSettings& inSettings, const char
     }
     if (EnumHasAllFlags(inSettings.Flags, ETextureFlags::RenderTarget))
     {
-        NCR_ERROR("RTV's are not supported yet.");
-        UNREACHABLE_POINT;
+        DescriptorAllocation alloc = mRtvHeap->Allocate();
+        mDevice->CreateRenderTargetView(resource, nullptr, alloc.CPUHandle);
+
+        texture->mRTV = alloc.CPUHandle;
     }
     if (EnumHasAllFlags(inSettings.Flags, ETextureFlags::DepthStencil))
     {
-        NCR_ERROR("DSV's are not supported yet.");
-        UNREACHABLE_POINT;
+        // MSDN says :
+        // A null pDesc is used to initialize a default descriptor, if possible. 
+        // This behavior inherits the resource format and dimension (if not typeless) and 
+        // DSVs target the first mip and all array slices.
+        DescriptorAllocation alloc = mDsvHeap->Allocate();
+        mDevice->CreateDepthStencilView(resource, nullptr, alloc.CPUHandle);
+
+        texture->mDSV = alloc.CPUHandle;
     }
 
     texture->SetResourceState(initial_state);
@@ -369,6 +365,32 @@ Ref<Texture> Device::CreateTextureFromFile(const char* inFileName, const char* i
     return CreateTexture(settings, inName, subresources);
 }
 
+Ref<Texture> Device::CreateTextureForSwapChain(ID3D12ResourceX* inResource, uint32_t inIndex)
+{
+    D3D12_RESOURCE_DESC desc = inResource->GetDesc();
+    TextureSettings settings = {};
+    settings.Width = desc.Width;
+    settings.Height = desc.Height;
+    settings.Format = desc.Format;
+    settings.NumMips = desc.MipLevels;
+    settings.SampleCount = desc.SampleDesc.Count;
+    settings.Flags = ETextureFlags::RenderTarget;
+    settings.Type = ETextureType::Texture2D;
+    settings.ClearValue = TextureClearValue(Color(DirectX::Colors::Black));
+    Texture* texture = new Texture(this, inResource, settings);
+    texture->GetResource()->SetName(TO_WSTRING(std::format("Back Buffer {}", inIndex).c_str()));
+
+    texture->mSRV = CreateSRV(texture, TextureSRVSettings(0, 1));
+
+    DescriptorAllocation rtv = mRtvHeap->Allocate();
+    mDevice->CreateRenderTargetView(texture->GetResource(), nullptr, rtv.CPUHandle);
+    texture->mRTV = rtv.CPUHandle;
+
+    texture->SetResourceState(D3D12_RESOURCE_STATE_PRESENT);
+
+    return texture;
+}
+
 Ref<Buffer> Device::CreateBuffer(const BufferSettings& inSettings, const char* inName, const void* inInitData)
 {
     // Determine all the flags and descriptions
@@ -419,6 +441,51 @@ Ref<Buffer> Device::CreateBuffer(const BufferSettings& inSettings, const char* i
     buffer->SetResourceState(initial_state);
 
     return buffer;
+}
+
+uint32_t Device::CreateSRV(Texture* inTexture, TextureSRVSettings inSRVSettings)
+{
+    const TextureSettings& settings = inTexture->GetSettings();
+
+    D3D12_SHADER_RESOURCE_VIEW_DESC srv_desc = {};
+    srv_desc.Format = settings.Format;
+    srv_desc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+
+    switch (settings.Type)
+    {
+    case ETextureType::Texture1D:
+    {
+        srv_desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE1D;
+        srv_desc.Texture1D.MostDetailedMip = inSRVSettings.MostDetailedMip;
+        srv_desc.Texture1D.MipLevels = inSRVSettings.NumMipLevels;
+        srv_desc.Texture1D.ResourceMinLODClamp = 0.0f;
+        break;
+    }
+    case ETextureType::Texture2D:
+    {
+        srv_desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+        srv_desc.Texture2D.MostDetailedMip = inSRVSettings.MostDetailedMip;
+        srv_desc.Texture2D.MipLevels = inSRVSettings.NumMipLevels;
+        srv_desc.Texture2D.PlaneSlice = 0;
+        srv_desc.Texture2D.ResourceMinLODClamp = 0.0f;
+        break;
+    }
+    case ETextureType::Texture3D:
+    {
+        srv_desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE3D;
+        srv_desc.Texture3D.MostDetailedMip = inSRVSettings.MostDetailedMip;
+        srv_desc.Texture3D.MipLevels = inSRVSettings.NumMipLevels;
+        srv_desc.Texture3D.ResourceMinLODClamp = 0.0f;
+        break;
+    }
+    default:
+        break;
+    }
+
+    DescriptorAllocation descriptor = mCbvSrvUavHeap->Allocate();
+    mDevice->CreateShaderResourceView(inTexture->GetResource(), &srv_desc, descriptor.CPUHandle);
+
+    return descriptor.Index;
 }
 
 ComPtr<ID3DBlob> Device::CompileShader(const char* inFileName, const char* inEntryPoint, EShaderType inType)

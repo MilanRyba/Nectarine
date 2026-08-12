@@ -2,6 +2,7 @@
 #include "Context.h"
 #include "Device.h"
 #include "Buffer.h"
+#include "Texture.h"
 
 CommandContext::CommandContext(Device* inDevice, ComPtr<ID3D12CommandList> inList, D3D12_COMMAND_LIST_TYPE inType, TempBufferManager* inTempBufferManager)
 	: GraphicsObject(inDevice), mContextType(inType)
@@ -38,8 +39,69 @@ void CommandContext::Free(const SyncPoint& inSyncPoint)
 	GetDevice()->FreeCommandContext(this);
 }
 
-void CommandContext::AddBarrier(ID3D12Resource* inResource, D3D12_RESOURCE_STATES inCurrentState, D3D12_RESOURCE_STATES inNewState)
+void CommandContext::BeginRenderPass(const RenderPassSettings& inRenderPass)
 {
+	NCR_ASSERT(mIsInRenderPass == false);
+
+	FlushBarriers();
+
+	std::array<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT> rtvs;
+	for (uint32_t i = 0; i < inRenderPass.NumRenderTargets; i++)
+	{
+		Texture* render_target = inRenderPass.RenderTargets[i].Target;
+		if (EnumHasAllFlags(inRenderPass.RenderTargets[i].Flags, ERenderPassColorFlags::Clear))
+		{
+			NCR_ASSERT(render_target->GetClearValue().Type == TextureClearValue::EClearValueType::Color);
+			mCommandList->ClearRenderTargetView(render_target->GetRTV(), render_target->GetClearValue().Color, 0, nullptr);
+		}
+
+		rtvs[i] = render_target->GetRTV();
+	}
+
+	D3D12_CPU_DESCRIPTOR_HANDLE dsv = {};
+	if (inRenderPass.DepthStencilTarget.Target)
+	{
+		Texture* depth_buffer = inRenderPass.DepthStencilTarget.Target;
+		dsv = depth_buffer->GetDSV();
+
+		D3D12_CLEAR_FLAGS clear_flags = (D3D12_CLEAR_FLAGS)0;
+		if (EnumHasAllFlags(inRenderPass.DepthStencilTarget.Flags, ERenderPassDepthFlags::ClearDepth))
+			clear_flags |= D3D12_CLEAR_FLAG_DEPTH;
+		if (EnumHasAllFlags(inRenderPass.DepthStencilTarget.Flags, ERenderPassDepthFlags::ClearStencil))
+			clear_flags |= D3D12_CLEAR_FLAG_STENCIL;
+
+		if (clear_flags != (D3D12_CLEAR_FLAGS)0)
+		{
+			const TextureClearValue clear = depth_buffer->GetClearValue();
+			NCR_ASSERT(clear.Type == TextureClearValue::EClearValueType::DepthStencil);
+			mCommandList->ClearDepthStencilView(dsv, clear_flags, clear.DepthStencil.Depth, clear.DepthStencil.Stencil, 0, nullptr);
+		}
+	}
+
+	mCommandList->OMSetRenderTargets(inRenderPass.NumRenderTargets, rtvs.data(), false, dsv.ptr != 0 ? &dsv : nullptr);
+
+	mIsInRenderPass = true;
+	mCurrentRenderPassSettings = inRenderPass;
+
+	Texture* target = inRenderPass.DepthStencilTarget.Target ? inRenderPass.DepthStencilTarget.Target : inRenderPass.RenderTargets[0].Target;
+	if (target)
+		SetDefaultViewportAndScissor(target->GetWidth(), target->GetHeight());
+}
+
+void CommandContext::EndRenderPass()
+{
+	NCR_ASSERT(mIsInRenderPass);
+
+	// TODO: Resolve render targets in the future
+
+	mIsInRenderPass = false;
+}
+
+void CommandContext::AddBarrier(GraphicsResource* inResource, D3D12_RESOURCE_STATES inNewState)
+{
+	if (inResource->GetResourceState() == inNewState)
+		return;
+
 	if (mNumQueuedBarriers >= cMaxQueuedBarriers)
 	{
 		FlushBarriers();
@@ -49,11 +111,13 @@ void CommandContext::AddBarrier(ID3D12Resource* inResource, D3D12_RESOURCE_STATE
 	mNumQueuedBarriers++;
 
 	barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-	barrier.Transition.pResource = inResource;
-	barrier.Transition.StateBefore = inCurrentState;
+	barrier.Transition.pResource = inResource->GetResource();
+	barrier.Transition.StateBefore = inResource->GetResourceState();
 	barrier.Transition.StateAfter = inNewState;
 	barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
 	barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
+
+	inResource->SetResourceState(inNewState);
 }
 
 void CommandContext::FlushBarriers()
@@ -157,6 +221,16 @@ void CommandContext::ClearDepthStencil(D3D12_CPU_DESCRIPTOR_HANDLE inDSV, float 
 {
 	// TODO: Once we get to stencil, extend this
 	mCommandList->ClearDepthStencilView(inDSV, D3D12_CLEAR_FLAG_DEPTH, inDepth, inStencil, 0, nullptr);
+}
+
+void CommandContext::CopyResource(const GraphicsResource* inDestination, const GraphicsResource* inSource)
+{
+	NCR_ASSERT(inDestination && inDestination->GetResource(), "Destination resource is invalid.");
+	NCR_ASSERT(inSource && inSource->GetResource(), "Source resource is invalid.");
+
+	FlushBarriers();
+
+	mCommandList->CopyResource(inDestination->GetResource(), inSource->GetResource());
 }
 
 void CommandContext::CopyBuffer(const Buffer* inDestination, uint64_t inDestinationOffset, const Buffer* inSource, uint64_t inSourceOffset, uint64_t inSize)

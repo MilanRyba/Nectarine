@@ -2,12 +2,12 @@
 #include "FirstTriangle.h"
 
 #include "Nectarine/Core/Timer.h"
-
+#include "Nectarine/RHI/Context.h"
+#include "Nectarine/Graphics/ImGuiHelper.h"
 
 #include "DirectXMath.h"
 #include "DirectXColors.h"
 
-#include "Nectarine/Graphics/ImGuiHelper.h"
 #include <imgui.h>
 
 FirstTriangleApp::FirstTriangleApp()
@@ -109,8 +109,7 @@ void FirstTriangleApp::Initialize()
 		NCR_DX12(mPSOSolid->SetName(L"Pipeline State Wireframe"));
 	}
 
-	// TODO: This should be done by the internal application
-	AfterResize();
+	CreateRenderTargets();
 
 	mTexture = mDevice->CreateTextureFromFile("Textures/Grid.png", "Grid Texture", true);
 
@@ -155,29 +154,20 @@ void FirstTriangleApp::Update()
 
 void FirstTriangleApp::Render()
 {
-	ID3D12Resource* back_buffer = mDevice->GetSwapChain()->GetCurrentBackBuffer();
-	D3D12_CPU_DESCRIPTOR_HANDLE rtv_handle = mDevice->GetSwapChain()->GetCurrentBackBufferView();
-
 	// Get new command context, ready for recording commands
 	CommandContext* context = mDevice->AllocateCommandContext(D3D12_COMMAND_LIST_TYPE_DIRECT);
 
-	context->AddBarrier(back_buffer, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
-	context->FlushBarriers();
+	// Render scene
+	context->AddBarrier(mRenderTarget, D3D12_RESOURCE_STATE_RENDER_TARGET);
 
-	context->SetDefaultViewportAndScissor(mWindow.GetWidth(), mWindow.GetHeight());
-
-	context->ClearRenderTarget(rtv_handle, Color(0.082f, 0.09f, 0.678f, 1.0f));
-	context->ClearDepthStencil(mDSV.CPUHandle, 1.0f, 0);
-
-	context->SetRenderTargets(rtv_handle, mDSV.CPUHandle);
+	RenderPassSettings render_pass(mRenderTarget, ERenderPassColorFlags::Clear, mDepthBuffer, ERenderPassDepthFlags::ClearDepth);
+	context->BeginRenderPass(render_pass);
 
 	context->SetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	context->SetVertexBuffers(mVertexBuffer->GetVertexBufferView());
 	context->SetIndexBuffer(mIndexBuffer->GetIndexBufferView());
 
 	context->SetRootSignature(mRootSignature.Get());
-
-	// WE MULTIPLY LIKE THIS: World * View * Proj
 	context->SetRootCBV(MainPass_PassCBV, mPassConstants);
 
 	// Draw all opaque render items
@@ -191,75 +181,47 @@ void FirstTriangleApp::Render()
 		context->DrawIndexedInstanced(submesh.IndexCount, 1, submesh.StartIndexLocation, submesh.BaseVertexLocation, 0);
 	}
 
+	// Render ImGui - this should be a separate render pass but for now we can render it alongside the scene
 	ImGuiHelper::Render(context->GetCommandList());
 
-	context->AddBarrier(back_buffer, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
+	context->EndRenderPass();
+
+	Texture* back_buffer = mDevice->GetSwapChain()->GetCurrentBackBuffer();
+
+	context->AddBarrier(mRenderTarget, D3D12_RESOURCE_STATE_COPY_SOURCE);
+	context->AddBarrier(back_buffer, D3D12_RESOURCE_STATE_COPY_DEST);
+
+	context->CopyResource(back_buffer, mRenderTarget);
+
+	context->AddBarrier(back_buffer, D3D12_RESOURCE_STATE_PRESENT);
 	context->FlushBarriers();
 
 	// Submit the context on the appropriate queue
 	mDevice->SubmitContextWork(context);
 
+
+
 	// TODO: TEST IF THE CURRENT CONTEXT IS STILL 'VALID', CAN WE RECORD COMMANDS
 	// TRY TO ALLOCATE NEW COMMAND CONTEXT AND SEE IF THEY ARE THE SAME (AFTER THE CALL TO SUBMISSION)
-
-	// TODO: CHANGE THE FatalErrorIfFailed TO A SHORTER MACRO
-
-	// TODO: Add commnents into Nectarine's classes
-
-	// TODO: Once we get to Textures chapter...
-	// Textures and buffers will be fully reliazed through classes
-	// We will use bindless
-
-	// TODO: When moving the application (window) we should pause the application
 }
 
 void FirstTriangleApp::AfterResize()
 {
-	int width = mWindow.GetWidth();
-	int height = mWindow.GetHeight();
-	CreateDepthBuffer(width, height);
+	CreateRenderTargets();
 }
 
-void FirstTriangleApp::CreateDepthBuffer(int inWidth, int inHeight)
+void FirstTriangleApp::CreateRenderTargets()
 {
-	// TODO: HANDLE DESTRUCTION OF RESOURCES + THEIR RECREATION DUE TO RESIZING
+	int width = mWindow.GetWidth();
+	int height = mWindow.GetHeight();
 
-	mDepthBuffer.Reset();
+	DXGI_FORMAT format = mDevice->GetSwapChain()->cBackBufferFormat;
+	mRenderTarget = mDevice->CreateTexture(
+		TextureSettings::Create2D(width, height, format, 1, ETextureFlags::RenderTarget, Color(0.082f, 0.09f, 0.678f, 1.0f)), "Main Target");
 
-	// Re-create depth buffer
-	D3D12_RESOURCE_DESC depth_desc = {};
-	depth_desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-	depth_desc.Alignment = 0;
-	depth_desc.Width = inWidth;
-	depth_desc.Height = inHeight;
-	depth_desc.DepthOrArraySize = 1;
-	depth_desc.MipLevels = 1;
-	depth_desc.Format = DXGI_FORMAT_D32_FLOAT;
-	depth_desc.SampleDesc.Count = 1;
-	depth_desc.SampleDesc.Quality = 0;
-	depth_desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
-	depth_desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
-
-	D3D12_CLEAR_VALUE opt_clear = {};
-	opt_clear.Format = DXGI_FORMAT_D32_FLOAT;
-	opt_clear.DepthStencil.Depth = 1.0;
-	opt_clear.DepthStencil.Stencil = 0;
-
-	D3D12_HEAP_PROPERTIES heap_props = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
-	ID3D12Device* device = mDevice->GetDevice();
-	NCR_DX12(device->CreateCommittedResource(&heap_props, D3D12_HEAP_FLAG_NONE, &depth_desc,
-		D3D12_RESOURCE_STATE_DEPTH_WRITE, &opt_clear, IID_PPV_ARGS(&mDepthBuffer)));
-	mDepthBuffer->SetName(L"Main Depth Buffer");
-
-	DescriptorHeap* dsv_heap = mDevice->GetDsvHeap();
-	dsv_heap->Free(mDSV.Index);
-	mDSV = dsv_heap->Allocate();
-
-	// MSDN says:
-	// A null pDesc is used to initialize a default descriptor, if possible. 
-	// This behavior inherits the resource format and dimension (if not typeless) and 
-	// DSVs target the first mip and all array slices.
-	device->CreateDepthStencilView(mDepthBuffer.Get(), nullptr, mDSV.CPUHandle);
+	mDepthBuffer = mDevice->CreateTexture(
+		TextureSettings::Create2D(width, height, DXGI_FORMAT_D32_FLOAT, 1, ETextureFlags::DepthStencil, TextureClearValue(1.0f, 0)), 
+		"Main Depth Buffer");
 }
 
 void FirstTriangleApp::CreateShapeGeometry()

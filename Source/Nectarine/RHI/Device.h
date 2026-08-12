@@ -47,7 +47,16 @@ public:
 
 	Ref<Texture> CreateTexture(const TextureSettings& inSettings, const char* inName, std::span<D3D12_SUBRESOURCE_DATA> inInitData = {});
 	Ref<Texture> CreateTextureFromFile(const char* inFileName, const char* inName, bool inSRGB = false);
+
+	/// Create texture for a swap chain resource. Creates SRV and RTV.
+	/// @param inResource D3D12 resource that you obtained from IDXGISwapChain::GetBuffer()
+	/// @param inIndex Back buffer index - used for naming the resource
+	Ref<Texture> CreateTextureForSwapChain(ID3D12ResourceX* inResource, uint32_t inIndex);
+
 	Ref<Buffer> CreateBuffer(const BufferSettings& inSettings, const char* inName, const void* inInitData = nullptr);
+
+
+	uint32_t CreateSRV(Texture* inTexture, TextureSRVSettings inSRVSettings);
 
 	ComPtr<ID3DBlob> CompileShader(const char* inFileName, const char* inEntryPoint, EShaderType inType);
 
