@@ -284,7 +284,7 @@ Ref<Texture> Device::CreateTexture(const TextureSettings& inSettings, const char
     if (EnumHasAllFlags(inSettings.Flags, ETextureFlags::UnorderedAccess))
     {
         NCR_ERROR("UAV's are not supported yet.");
-        UNREACHABLE_POINT;
+        NCR_UNREACHABLE_POINT;
     }
     if (EnumHasAllFlags(inSettings.Flags, ETextureFlags::RenderTarget))
     {
@@ -503,13 +503,13 @@ void Device::SubmitContextWork(CommandContext* inContext)
         break;
     }
     case D3D12_COMMAND_LIST_TYPE_COMPUTE:
-        UNREACHABLE_POINT;
+        NCR_UNREACHABLE_POINT;
         break;
     case D3D12_COMMAND_LIST_TYPE_COPY:
-        UNREACHABLE_POINT;
+        NCR_UNREACHABLE_POINT;
         break;
     default:
-        UNREACHABLE_POINT;
+        NCR_UNREACHABLE_POINT;
         break;
     }
 }
@@ -534,7 +534,7 @@ uint32_t Device::ConvertCommandListTypeToIndex(D3D12_COMMAND_LIST_TYPE inType)
     case D3D12_COMMAND_LIST_TYPE_COMPUTE: return 1;
     case D3D12_COMMAND_LIST_TYPE_COPY: return 2;
     default:
-        UNREACHABLE_POINT;
+        NCR_UNREACHABLE_POINT;
         break;
     }
     return 0;

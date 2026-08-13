@@ -18,7 +18,7 @@ inline const char* GetLogLevelString(Logger::ELevel inLevel)
 	case Logger::ELevel::Warning: return "(WARNING)";
 	case Logger::ELevel::Info:    return "(Info)";
 	default:
-		UNREACHABLE_POINT;
+		NCR_UNREACHABLE_POINT;
 		return nullptr;
 	}
 }

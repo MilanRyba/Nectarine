@@ -3,7 +3,8 @@
 #include "Nectarine/Core/Application.h"
 #include "Nectarine/RHI/Buffer.h"
 #include "Nectarine/RHI/Texture.h"
-#include "UploadBuffer.h"
+#include "Nectarine/RHI/RootSignature.h"
+
 #include "Nectarine/Graphics/Camera.h"
 #include "Nectarine/Graphics/PrimitiveGenerator.h"
 
@@ -84,9 +85,12 @@ private:
 	std::vector<RenderItem*> mOpaqueRenderItems;
 	std::vector<RenderItem*> mTransparentRenderItems;
 
-	ComPtr<ID3D12RootSignature> mRootSignature;
+	Ref<RootSignature> mRootSignature;
 	ComPtr<ID3D12PipelineState> mPSOSolid;
 	ComPtr<ID3D12PipelineState> mPSOWireframe;
+
+	ComPtr<ID3D12RootSignature> mCompositeRS;
+	ComPtr<ID3D12PipelineState> mCompositePSO;
 
 	// Use solid or wireframe rendering
 	int mWireframe = 0;

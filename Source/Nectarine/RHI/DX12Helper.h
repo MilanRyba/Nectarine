@@ -21,7 +21,7 @@ namespace DX12 {
 		switch (inSettings.Type)
 		{
 		case ETextureType::Texture1D:
-			UNREACHABLE_POINT;
+			NCR_UNREACHABLE_POINT;
 			break;
 		case ETextureType::Texture2D:
 			// TODO: What about multisampling
@@ -29,7 +29,7 @@ namespace DX12 {
 				inSettings.NumMips, inSettings.SampleCount);
 			break;
 		case ETextureType::Texture3D:
-			UNREACHABLE_POINT;
+			NCR_UNREACHABLE_POINT;
 			break;
 		default:
 			break;

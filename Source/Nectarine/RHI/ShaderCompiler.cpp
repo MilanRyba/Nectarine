@@ -64,7 +64,7 @@ static const char* GetShaderTarget(EShaderType inType)
     {
     case EShaderType::Vertex: return "vs";
     case EShaderType::Pixel: return "ps";
-    default: UNREACHABLE_POINT;
+    default: NCR_UNREACHABLE_POINT;
     }
 }
 

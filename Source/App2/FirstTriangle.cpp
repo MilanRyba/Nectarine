@@ -34,38 +34,10 @@ void FirstTriangleApp::Initialize()
 
 	// Create root signature
 	{
-		CD3DX12_ROOT_PARAMETER root_params[NumMainPassRootParameters] = {};
-		root_params[MainPass_ObjectCBV].InitAsConstantBufferView(0, 0, D3D12_SHADER_VISIBILITY_VERTEX);
-		root_params[MainPass_PassCBV].InitAsConstantBufferView(1, 0, D3D12_SHADER_VISIBILITY_ALL);
-
-		D3D12_STATIC_SAMPLER_DESC static_samplers[1] = {};
-		static_samplers[0].Filter = D3D12_FILTER_ANISOTROPIC;
-		static_samplers[0].AddressU = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
-		static_samplers[0].AddressV = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
-		static_samplers[0].AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
-		static_samplers[0].MipLODBias = 0.0f;
-		static_samplers[0].MaxAnisotropy = 8;
-		static_samplers[0].ComparisonFunc = D3D12_COMPARISON_FUNC_ALWAYS;
-		static_samplers[0].BorderColor = D3D12_STATIC_BORDER_COLOR_OPAQUE_BLACK;
-		static_samplers[0].MinLOD = 0.0f;
-		static_samplers[0].MaxLOD = FLT_MAX;
-		static_samplers[0].ShaderRegister = 0;
-		static_samplers[0].RegisterSpace = 0;
-		static_samplers[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-
-		// TODO: Use root signature 1.1
-		CD3DX12_ROOT_SIGNATURE_DESC root_sig_desc(NumMainPassRootParameters, root_params, 1, static_samplers, 
-			D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT | D3D12_ROOT_SIGNATURE_FLAG_CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED);
-		ComPtr<ID3DBlob> serialized_root_sig = nullptr;
-		ComPtr<ID3DBlob> error_blob = nullptr;
-		HRESULT hr = D3D12SerializeRootSignature(&root_sig_desc, D3D_ROOT_SIGNATURE_VERSION_1, &serialized_root_sig, &error_blob);
-
-		if (error_blob)
-			NCR_ERROR((char*)error_blob->GetBufferPointer());
-		NCR_DX12(hr);
-
-		NCR_DX12(device->CreateRootSignature(
-			0, serialized_root_sig->GetBufferPointer(), serialized_root_sig->GetBufferSize(), IID_PPV_ARGS(&mRootSignature)));
+		mRootSignature = new RootSignature(mDevice);
+		mRootSignature->AddRootCBV(0, 0, D3D12_SHADER_VISIBILITY_VERTEX);
+		mRootSignature->AddRootCBV(1, 0, D3D12_SHADER_VISIBILITY_ALL);
+		mRootSignature->Bake("Main Root Signature", D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
 	}
 
 	// Compile shaders
@@ -88,7 +60,7 @@ void FirstTriangleApp::Initialize()
 
 		D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {};
 		desc.InputLayout = layout_desc;
-		desc.pRootSignature = mRootSignature.Get();
+		desc.pRootSignature = mRootSignature->GetRootSignature();
 		desc.VS = { reinterpret_cast<uint8_t*>(mVSByteCode->GetBufferPointer()), mVSByteCode->GetBufferSize() };
 		desc.PS = { reinterpret_cast<uint8_t*>(mPSByteCode->GetBufferPointer()), mPSByteCode->GetBufferSize() };
 		desc.RasterizerState = CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT);
@@ -107,6 +79,14 @@ void FirstTriangleApp::Initialize()
 		desc.RasterizerState.FillMode = D3D12_FILL_MODE_WIREFRAME;
 		NCR_DX12(device->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&mPSOWireframe)));
 		NCR_DX12(mPSOSolid->SetName(L"Pipeline State Wireframe"));
+
+
+		// D3D12_COMPUTE_PIPELINE_STATE_DESC compute_pso = {};
+		// ComPtr<ID3DBlob> compute_shader = mDevice->CompileShader("Shaders/Composite.hlsl", "CSMain", EShaderType::Compute);
+		// compute_pso.CS = { reinterpret_cast<uint8_t*>(compute_shader->GetBufferPointer()), compute_shader->GetBufferSize() };
+		// compute_pso.pRootSignature = mCompositeRS.Get();
+		// compute_pso.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
+		// device->CreateComputePipelineState(&compute_pso, IID_PPV_ARGS(&mCompositePSO));
 	}
 
 	CreateRenderTargets();
@@ -167,7 +147,7 @@ void FirstTriangleApp::Render()
 	context->SetVertexBuffers(mVertexBuffer->GetVertexBufferView());
 	context->SetIndexBuffer(mIndexBuffer->GetIndexBufferView());
 
-	context->SetRootSignature(mRootSignature.Get());
+	context->SetRootSignature(mRootSignature->GetRootSignature());
 	context->SetRootCBV(MainPass_PassCBV, mPassConstants);
 
 	// Draw all opaque render items

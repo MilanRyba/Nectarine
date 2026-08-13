@@ -66,5 +66,5 @@
 	#define NCR_DX12(inDX12Function) (inDX12Function)
 #endif
 
-#define UNREACHABLE_POINT NCR_ASSERT(false, "Should not have reached this point!")
+#define NCR_UNREACHABLE_POINT NCR_ASSERT(false, "Should not have reached this point!")
 

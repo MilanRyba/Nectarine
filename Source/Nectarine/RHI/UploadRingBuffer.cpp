@@ -42,7 +42,7 @@ RingBufferAllocation UploadRingBuffer::Allocate(uint64_t inSize)
 
 	if (inSize > mBufferSize)
 	{
-		UNREACHABLE_POINT;
+		NCR_UNREACHABLE_POINT;
 		// TODO: Handle allocations bigger than the entire ring buffer
 		// I would like to try to resize
 	}
