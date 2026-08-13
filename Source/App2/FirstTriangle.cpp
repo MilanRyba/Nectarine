@@ -187,6 +187,10 @@ void FirstTriangleApp::Render()
 
 void FirstTriangleApp::AfterResize()
 {
+	float width = mWindow.GetWidth();
+	float height = mWindow.GetHeight();
+
+	mCamera.SetAspectRatio(width / height);
 	CreateRenderTargets();
 }
 
