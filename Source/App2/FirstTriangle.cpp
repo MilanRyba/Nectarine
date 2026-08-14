@@ -38,6 +38,10 @@ void FirstTriangleApp::Initialize()
 		mRootSignature->AddRootCBV(0, 0, D3D12_SHADER_VISIBILITY_VERTEX);
 		mRootSignature->AddRootCBV(1, 0, D3D12_SHADER_VISIBILITY_ALL);
 		mRootSignature->Bake("Main Root Signature", D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
+
+		mCompositeRS = new RootSignature(mDevice);
+		mCompositeRS->AddRootCBV(0, 0);
+		mCompositeRS->Bake("Composite RS");
 	}
 
 	// Compile shaders
@@ -81,12 +85,13 @@ void FirstTriangleApp::Initialize()
 		NCR_DX12(mPSOSolid->SetName(L"Pipeline State Wireframe"));
 
 
-		// D3D12_COMPUTE_PIPELINE_STATE_DESC compute_pso = {};
-		// ComPtr<ID3DBlob> compute_shader = mDevice->CompileShader("Shaders/Composite.hlsl", "CSMain", EShaderType::Compute);
-		// compute_pso.CS = { reinterpret_cast<uint8_t*>(compute_shader->GetBufferPointer()), compute_shader->GetBufferSize() };
-		// compute_pso.pRootSignature = mCompositeRS.Get();
-		// compute_pso.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
-		// device->CreateComputePipelineState(&compute_pso, IID_PPV_ARGS(&mCompositePSO));
+		D3D12_COMPUTE_PIPELINE_STATE_DESC compute_pso = {};
+		ComPtr<ID3DBlob> compute_shader = mDevice->CompileShader("Shaders/Composite.hlsl", "CSMain", EShaderType::Compute);
+		compute_pso.CS = { reinterpret_cast<uint8_t*>(compute_shader->GetBufferPointer()), compute_shader->GetBufferSize() };
+		compute_pso.pRootSignature = mCompositeRS->GetRootSignature();
+		compute_pso.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
+		NCR_DX12(device->CreateComputePipelineState(&compute_pso, IID_PPV_ARGS(&mCompositePSO)));
+		NCR_DX12(mCompositePSO->SetName(L"Composite PSO"));
 	}
 
 	CreateRenderTargets();
@@ -122,6 +127,10 @@ void FirstTriangleApp::Update()
 	ImGui::ColorEdit3("Sun Color", &mPassConstants.Lights[0].Color.x);
 	ImGui::DragFloat("Sun Intensity", &mPassConstants.Lights[0].Intensity, 0.1f, 0.0f, 100.0f, "%.1f");
 
+	ImGui::Separator();
+
+	ImGui::ColorEdit3("Tint", &mTintColor.x);
+
 	ImGui::End();
 
 	using namespace DirectX;
@@ -147,7 +156,7 @@ void FirstTriangleApp::Render()
 	context->SetVertexBuffers(mVertexBuffer->GetVertexBufferView());
 	context->SetIndexBuffer(mIndexBuffer->GetIndexBufferView());
 
-	context->SetRootSignature(mRootSignature->GetRootSignature());
+	context->SetGraphicsRootSignature(mRootSignature);
 	context->SetRootCBV(MainPass_PassCBV, mPassConstants);
 
 	// Draw all opaque render items
@@ -166,23 +175,45 @@ void FirstTriangleApp::Render()
 
 	context->EndRenderPass();
 
+	//====== Compositing ============================================================
+
+	context->AddBarrier(mRenderTarget, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+	context->AddBarrier(mCompositeTarget, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+
+	context->SetPipelineState(mCompositePSO.Get());
+	context->SetComputeRootSignature(mCompositeRS);
+
+	struct CompositeConstants
+	{
+		Vector4 TintColor;
+
+		uint32_t InputSRV;
+		uint32_t OutputUAV;
+	} constants;
+	constants.TintColor = mTintColor;
+	constants.InputSRV = mRenderTarget->GetSRV();
+	constants.OutputUAV = mCompositeTarget->GetUAV();
+	context->SetRootCBV(0, constants);
+
+	const uint32_t num_thread_groups = 16;
+	uint32_t num_threads_x = (mCompositeTarget->GetWidth() + num_thread_groups - 1) / (num_thread_groups);
+	uint32_t num_threads_y = (mCompositeTarget->GetHeight() + num_thread_groups - 1) / (num_thread_groups);
+	context->Dispatch(num_threads_x, num_threads_y);
+
+	//====== Copying into back buffer ============================================================
+
 	Texture* back_buffer = mDevice->GetSwapChain()->GetCurrentBackBuffer();
 
-	context->AddBarrier(mRenderTarget, D3D12_RESOURCE_STATE_COPY_SOURCE);
+	context->AddBarrier(mCompositeTarget, D3D12_RESOURCE_STATE_COPY_SOURCE);
 	context->AddBarrier(back_buffer, D3D12_RESOURCE_STATE_COPY_DEST);
 
-	context->CopyResource(back_buffer, mRenderTarget);
+	context->CopyResource(back_buffer, mCompositeTarget);
 
 	context->AddBarrier(back_buffer, D3D12_RESOURCE_STATE_PRESENT);
 	context->FlushBarriers();
 
 	// Submit the context on the appropriate queue
 	mDevice->SubmitContextWork(context);
-
-
-
-	// TODO: TEST IF THE CURRENT CONTEXT IS STILL 'VALID', CAN WE RECORD COMMANDS
-	// TRY TO ALLOCATE NEW COMMAND CONTEXT AND SEE IF THEY ARE THE SAME (AFTER THE CALL TO SUBMISSION)
 }
 
 void FirstTriangleApp::AfterResize()
@@ -201,11 +232,15 @@ void FirstTriangleApp::CreateRenderTargets()
 
 	DXGI_FORMAT format = mDevice->GetSwapChain()->cBackBufferFormat;
 	mRenderTarget = mDevice->CreateTexture(
-		TextureSettings::Create2D(width, height, format, 1, ETextureFlags::RenderTarget, Color(0.082f, 0.09f, 0.678f, 1.0f)), "Main Target");
+		TextureSettings::Create2D(width, height, format, 1, ETextureFlags::RenderTarget | ETextureFlags::ShaderResource, 
+			Color(0.082f, 0.09f, 0.678f, 1.0f)), "Main Target");
 
 	mDepthBuffer = mDevice->CreateTexture(
 		TextureSettings::Create2D(width, height, DXGI_FORMAT_D32_FLOAT, 1, ETextureFlags::DepthStencil, TextureClearValue(1.0f, 0)), 
 		"Main Depth Buffer");
+
+	mCompositeTarget = mDevice->CreateTexture(
+		TextureSettings::Create2D(width, height, format, 1, ETextureFlags::UnorderedAccess), "Composite Target");
 }
 
 void FirstTriangleApp::CreateShapeGeometry()

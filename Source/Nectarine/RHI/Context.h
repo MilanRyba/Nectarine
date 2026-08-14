@@ -6,6 +6,14 @@ class Device;
 class SyncPoint;
 class Buffer;
 class Texture;
+class RootSignature;
+
+enum class CommandContextState : uint8_t
+{
+	None = 0, 
+	Graphics,
+	Compute
+};
 
 enum class ERenderPassColorFlags : uint8_t
 {
@@ -56,19 +64,27 @@ struct RenderPassSettings
 class CommandContext : public GraphicsObject
 {
 public:
-	// Constructor
-	// @param inDevice Pointer to the main device object
-	// @param inList Command list that will be used by this context for recording
-	// @param inType Type of the command context which determines on which queue the commands will be submitted
+	/// Constructor
+	/// @param inDevice Pointer to the main device object
+	/// @param inList Command list that will be used by this context for recording
+	/// @param inType Type of the command context which determines on which queue the commands will be submitted
 	CommandContext(Device* inDevice, ComPtr<ID3D12CommandList> inList, D3D12_COMMAND_LIST_TYPE inType, TempBufferManager* inTempBufferManager);
 
 	void Reset();
 	void Free(const SyncPoint& inSyncPoint);
 
-	/// Bind and clear render targets + depth buffer described by inRenderPass
+	/// Bind and clear render targets + depth buffer described by inRenderPass.
 	void BeginRenderPass(const RenderPassSettings& inRenderPass);
-
 	void EndRenderPass();
+
+	void DrawIndexedInstanced(uint32_t inNumIndicesPerInstance, uint32_t inNumInstances,
+		uint32_t inStartIndexLocation, uint32_t inBaseVertexLocation, uint32_t inStartInstanceLocation);
+
+	/// Dispatch a compute shader with the specified number of thread groups.
+	void Dispatch(uint32_t inThreadGroupsX, uint32_t inThreadGroupsY = 1, uint32_t inThreadGroupsZ = 1);
+
+	void CopyResource(const GraphicsResource* inDestination, const GraphicsResource* inSource);
+	void CopyBuffer(const Buffer* inDestination, uint64_t inDestinationOffset, const Buffer* inSource, uint64_t inSourceOffset, uint64_t inSize);
 
 	void AddBarrier(GraphicsResource* inResource, D3D12_RESOURCE_STATES inNewState);
 	void FlushBarriers();
@@ -84,7 +100,8 @@ public:
 	void SetPipelineState(ID3D12PipelineState* inPipelineState);
 	void SetVertexBuffers(const D3D12_VERTEX_BUFFER_VIEW& inView);
 	void SetIndexBuffer(const D3D12_INDEX_BUFFER_VIEW& inView);
-	void SetRootSignature(ID3D12RootSignature* inRootSignature);
+	void SetGraphicsRootSignature(const RootSignature* inRootSignature);
+	void SetComputeRootSignature(const RootSignature* inRootSignature);
 
 	void SetRootCBV(uint32_t inRootParameterIndex, D3D12_GPU_VIRTUAL_ADDRESS inAddress);
 	void SetRootCBV(uint32_t inRootParameterIndex, const void* inData, size_t inSize);
@@ -96,21 +113,17 @@ public:
 		SetRootCBV(inRootParameterIndex, &inData, sizeof(T));
 	}
 
-
-	void DrawIndexedInstanced(uint32_t inNumIndicesPerInstance, uint32_t inNumInstances,
-		uint32_t inStartIndexLocation, uint32_t inBaseVertexLocation, uint32_t inStartInstanceLocation);
-
-	void CopyResource(const GraphicsResource* inDestination, const GraphicsResource* inSource);
-	void CopyBuffer(const Buffer* inDestination, uint64_t inDestinationOffset, const Buffer* inSource, uint64_t inSourceOffset, uint64_t inSize);
-
 	ID3D12GraphicsCommandListX* GetCommandList() const { return mCommandList.Get(); }
 	D3D12_COMMAND_LIST_TYPE GetContextType() const { return mContextType; }
 
 private:
 	constexpr static uint32_t cMaxQueuedBarriers = 12;
 
-	// Device* mDevice;
-	D3D12_COMMAND_LIST_TYPE mContextType;
+	/// The type that was used during command list and command allocator creation.
+    /// Dictates on which queue the recorded commands will be executed.
+	D3D12_COMMAND_LIST_TYPE mContextType; 
+
+	CommandContextState mCurrentContextState = CommandContextState::None;
 
 	ComPtr<ID3D12GraphicsCommandListX> mCommandList;
 	ComPtr<ID3D12CommandAllocator> mAllocator;

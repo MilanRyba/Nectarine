@@ -283,8 +283,8 @@ Ref<Texture> Device::CreateTexture(const TextureSettings& inSettings, const char
     }
     if (EnumHasAllFlags(inSettings.Flags, ETextureFlags::UnorderedAccess))
     {
-        NCR_ERROR("UAV's are not supported yet.");
-        NCR_UNREACHABLE_POINT;
+        // TODO: For now hard coded to the first mip
+        texture->mUAV = CreateUAV(texture, TextureUAVSettings(0));
     }
     if (EnumHasAllFlags(inSettings.Flags, ETextureFlags::RenderTarget))
     {
@@ -484,6 +484,44 @@ uint32_t Device::CreateSRV(Texture* inTexture, TextureSRVSettings inSRVSettings)
 
     DescriptorAllocation descriptor = mCbvSrvUavHeap->Allocate();
     mDevice->CreateShaderResourceView(inTexture->GetResource(), &srv_desc, descriptor.CPUHandle);
+
+    return descriptor.Index;
+}
+
+uint32_t Device::CreateUAV(Texture* inTexture, TextureUAVSettings inUAVSettings)
+{
+    const TextureSettings& settings = inTexture->GetSettings();
+
+    D3D12_UNORDERED_ACCESS_VIEW_DESC uav_desc = {};
+    uav_desc.Format = settings.Format;
+    switch (settings.Type)
+    {
+    case ETextureType::Texture1D:
+    {
+        uav_desc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE1D;
+        uav_desc.Texture1D.MipSlice = inUAVSettings.MipLevel;
+        break;
+    }
+    case ETextureType::Texture2D:
+    {
+        uav_desc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
+        uav_desc.Texture2D.MipSlice = inUAVSettings.MipLevel;
+        uav_desc.Texture2D.PlaneSlice = 0;
+        break;
+    }
+    case ETextureType::Texture3D:
+    {
+        uav_desc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE3D;
+        uav_desc.Texture3D.MipSlice = inUAVSettings.MipLevel;
+        // TODO: Finish
+        break;
+    }
+    default:
+        break;
+    }
+
+    DescriptorAllocation descriptor = mCbvSrvUavHeap->Allocate();
+    mDevice->CreateUnorderedAccessView(inTexture->GetResource(), nullptr, &uav_desc, descriptor.CPUHandle);
 
     return descriptor.Index;
 }

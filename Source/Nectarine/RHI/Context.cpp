@@ -3,6 +3,7 @@
 #include "Device.h"
 #include "Buffer.h"
 #include "Texture.h"
+#include "RootSignature.h"
 
 CommandContext::CommandContext(Device* inDevice, ComPtr<ID3D12CommandList> inList, D3D12_COMMAND_LIST_TYPE inType, TempBufferManager* inTempBufferManager)
 	: GraphicsObject(inDevice), mContextType(inType)
@@ -29,6 +30,8 @@ void CommandContext::Reset()
 		};
 		mCommandList->SetDescriptorHeaps(1, heaps);
 	}
+
+	mCurrentContextState = CommandContextState::None;
 }
 
 void CommandContext::Free(const SyncPoint& inSyncPoint)
@@ -97,6 +100,39 @@ void CommandContext::EndRenderPass()
 	mIsInRenderPass = false;
 }
 
+void CommandContext::DrawIndexedInstanced(uint32_t inNumIndicesPerInstance, uint32_t inNumInstances,
+	uint32_t inStartIndexLocation, uint32_t inBaseVertexLocation, uint32_t inStartInstanceLocation)
+{
+	NCR_ASSERT(mCurrentContextState == CommandContextState::Graphics);
+	mCommandList->DrawIndexedInstanced(inNumIndicesPerInstance, inNumInstances, inStartIndexLocation, inBaseVertexLocation, inStartInstanceLocation);
+}
+
+void CommandContext::Dispatch(uint32_t inThreadGroupsX, uint32_t inThreadGroupsY, uint32_t inThreadGroupsZ)
+{
+	NCR_ASSERT(mCurrentContextState == CommandContextState::Compute);
+
+	FlushBarriers();
+	mCommandList->Dispatch(inThreadGroupsX, inThreadGroupsY, inThreadGroupsZ);
+}
+
+void CommandContext::CopyResource(const GraphicsResource* inDestination, const GraphicsResource* inSource)
+{
+	NCR_ASSERT(inDestination && inDestination->GetResource(), "Destination resource is invalid.");
+	NCR_ASSERT(inSource && inSource->GetResource(), "Source resource is invalid.");
+
+	FlushBarriers();
+
+	mCommandList->CopyResource(inDestination->GetResource(), inSource->GetResource());
+}
+
+void CommandContext::CopyBuffer(const Buffer* inDestination, uint64_t inDestinationOffset, const Buffer* inSource, uint64_t inSourceOffset, uint64_t inSize)
+{
+	NCR_ASSERT(inDestination && inDestination->GetResource());
+	NCR_ASSERT(inSource && inSource->GetResource());
+
+	mCommandList->CopyBufferRegion(inDestination->GetResource(), inDestinationOffset, inSource->GetResource(), inSourceOffset, inSize);
+}
+
 void CommandContext::AddBarrier(GraphicsResource* inResource, D3D12_RESOURCE_STATES inNewState)
 {
 	if (inResource->GetResourceState() == inNewState)
@@ -127,6 +163,17 @@ void CommandContext::FlushBarriers()
 		mCommandList->ResourceBarrier(mNumQueuedBarriers, mResourceBarriers.data());
 		mNumQueuedBarriers = 0;
 	}
+}
+
+void CommandContext::ClearRenderTarget(D3D12_CPU_DESCRIPTOR_HANDLE inRTV, Color inColor)
+{
+	mCommandList->ClearRenderTargetView(inRTV, inColor, 0, nullptr);
+}
+
+void CommandContext::ClearDepthStencil(D3D12_CPU_DESCRIPTOR_HANDLE inDSV, float inDepth, uint8_t inStencil)
+{
+	// TODO: Once we get to stencil, extend this
+	mCommandList->ClearDepthStencilView(inDSV, D3D12_CLEAR_FLAG_DEPTH, inDepth, inStencil, 0, nullptr);
 }
 
 void CommandContext::SetRenderTargets(D3D12_CPU_DESCRIPTOR_HANDLE inRTV, D3D12_CPU_DESCRIPTOR_HANDLE inDSV)
@@ -185,58 +232,37 @@ void CommandContext::SetIndexBuffer(const D3D12_INDEX_BUFFER_VIEW& inView)
 	mCommandList->IASetIndexBuffer(&inView);
 }
 
-void CommandContext::SetRootSignature(ID3D12RootSignature* inRootSignature)
+void CommandContext::SetGraphicsRootSignature(const RootSignature* inRootSignature)
 {
-	// TODO: Here, and in other functions related to root signatures, 
-	// we need to distinguish between graphics and compute
-	mCommandList->SetGraphicsRootSignature(inRootSignature);
+	mCurrentContextState = CommandContextState::Graphics;
+	mCommandList->SetGraphicsRootSignature(inRootSignature->GetRootSignature());
+}
+
+void CommandContext::SetComputeRootSignature(const RootSignature* inRootSignature)
+{
+	mCurrentContextState = CommandContextState::Compute;
+	mCommandList->SetComputeRootSignature(inRootSignature->GetRootSignature());
 }
 
 void CommandContext::SetRootCBV(uint32_t inRootParameterIndex, D3D12_GPU_VIRTUAL_ADDRESS inAddress)
 {
-	mCommandList->SetGraphicsRootConstantBufferView(inRootParameterIndex, inAddress);
+	NCR_ASSERT(mCurrentContextState != CommandContextState::None);
+	
+	if (mCurrentContextState == CommandContextState::Graphics)
+		mCommandList->SetGraphicsRootConstantBufferView(inRootParameterIndex, inAddress);
+	else if (mCurrentContextState == CommandContextState::Compute)
+		mCommandList->SetComputeRootConstantBufferView(inRootParameterIndex, inAddress);
 }
 
 void CommandContext::SetRootCBV(uint32_t inRootParameterIndex, const void* inData, size_t inSize)
 {
+	NCR_ASSERT(mCurrentContextState != CommandContextState::None);
+
 	TempBuffer buffer =  mTempBufferAllocator.Allocate(inSize, D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
 	memcpy(buffer.CPUAddress, inData, inSize);
 
-	// TODO: Distinguish between a graphics and a compute conntext
-	mCommandList->SetGraphicsRootConstantBufferView(inRootParameterIndex, buffer.GPUAddress);
-}
-
-void CommandContext::DrawIndexedInstanced(uint32_t inNumIndicesPerInstance, uint32_t inNumInstances, 
-	uint32_t inStartIndexLocation, uint32_t inBaseVertexLocation, uint32_t inStartInstanceLocation)
-{
-	mCommandList->DrawIndexedInstanced(inNumIndicesPerInstance, inNumInstances, inStartIndexLocation, inBaseVertexLocation, inStartInstanceLocation);
-}
-
-void CommandContext::ClearRenderTarget(D3D12_CPU_DESCRIPTOR_HANDLE inRTV, Color inColor)
-{
-	mCommandList->ClearRenderTargetView(inRTV, inColor, 0, nullptr);
-}
-
-void CommandContext::ClearDepthStencil(D3D12_CPU_DESCRIPTOR_HANDLE inDSV, float inDepth, uint8_t inStencil)
-{
-	// TODO: Once we get to stencil, extend this
-	mCommandList->ClearDepthStencilView(inDSV, D3D12_CLEAR_FLAG_DEPTH, inDepth, inStencil, 0, nullptr);
-}
-
-void CommandContext::CopyResource(const GraphicsResource* inDestination, const GraphicsResource* inSource)
-{
-	NCR_ASSERT(inDestination && inDestination->GetResource(), "Destination resource is invalid.");
-	NCR_ASSERT(inSource && inSource->GetResource(), "Source resource is invalid.");
-
-	FlushBarriers();
-
-	mCommandList->CopyResource(inDestination->GetResource(), inSource->GetResource());
-}
-
-void CommandContext::CopyBuffer(const Buffer* inDestination, uint64_t inDestinationOffset, const Buffer* inSource, uint64_t inSourceOffset, uint64_t inSize)
-{
-	NCR_ASSERT(inDestination && inDestination->GetResource());
-	NCR_ASSERT(inSource && inSource->GetResource());
-
-	mCommandList->CopyBufferRegion(inDestination->GetResource(), inDestinationOffset, inSource->GetResource(), inSourceOffset, inSize);
+	if (mCurrentContextState == CommandContextState::Graphics)
+		mCommandList->SetGraphicsRootConstantBufferView(inRootParameterIndex, buffer.GPUAddress);
+	else if (mCurrentContextState == CommandContextState::Compute)
+		mCommandList->SetComputeRootConstantBufferView(inRootParameterIndex, buffer.GPUAddress);
 }

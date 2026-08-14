@@ -57,6 +57,7 @@ public:
 
 
 	uint32_t CreateSRV(Texture* inTexture, TextureSRVSettings inSRVSettings);
+	uint32_t CreateUAV(Texture* inTexture, TextureUAVSettings inUAVSettings);
 
 	ComPtr<ID3DBlob> CompileShader(const char* inFileName, const char* inEntryPoint, EShaderType inType);
 

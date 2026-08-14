@@ -101,6 +101,14 @@ struct TextureSRVSettings
 	uint8_t NumMipLevels;    ///< The maximum number of mipmap levels for the view of the texture.
 };
 
+struct TextureUAVSettings
+{
+	TextureUAVSettings(uint8_t inMipLevel)
+		: MipLevel(inMipLevel) {}
+
+	uint8_t MipLevel;
+};
+
 class Texture : public GraphicsResource
 {
 public:
@@ -113,6 +121,7 @@ public:
 	const TextureClearValue& GetClearValue() const { return mSettings.ClearValue; }
 
 	uint32_t GetSRV() const { return mSRV; }
+	uint32_t GetUAV() const { return mUAV; }
 	D3D12_CPU_DESCRIPTOR_HANDLE GetRTV() const { return mRTV; }
 	D3D12_CPU_DESCRIPTOR_HANDLE GetDSV() const { return mDSV; }
 
@@ -122,6 +131,8 @@ private:
 	const TextureSettings mSettings;
 
 	uint32_t mSRV;
+	// TODO: There should be one UAV per mip
+	uint32_t mUAV;
 	D3D12_CPU_DESCRIPTOR_HANDLE mRTV;
 	D3D12_CPU_DESCRIPTOR_HANDLE mDSV;
 };

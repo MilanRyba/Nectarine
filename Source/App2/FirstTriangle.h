@@ -68,9 +68,6 @@ private:
 	PerspectiveCamera mCamera;
 	Ref<Texture> mTexture;
 
-	Ref<Texture> mRenderTarget;
-	Ref<Texture> mDepthBuffer;
-
 	// Vertex and index buffer containing mesh geometries
 	Ref<Buffer> mVertexBuffer;
 	Ref<Buffer> mIndexBuffer;
@@ -88,9 +85,14 @@ private:
 	Ref<RootSignature> mRootSignature;
 	ComPtr<ID3D12PipelineState> mPSOSolid;
 	ComPtr<ID3D12PipelineState> mPSOWireframe;
+	Ref<Texture> mRenderTarget;
+	Ref<Texture> mDepthBuffer;
 
-	ComPtr<ID3D12RootSignature> mCompositeRS;
+	Ref<RootSignature> mCompositeRS;
 	ComPtr<ID3D12PipelineState> mCompositePSO;
+	Ref<Texture> mCompositeTarget;
+
+	Vector4 mTintColor = Vector4::One;
 
 	// Use solid or wireframe rendering
 	int mWireframe = 0;
