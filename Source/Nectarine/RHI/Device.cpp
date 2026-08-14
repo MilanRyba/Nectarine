@@ -526,6 +526,18 @@ uint32_t Device::CreateUAV(Texture* inTexture, TextureUAVSettings inUAVSettings)
     return descriptor.Index;
 }
 
+void Device::FreeDescriptors(Texture* inTexture)
+{
+    mCbvSrvUavHeap->Free(inTexture->mSRV);
+    mCbvSrvUavHeap->Free(inTexture->mUAV);
+    mRtvHeap->Free(inTexture->mRTV);
+    mDsvHeap->Free(inTexture->mDSV);
+}
+
+void Device::FreeDescriptors(Buffer* inBuffer)
+{
+}
+
 ComPtr<ID3DBlob> Device::CompileShader(const char* inFileName, const char* inEntryPoint, EShaderType inType)
 {
     return mShaderCompiler->CompileFromFile(inFileName, inEntryPoint, inType);

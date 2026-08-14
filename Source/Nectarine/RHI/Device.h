@@ -59,6 +59,9 @@ public:
 	uint32_t CreateSRV(Texture* inTexture, TextureSRVSettings inSRVSettings);
 	uint32_t CreateUAV(Texture* inTexture, TextureUAVSettings inUAVSettings);
 
+	void FreeDescriptors(Texture* inTexture);
+	void FreeDescriptors(Buffer* inBuffer);
+
 	ComPtr<ID3DBlob> CompileShader(const char* inFileName, const char* inEntryPoint, EShaderType inType);
 
 	// TODO: This maybe should take reference to the pointer and set it to nullptr

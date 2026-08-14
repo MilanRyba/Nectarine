@@ -113,6 +113,7 @@ class Texture : public GraphicsResource
 {
 public:
 	Texture(Device* inDevice, ID3D12ResourceX* inResource, const TextureSettings& inSettings);
+	~Texture();
 
 	const TextureSettings& GetSettings() const { return mSettings; }
 	uint32_t GetWidth() const { return mSettings.Width; }
@@ -130,9 +131,9 @@ public:
 private:
 	const TextureSettings mSettings;
 
-	uint32_t mSRV;
-	// TODO: There should be one UAV per mip
-	uint32_t mUAV;
-	D3D12_CPU_DESCRIPTOR_HANDLE mRTV;
-	D3D12_CPU_DESCRIPTOR_HANDLE mDSV;
+	// TODO: We need a better system for descriptors
+	uint32_t mSRV = uint32_t(-1);
+	uint32_t mUAV = uint32_t(-1); // TODO: There should be one UAV per mip
+	D3D12_CPU_DESCRIPTOR_HANDLE mRTV{};
+	D3D12_CPU_DESCRIPTOR_HANDLE mDSV{};
 };
