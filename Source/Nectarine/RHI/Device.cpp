@@ -227,7 +227,7 @@ Ref<Texture> Device::CreateTexture(const TextureSettings& inSettings, const char
     NCR_DX12(mDevice->CreateCommittedResource(&heap_props, D3D12_HEAP_FLAG_NONE, &desc, initial_state, clear_ptr, IID_PPV_ARGS(&resource)));
     NCR_DX12(resource->SetName(TO_WSTRING(inName)));
 
-    Ref<Texture> texture = new Texture(this, resource, inSettings);
+    Texture* texture = new Texture(this, resource, inSettings);
 
     if (inInitData.size() > 0)
     {
@@ -413,14 +413,12 @@ Ref<Buffer> Device::CreateBuffer(const BufferSettings& inSettings, const char* i
     NCR_DX12(mDevice->CreateCommittedResource(&heap_props, D3D12_HEAP_FLAG_NONE, &desc, initial_state, nullptr, IID_PPV_ARGS(&resource)));
     NCR_DX12(resource->SetName(TO_WSTRING(inName)));
 
-    Ref<Buffer> buffer = new Buffer(this, resource, inSettings);
+    Buffer* buffer = new Buffer(this, resource, inSettings);
 
     if (EnumHasAllFlags(inSettings.Flags, EBufferFlags::Upload))
     {
         NCR_DX12(resource->Map(0, nullptr, reinterpret_cast<void**>(&buffer->mMappedData)));
     }
-
-    // TODO: Create SRV and UAV
     
     if (inInitData)
     {
@@ -436,6 +434,15 @@ Ref<Buffer> Device::CreateBuffer(const BufferSettings& inSettings, const char* i
             allocation.Context->CopyBuffer(buffer, 0, allocation.Resource, allocation.ResourceOffset, inSettings.Size);
             mUploadRingBuffer->SubmitUpload(allocation);
         }
+    }
+
+    if (EnumHasAllFlags(inSettings.Flags, EBufferFlags::ShaderResource))
+    {
+        buffer->mSRV = CreateSRV(buffer);
+    }
+    if (EnumHasAllFlags(inSettings.Flags, EBufferFlags::UnorderedAccess))
+    {
+        buffer->mUAV = CreateUAV(buffer);
     }
 
     buffer->SetResourceState(initial_state);
@@ -488,6 +495,29 @@ uint32_t Device::CreateSRV(Texture* inTexture, TextureSRVSettings inSRVSettings)
     return descriptor.Index;
 }
 
+uint32_t Device::CreateSRV(Buffer* inBuffer)
+{
+    /*
+    const BufferSettings& settings = inBuffer->GetSettings();
+
+    D3D12_SHADER_RESOURCE_VIEW_DESC srv_desc = {};
+    srv_desc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+    srv_desc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
+    srv_desc.Format = settings.Format;//
+    srv_desc.Buffer.FirstElement = 0;//
+    srv_desc.Buffer.NumElements = settings.Size / settings.ElementSize;
+    srv_desc.Buffer.StructureByteStride = settings.ElementSize;
+
+    DescriptorAllocation descriptor = mCbvSrvUavHeap->Allocate();
+    mDevice->CreateShaderResourceView(inBuffer->GetResource(), &srv_desc, descriptor.CPUHandle);
+    return descriptor.Index;
+    */
+
+    // We will create SRV's for buffers when we need them
+    NCR_UNREACHABLE_POINT;
+    return uint32_t(-1);
+}
+
 uint32_t Device::CreateUAV(Texture* inTexture, TextureUAVSettings inUAVSettings)
 {
     const TextureSettings& settings = inTexture->GetSettings();
@@ -526,6 +556,13 @@ uint32_t Device::CreateUAV(Texture* inTexture, TextureUAVSettings inUAVSettings)
     return descriptor.Index;
 }
 
+uint32_t Device::CreateUAV(Buffer* inBuffer)
+{
+    // We will create UAV's for buffers when we need them
+    NCR_UNREACHABLE_POINT;
+    return uint32_t(-1);
+}
+
 void Device::FreeDescriptors(Texture* inTexture)
 {
     mCbvSrvUavHeap->Free(inTexture->mSRV);
@@ -536,6 +573,8 @@ void Device::FreeDescriptors(Texture* inTexture)
 
 void Device::FreeDescriptors(Buffer* inBuffer)
 {
+    mCbvSrvUavHeap->Free(inBuffer->mSRV);
+    mCbvSrvUavHeap->Free(inBuffer->mUAV);
 }
 
 ComPtr<ID3DBlob> Device::CompileShader(const char* inFileName, const char* inEntryPoint, EShaderType inType)

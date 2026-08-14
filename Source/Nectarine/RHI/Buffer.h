@@ -24,18 +24,15 @@ struct BufferSettings
 	{
 		return { .Size = inNumVertices * inVertexSize, .ElementSize = inVertexSize, .Flags = inFlags };
 	}
-
-	// static BufferSettings CreateIndexBuffer(uint32_t inNumIndices, DXGI_FORMAT inFormat, EBufferFlags inFlags = EBufferFlags::None)
-	// {
-	// 	return { .Size = inNumIndices * inVertexSize, .ElementSize = inVertexSize, .Flags = inFlags };
-	// }
 };
 
 class Buffer : public GraphicsResource
 {
 public:
 	Buffer(Device* inDevice, ID3D12ResourceX* inResource, const BufferSettings& inSettings);
+	~Buffer();
 
+	const BufferSettings& GetSettings() const { return mSettings; }
 	uint8_t* GetMappedData() const { return mMappedData; }
 	uint64_t GetSize() const { return mSettings.Size; }
 	uint32_t GetElementSize() const { return mSettings.ElementSize; }
@@ -58,8 +55,13 @@ public:
 		return view;
 	}
 
-	// TODO: Temp
-	uint8_t* mMappedData = nullptr;
+	friend class Device;
+
 private:
 	const BufferSettings mSettings;
+
+	uint8_t* mMappedData = nullptr;
+
+	uint32_t mSRV = uint32_t(-1);
+	uint32_t mUAV = uint32_t(-1);
 };

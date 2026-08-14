@@ -26,7 +26,7 @@ private:
 	CD3DX12FeatureSupport mFeatureSupport;
 };
 
-class Device
+class Device : public RefTarget<Device>
 {
 public:
 	Device(Window* inWindow);
@@ -57,7 +57,9 @@ public:
 
 
 	uint32_t CreateSRV(Texture* inTexture, TextureSRVSettings inSRVSettings);
+	uint32_t CreateSRV(Buffer* inBuffer);
 	uint32_t CreateUAV(Texture* inTexture, TextureUAVSettings inUAVSettings);
+	uint32_t CreateUAV(Buffer* inBuffer);
 
 	void FreeDescriptors(Texture* inTexture);
 	void FreeDescriptors(Buffer* inBuffer);
@@ -91,11 +93,8 @@ private:
 	static const uint32_t cFrameCount = 2;
 	uint32_t mFrameIndex = 0;
 
-	ComPtr<ID3D12DeviceX> mDevice;
-
-	Ref<SwapChain> mSwapChain;
-
 	ComPtr<IDXGIFactoryX> mDXGIFactory;
+	ComPtr<ID3D12DeviceX> mDevice;
 
 	GraphicsCapabilities mGraphicsCapabilities;
 
@@ -106,6 +105,8 @@ private:
 	Ref<DescriptorHeap> mRtvHeap;
 	Ref<DescriptorHeap> mDsvHeap;
 	Ref<DescriptorHeap> mCbvSrvUavHeap;
+
+	Ref<SwapChain> mSwapChain;
 	
 	std::array<std::vector<Ref<CommandContext>>, 3> mContextPool;
 	std::array<std::queue<CommandContext*>, 3> mContextFreeList;

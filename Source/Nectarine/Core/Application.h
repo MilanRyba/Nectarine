@@ -18,7 +18,7 @@ public:
 	// TODO: Not sure if I should keep these parameters. Deal with once we use delegates
 	void OnWindowResized(uint32_t inWidth, uint32_t inHeight);
 
-	Device* mDevice;
+	Ref<Device> mDevice;
 	Keyboard mKeyboard; ///< Used to poll keyboard events
 	Mouse mMouse;       ///< Used to poll mouse events
 

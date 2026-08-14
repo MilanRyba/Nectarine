@@ -3,7 +3,6 @@
 #include "Application.h"
 #include "Timer.h"
 #include "Nectarine/Graphics/ImGuiHelper.h"
-#include "imgui.h"
 
 Application::Application()
 {
@@ -65,9 +64,6 @@ void Application::Shutdown_Internal()
     ImGuiHelper::Shutdown();
 
     Shutdown();
-
-    // Shutdown Application
-    delete mDevice;
 }
 
 void Application::Update_Internal()
@@ -87,7 +83,6 @@ void Application::Render_Internal()
 {
     // Prepare for rendering this frame
     mDevice->BeginFrame();
-
 
     Render();
 
