@@ -3,6 +3,7 @@
 #include "Application.h"
 #include "Timer.h"
 #include "Nectarine/Graphics/ImGuiHelper.h"
+#include "Profiler.h"
 
 Application::Application()
 {
@@ -72,6 +73,8 @@ void Application::Update_Internal()
     Time::Tick();
 
     ImGuiHelper::BeginFrame();
+
+    gCPUProfiler.DrawProfilerEvents();
 
     Update();
 
