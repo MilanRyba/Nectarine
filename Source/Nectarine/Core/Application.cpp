@@ -84,6 +84,8 @@ void Application::Update_Internal()
 
 void Application::Render_Internal()
 {
+    PROFILE_CPU_SCOPE();
+
     // Prepare for rendering this frame
     mDevice->BeginFrame();
 

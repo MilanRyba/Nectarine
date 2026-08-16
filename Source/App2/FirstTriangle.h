@@ -104,4 +104,5 @@ private:
 
 	float mSunAzimuth = 0.0f;
 	float mSunElevation = 45.0f;
+	bool mFastSRGB = false;
 };

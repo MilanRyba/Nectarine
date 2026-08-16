@@ -115,7 +115,7 @@ void FirstTriangleApp::Shutdown()
 
 void FirstTriangleApp::Update()
 {
-	PROFILE_CPU_SCOPE();
+	PROFILE_CPU_SCOPE("Update");
 
 	mCamera.Update(mKeyboard, mMouse, Time::DeltaTime());
 
@@ -133,20 +133,25 @@ void FirstTriangleApp::Update()
 	ImGui::Separator();
 
 	ImGui::ColorEdit3("Tint", &mTintColor.x);
+	ImGui::Checkbox("Fast SRGB", &mFastSRGB);
 
 	ImGui::End();
 
 	using namespace DirectX;
 
-	// Update pass constants for this frame
-	mPassConstants.ViewProj = mCamera.GetViewProjectionMatrix();
-	mPassConstants.CameraPosition = mCamera.GetPosition();
-	mPassConstants.Lights[0].Direction = Math::SphericalToCartesian(XMConvertToRadians(mSunAzimuth), XMConvertToRadians(mSunElevation));
+	{
+		PROFILE_CPU_SCOPE("Update pass constants");
+
+		// Update pass constants for this frame
+		mPassConstants.ViewProj = mCamera.GetViewProjectionMatrix();
+		mPassConstants.CameraPosition = mCamera.GetPosition();
+		mPassConstants.Lights[0].Direction = Math::SphericalToCartesian(XMConvertToRadians(mSunAzimuth), XMConvertToRadians(mSunElevation));
+	}
 }
 
 void FirstTriangleApp::Render()
 {
-	PROFILE_CPU_SCOPE();
+	PROFILE_CPU_SCOPE("Render");
 
 	// Testing if the result from profiler is correct
 	uint64_t start = 0;
@@ -171,12 +176,16 @@ void FirstTriangleApp::Render()
 	// Draw all opaque render items
 	context->SetPipelineState(mWireframe ? mPSOWireframe.Get() : mPSOSolid.Get());
 
-	for (auto ri : mOpaqueRenderItems)
 	{
-		context->SetRootCBV(MainPass_ObjectCBV, ri->ObjectCB);
+		PROFILE_CPU_SCOPE("Render Opaque Render Items");
 
-		SubmeshGeometry& submesh = ri->Submesh;
-		context->DrawIndexedInstanced(submesh.IndexCount, 1, submesh.StartIndexLocation, submesh.BaseVertexLocation, 0);
+		for (auto ri : mOpaqueRenderItems)
+		{
+			context->SetRootCBV(MainPass_ObjectCBV, ri->ObjectCB);
+
+			SubmeshGeometry& submesh = ri->Submesh;
+			context->DrawIndexedInstanced(submesh.IndexCount, 1, submesh.StartIndexLocation, submesh.BaseVertexLocation, 0);
+		}
 	}
 
 	// Render ImGui - this should be a separate render pass but for now we can render it alongside the scene
@@ -198,10 +207,12 @@ void FirstTriangleApp::Render()
 
 		uint32_t InputSRV;
 		uint32_t OutputUAV;
+		uint32_t FastSRGB;
 	} constants;
 	constants.TintColor = mTintColor;
 	constants.InputSRV = mRenderTarget->GetSRV();
 	constants.OutputUAV = mCompositeTarget->GetUAV();
+	constants.FastSRGB = mFastSRGB;
 	context->SetRootCBV(0, constants);
 
 	const uint32_t num_thread_groups = 16;
@@ -251,7 +262,7 @@ void FirstTriangleApp::CreateRenderTargets()
 	DXGI_FORMAT format = mDevice->GetSwapChain()->cBackBufferFormat;
 	mRenderTarget = mDevice->CreateTexture(
 		TextureSettings::Create2D(width, height, format, 1, ETextureFlags::RenderTarget | ETextureFlags::ShaderResource, 
-			Color(0.082f, 0.09f, 0.678f, 1.0f)), "Main Target");
+			Color(0.0075f, 0.0086f, 0.4179f)), "Main Target");
 
 	mDepthBuffer = mDevice->CreateTexture(
 		TextureSettings::Create2D(width, height, DXGI_FORMAT_D32_FLOAT, 1, ETextureFlags::DepthStencil, TextureClearValue(1.0f, 0)), 

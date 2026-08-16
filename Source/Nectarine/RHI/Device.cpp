@@ -9,6 +9,7 @@
 #include "DirectXTex.h"
 
 #include <filesystem>
+#include <Nectarine/Core/Profiler.h>
 
 Device::Device(Window* inWindow)
     : mDeferredReleaseQueue(this)
@@ -97,11 +98,15 @@ Device::~Device()
 
 void Device::BeginFrame()
 {
+    PROFILE_CPU_SCOPE();
+
     mUploadRingBuffer->WaitForAllUploads();
 }
 
 void Device::EndFrame()
 {
+    PROFILE_CPU_SCOPE();
+
     mSwapChain->Present();
 
     mDeferredReleaseQueue.CollectGarbage();

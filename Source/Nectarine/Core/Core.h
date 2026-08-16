@@ -41,3 +41,6 @@ constexpr inline bool EnumHasAnyFlags(Enum Flags, Enum Contains)
 {
 	return (((std::underlying_type_t<Enum>)Flags) & (std::underlying_type_t<Enum>)Contains) != 0;
 }
+
+#define NCR_CONCAT_IMPL(a, b) a##b
+#define NCR_CONCAT(a, b) NCR_CONCAT_IMPL(a, b)

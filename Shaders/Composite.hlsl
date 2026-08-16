@@ -6,6 +6,7 @@ struct Constants
 
     uint InputSRV;
     uint OutputUAV;
+    bool FastSRGB;
 };
 
 ConstantBuffer<Constants> ConstantsCB : register(b0);
@@ -65,6 +66,34 @@ ModFuncionDef(float2)
 ModFuncionDef(float3)
 ModFuncionDef(float4)
 
+// SRGB Transfer functions
+// Fast variants: https://chilliant.blogspot.com/2012/08/srgb-approximations-for-hlsl.html
+float3 SRGBToLinear(float3 inColor)
+{
+    if (ConstantsCB.FastSRGB)
+        return inColor * (inColor * (inColor * 0.305306011 + 0.682171111) + 0.012522878);
+    
+    float3 sRGBLo = inColor / 12.92;
+    float3 sRGBHi = pow((inColor + 0.055) / 1.055, 2.4);
+    float3 sRGB = float3(inColor.r > 0.04045 ? sRGBHi.r : sRGBLo.r, 
+                         inColor.g > 0.04045 ? sRGBHi.g : sRGBLo.g, 
+                         inColor.b > 0.04045 ? sRGBHi.b : sRGBLo.b);
+    return sRGB;
+}
+
+float3 LinearToSRGB(float3 inColor)
+{
+    if (ConstantsCB.FastSRGB)
+        return max(1.055 * pow(inColor, 0.416666667) - 0.055, 0);
+    
+    float3 sRGBLo = inColor * 12.92;
+    float3 sRGBHi = 1.055 * pow(inColor, 1.0 / 2.4) - 0.055;
+    float3 sRGB = float3(inColor.r > 0.0031308 ? sRGBHi.r : sRGBLo.r, 
+                         inColor.g > 0.0031308 ? sRGBHi.g : sRGBLo.g, 
+                         inColor.b > 0.0031308 ? sRGBHi.b : sRGBLo.b);
+    return sRGB;
+}
+
 [numthreads(16, 16, 1)]
 void CSMain(ComputeShaderInput inInput)
 {
@@ -74,6 +103,8 @@ void CSMain(ComputeShaderInput inInput)
     uint width, height;
     dest.GetDimensions(width, height);
     float2 uv = TexelToUV(inInput.DispatchThreadID.xy, float2(1.0 / width, 1.0 / height));
-        
-    dest[inInput.DispatchThreadID.xy] = ConstantsCB.TintColor * source.SampleLevel(PointClamp, uv, 0.0);
+    
+    float3 color = ConstantsCB.TintColor.rgb * source.SampleLevel(PointClamp, uv, 0.0).rgb;
+    
+    dest[inInput.DispatchThreadID.xy] = float4(LinearToSRGB(color), 1.0);
 }
