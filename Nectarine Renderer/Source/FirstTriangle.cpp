@@ -1,4 +1,4 @@
-#include "Pch.h"
+#include "Nectarine/Pch.h"
 #include "FirstTriangle.h"
 
 #include "Nectarine/Core/Timer.h"
@@ -47,8 +47,8 @@ void FirstTriangleApp::Initialize()
 
 	// Compile shaders
 	{
-		mVSByteCode = mDevice->CompileShader("Shaders/Basic.hlsl", "BasicVS", EShaderType::Vertex);
-		mPSByteCode = mDevice->CompileShader("Shaders/Basic.hlsl", "BasicPS", EShaderType::Pixel);
+		mVSByteCode = mDevice->CompileShader("Assets/Shaders/Basic.hlsl", "BasicVS", EShaderType::Vertex);
+		mPSByteCode = mDevice->CompileShader("Assets/Shaders/Basic.hlsl", "BasicPS", EShaderType::Pixel);
 	}
 
 	// Create pipeline state
@@ -87,7 +87,7 @@ void FirstTriangleApp::Initialize()
 
 
 		D3D12_COMPUTE_PIPELINE_STATE_DESC compute_pso = {};
-		ComPtr<ID3DBlob> compute_shader = mDevice->CompileShader("Shaders/Composite.hlsl", "CSMain", EShaderType::Compute);
+		ComPtr<ID3DBlob> compute_shader = mDevice->CompileShader("Assets/Shaders/Composite.hlsl", "CSMain", EShaderType::Compute);
 		compute_pso.CS = { reinterpret_cast<uint8_t*>(compute_shader->GetBufferPointer()), compute_shader->GetBufferSize() };
 		compute_pso.pRootSignature = mCompositeRS->GetRootSignature();
 		compute_pso.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
@@ -97,7 +97,7 @@ void FirstTriangleApp::Initialize()
 
 	CreateRenderTargets();
 
-	mTexture = mDevice->CreateTextureFromFile("Textures/Grid.png", "Grid Texture", true);
+	mTexture = mDevice->CreateTextureFromFile("Assets/Textures/Grid.png", "Grid Texture", true);
 
 	mPassConstants.AmbientLight = Vector3(0.2f);
 	mPassConstants.NumLights = 1;

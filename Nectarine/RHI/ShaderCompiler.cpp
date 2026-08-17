@@ -67,6 +67,7 @@ static const char* GetShaderTarget(EShaderType inType)
     case EShaderType::Compute: return "cs";
     default: NCR_UNREACHABLE_POINT;
     }
+    return "";
 }
 
 ShaderCompiler::ShaderCompiler(uint8_t inShaderModelMajor, uint8_t inShaderModelMinor)
@@ -108,7 +109,7 @@ ComPtr<ID3DBlob> ShaderCompiler::CompileFromFile(const char* inShaderPath, const
     arguments.AddArgument("-Qembed_debug");
 #endif
 
-    arguments.AddArgument("-I", "Shaders");
+    arguments.AddArgument("-I", "Assets/Shaders");
 
     ComPtr<IDxcResult> compile_result;
     NCR_DX12(sDxcCompiler->Compile(&source_buffer, arguments.GetArguments(), (uint32_t)arguments.GetNumArguments(),

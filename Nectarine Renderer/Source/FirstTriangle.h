@@ -8,7 +8,7 @@
 #include "Nectarine/Graphics/Camera.h"
 #include "Nectarine/Graphics/PrimitiveGenerator.h"
 
-#include "../Shaders/SharedWithShaders.h"
+#include "Assets/Shaders/SharedWithShaders.h"
 
 enum MainPass_RootParameters
 {

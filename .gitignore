@@ -5,5 +5,9 @@
 *.user
 *.sln
 
-Build
-
+# Ignore all contents inside Build...
+Build/*
+# ... But allow files related to Premake
+!Build/premake_vs2022.bat
+!Build/premake5.lua
+!Build/Premake/
