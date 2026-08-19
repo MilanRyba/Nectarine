@@ -153,10 +153,6 @@ void FirstTriangleApp::Render()
 {
 	PROFILE_CPU_SCOPE("Render");
 
-	// Testing if the result from profiler is correct
-	uint64_t start = 0;
-	QueryPerformanceCounter((LARGE_INTEGER*)&start);
-
 	// Get new command context, ready for recording commands
 	CommandContext* context = mDevice->AllocateCommandContext(D3D12_COMMAND_LIST_TYPE_DIRECT);
 
@@ -234,15 +230,6 @@ void FirstTriangleApp::Render()
 
 	// Submit the context on the appropriate queue
 	mDevice->SubmitContextWork(context);
-
-	uint64_t end = 0;
-	QueryPerformanceCounter((LARGE_INTEGER*)&end);
-
-	uint64_t frequency = 0;
-	QueryPerformanceFrequency((LARGE_INTEGER*)&frequency);
-	const float TicksToMs = 1000.0f / frequency;
-
-	NCR_INFO("{:.3f} ms", (float)(end - start) * TicksToMs);
 }
 
 void FirstTriangleApp::AfterResize()

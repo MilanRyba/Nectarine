@@ -11,6 +11,7 @@ TARGET_DIR      = _ACTION .. "/"        -- Specifies where the generated solutio
 SOLUTION_NAME     = "Nectarine"
 NCR_LIBRARY_NAME  = SOLUTION_NAME
 NCR_RENDERER_NAME = "Nectarine Renderer"
+NCR_RAY_TRACER_NAME = "Ray Tracer"
 
 function compileThirdPartyLibrary(name)
     printf("Added %s", name)
@@ -97,11 +98,9 @@ solution (SOLUTION_NAME)
     --=============================================
 
     project (NCR_LIBRARY_NAME)
-        -- SOURCE_DIR = ROOT .. "$(ProjectName)/"
-
         kind "StaticLib"
         pchheader ("Pch.h")
-        pchsource (ROOT .. "Nectarine/Pch.cpp")
+        pchsource (NECTARINE_DIR .. "Pch.cpp")
 
         addFiles("%{prj.name}")
 
@@ -158,8 +157,6 @@ solution (SOLUTION_NAME)
 
     project (NCR_RENDERER_NAME)
         kind "WindowedApp"
-        -- pchheader ("Pch.h")
-        -- pchsource (SOURCE_DIR .. "Pch.cpp")
 
         includedirs {
             ROOT,
@@ -192,3 +189,43 @@ solution (SOLUTION_NAME)
         }
 
         debugdir (ROOT .. "Nectarine Renderer/")
+
+    --=============================================
+    -- Ray Tracer
+    --   Executable
+    --=============================================
+
+    project (NCR_RAY_TRACER_NAME)
+        kind "WindowedApp"
+
+        includedirs {
+            ROOT,
+            ROOT .. "%{prj.name}",
+        }
+
+        includedirs {
+            (THIRD_PARTY_DIR .. "D3D12/Include/"),
+            (THIRD_PARTY_DIR .. "DirectXMath/Include/"),
+            (THIRD_PARTY_DIR .. "DirectXTex/Include/"),
+            (THIRD_PARTY_DIR .. "DXC/Include/"),
+            (THIRD_PARTY_DIR .. "ImGui/"),
+            (THIRD_PARTY_DIR .. "SimpleMath/"),
+        }
+
+        addFiles("%{prj.name}")
+
+        links {
+            "Nectarine"
+        }
+
+        -- Disable compilation for HLSL files
+        filter "files:../Ray Tracer/**.hlsl"
+            buildaction "None"
+        filter {}
+
+        -- runtimeDependency("DXC/Bin/dxcompiler.dll", "")
+        postbuildcommands {
+            ("{COPY} ../../ThirdParty/DXC/Bin/dxcompiler.dll %{cfg.buildcfg}/")
+        }
+
+        debugdir (ROOT .. NCR_RAY_TRACER_NAME .. "/")
