@@ -28,6 +28,8 @@ private:
 	ComPtr<ID3D12PipelineState> mRayTracingPSO;
 	Ref<Texture> mRayTracingTarget;
 
+	Ref<Buffer> mSphereBuffer;
+
 	Ref<RootSignature> mAccumulationRS;
 	ComPtr<ID3D12PipelineState> mAccumulationPSO;
 	Ref<Texture> mAccumulationTarget[2];

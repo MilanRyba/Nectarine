@@ -110,6 +110,7 @@ ComPtr<ID3DBlob> ShaderCompiler::CompileFromFile(const char* inShaderPath, const
 #endif
 
     arguments.AddArgument("-I", "Assets/Shaders");
+    arguments.AddArgument("-I", "Assets");
 
     ComPtr<IDxcResult> compile_result;
     NCR_DX12(sDxcCompiler->Compile(&source_buffer, arguments.GetArguments(), (uint32_t)arguments.GetNumArguments(),

@@ -521,25 +521,20 @@ uint32_t Device::CreateSRV(Texture* inTexture, TextureSRVSettings inSRVSettings)
 
 uint32_t Device::CreateSRV(Buffer* inBuffer)
 {
-    /*
     const BufferSettings& settings = inBuffer->GetSettings();
 
+    // TODO: This code has been tested with only structured buffers
     D3D12_SHADER_RESOURCE_VIEW_DESC srv_desc = {};
     srv_desc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
     srv_desc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
-    srv_desc.Format = settings.Format;//
-    srv_desc.Buffer.FirstElement = 0;//
+    srv_desc.Format = settings.Format;
+    srv_desc.Buffer.FirstElement = 0;
     srv_desc.Buffer.NumElements = settings.Size / settings.ElementSize;
     srv_desc.Buffer.StructureByteStride = settings.ElementSize;
 
     DescriptorAllocation descriptor = mCbvSrvUavHeap->Allocate();
     mDevice->CreateShaderResourceView(inBuffer->GetResource(), &srv_desc, descriptor.CPUHandle);
     return descriptor.Index;
-    */
-
-    // We will create SRV's for buffers when we need them
-    NCR_UNREACHABLE_POINT;
-    return uint32_t(-1);
 }
 
 uint32_t Device::CreateUAV(Texture* inTexture, TextureUAVSettings inUAVSettings)

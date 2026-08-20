@@ -4,8 +4,12 @@
 #include "Nectarine/Core/Timer.h"
 
 #include <imgui.h>
-#include <Nectarine/Core/Profiler.h>
-#include <Nectarine/Graphics/ImGuiHelper.h>
+
+struct Sphere
+{
+	Vector3 Center;
+	float Radius;
+};
 
 RayTracerApp::RayTracerApp()
 {
@@ -44,6 +48,15 @@ void RayTracerApp::Initialize()
 		desc.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
 		NCR_DX12(mDevice->GetDevice()->CreateComputePipelineState(&desc, IID_PPV_ARGS(&mAccumulationPSO)));
 	}
+
+	std::vector<Sphere> spheres(3);
+	spheres[0].Center = Vector3(0, 0, 5);
+	spheres[0].Radius = 3;
+	spheres[1].Center = Vector3(0, -105, 5);
+	spheres[1].Radius = 100;
+	spheres[2].Center = Vector3(100, 10, -100);
+	spheres[2].Radius = 20;
+	mSphereBuffer = mDevice->CreateBuffer(BufferSettings::CreateStructured(spheres.size(), sizeof(Sphere)), "Sphere Buffer", spheres.data());
 
 	AfterResize();
 }
@@ -94,6 +107,7 @@ void RayTracerApp::Render()
 			float Time;
 			uint32_t FrameIndex;
 			uint32_t OutputUAV;
+			uint32_t SphereBufferSRV;
 		} frame;
 		frame.ClipToView = mCamera.GetProjectionMatrix().Invert();
 		frame.ViewToWorld = mCamera.GetWorldMatrix();
@@ -104,6 +118,7 @@ void RayTracerApp::Render()
 		frame.Time = Time::TotalTime();
 		frame.FrameIndex = mFrameIndex;
 		frame.OutputUAV = mRayTracingTarget->GetUAV();
+		frame.SphereBufferSRV = mSphereBuffer->GetSRV();
 		context->SetRootCBV(0, frame);
 	
 		context->Dispatch(num_threads_groups_x, num_threads_groups_y);

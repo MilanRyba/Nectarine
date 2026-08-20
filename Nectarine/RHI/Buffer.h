@@ -24,6 +24,11 @@ struct BufferSettings
 	{
 		return { .Size = inNumVertices * inVertexSize, .ElementSize = inVertexSize, .Flags = inFlags };
 	}
+
+	static BufferSettings CreateStructured(uint32_t inNumElements, uint32_t inElementSize, EBufferFlags inFlags = EBufferFlags::None)
+	{
+		return { .Size = inNumElements * inElementSize, .ElementSize = inElementSize, .Flags = inFlags | EBufferFlags::ShaderResource };
+	}
 };
 
 class Buffer : public GraphicsResource
@@ -54,6 +59,9 @@ public:
 		view.SizeInBytes = static_cast<uint32_t>(mSettings.Size);
 		return view;
 	}
+
+	uint32_t GetSRV() const { return mSRV; }
+	uint32_t GetUAV() const { return mUAV; }
 
 	friend class Device;
 

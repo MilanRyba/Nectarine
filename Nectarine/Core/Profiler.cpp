@@ -67,16 +67,16 @@ void CPUProfiler::DrawProfilerEvents()
 	uint64_t frequency = 0;
 	QueryPerformanceFrequency((LARGE_INTEGER*)&frequency);
 	const float TicksToMs = 1000.0f / frequency;
-
-	ImGui::Begin("Profiler");
-
-	for (const ProfilerEvent& event : mEvents)
-	{
-		float ms = TicksToMs * (float)(event.EndTime - event.StartTime);
-		ImGui::Text("%s (%.2f ms) [%s - %u]", event.Name, ms, event.FileName, event.Line);
-	}
-
-	ImGui::End();
+	
+	// ImGui::Begin("Profiler");
+	// 
+	// for (const ProfilerEvent& event : mEvents)
+	// {
+	// 	float ms = TicksToMs * (float)(event.EndTime - event.StartTime);
+	// 	ImGui::Text("%s (%.2f ms) [%s - %u]", event.Name, ms, event.FileName, event.Line);
+	// }
+	// 
+	// ImGui::End();
 
 	mEvents.clear();
 }
