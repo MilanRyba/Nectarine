@@ -91,6 +91,23 @@ void Application::Render_Internal()
 
     Render();
 
+    {
+        PROFILE_CPU_SCOPE("Render ImGui");
+
+        CommandContext* imgui_context = mDevice->AllocateCommandContext(D3D12_COMMAND_LIST_TYPE_DIRECT);
+        Texture* back_buffer = mDevice->GetSwapChain()->GetCurrentBackBuffer();
+
+        imgui_context->AddBarrier(back_buffer, D3D12_RESOURCE_STATE_RENDER_TARGET);
+
+        imgui_context->BeginRenderPass(RenderPassSettings(back_buffer, ERenderPassColorFlags::None, nullptr, ERenderPassDepthFlags::None));
+        ImGuiHelper::Render(imgui_context);
+        imgui_context->EndRenderPass();
+
+        imgui_context->AddBarrier(back_buffer, D3D12_RESOURCE_STATE_PRESENT);
+        imgui_context->FlushBarriers();
+        mDevice->SubmitContextWork(imgui_context);
+    }
+
     // End and present this frame
     mDevice->EndFrame();
 }

@@ -29,4 +29,5 @@ private:
 	Ref<Texture> mAccumulationTarget[2];
 
 	uint32_t mFrameIndex = 0;
+	Vector3 mSphereColor = Vector3(1, 0, 0);
 };

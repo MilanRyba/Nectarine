@@ -1,6 +1,7 @@
 #pragma once
 
 class Device;
+class CommandContext;
 
 namespace ImGuiHelper {
 
@@ -8,6 +9,6 @@ namespace ImGuiHelper {
 	void Shutdown();
 
 	void BeginFrame();
-	void Render(ID3D12GraphicsCommandList* inCommandList);
+	void Render(CommandContext* inContext);
 
 }

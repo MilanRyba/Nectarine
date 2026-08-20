@@ -184,9 +184,6 @@ void FirstTriangleApp::Render()
 		}
 	}
 
-	// Render ImGui - this should be a separate render pass but for now we can render it alongside the scene
-	ImGuiHelper::Render(context->GetCommandList());
-
 	context->EndRenderPass();
 
 	//====== Compositing ============================================================

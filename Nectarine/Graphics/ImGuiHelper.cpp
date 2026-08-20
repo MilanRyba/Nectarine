@@ -6,6 +6,9 @@
 #include "imgui_impl_dx12.h"
 
 #include "Nectarine/RHI/Device.h"
+#include "Nectarine/RHI/Context.h"
+
+#include "Nectarine/Core/Profiler.h"
 
 namespace ImGuiHelper {
 
@@ -64,10 +67,15 @@ namespace ImGuiHelper {
 		ImGui::NewFrame();
 	}
 
-	void Render(ID3D12GraphicsCommandList* inCommandList)
+	void Render(CommandContext* inContext)
 	{
-		ImGui::Render();
-		ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), inCommandList);
+		{
+			PROFILE_CPU_SCOPE();
+			ImGui::Render();
+		}
+
+		// TODO: We will render ImGui ourselves and not use their implementation
+		ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), inContext->GetCommandList());
 	}
 
 }

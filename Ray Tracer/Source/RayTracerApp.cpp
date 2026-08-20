@@ -4,6 +4,8 @@
 #include "Nectarine/Core/Timer.h"
 
 #include <imgui.h>
+#include <Nectarine/Core/Profiler.h>
+#include <Nectarine/Graphics/ImGuiHelper.h>
 
 RayTracerApp::RayTracerApp()
 {
@@ -50,6 +52,11 @@ void RayTracerApp::Shutdown()
 
 void RayTracerApp::Update()
 {
+	ImGui::Begin("Settings");
+
+	ImGui::ColorEdit3("Sphere Color", &mSphereColor.x);
+
+	ImGui::End();
 }
 
 void RayTracerApp::Render()
@@ -63,30 +70,32 @@ void RayTracerApp::Render()
 	//====== Dispatch ray tracing ============================================================
 	{
 		context->AddBarrier(mRayTracingTarget, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-
+	
 		context->SetPipelineState(mRayTracingPSO.Get());
 		context->SetComputeRootSignature(mRayTracingRS);
-
+	
 		struct FrameConstants
 		{
 			Vector2 Resolution;    // Viewport resolution in pixels
 			Vector2 ResolutionInv; // (1 / Resolution)
+			Vector3 SphereColor;
 			float Time;
 			uint32_t FrameIndex;
 			uint32_t OutputUAV;
 		} frame;
 		frame.Resolution = Vector2(mRayTracingTarget->GetWidth(), mRayTracingTarget->GetHeight());
 		frame.ResolutionInv = 1.0 / frame.Resolution;
+		frame.SphereColor = mSphereColor;
 		frame.Time = Time::TotalTime();
 		frame.FrameIndex = mFrameIndex;
 		frame.OutputUAV = mRayTracingTarget->GetUAV();
 		context->SetRootCBV(0, frame);
-
+	
 		context->Dispatch(num_threads_groups_x, num_threads_groups_y);
 	}
-
+	
 	//====== Accumulate ============================================================
-
+	
 	// if index is even, shader resource is 0
 	//          ... odd, shader resource is 1
 	Texture* previous;
@@ -101,14 +110,14 @@ void RayTracerApp::Render()
 		previous = mAccumulationTarget[1];
 		current = mAccumulationTarget[0];
 	}
-
+	
 	context->AddBarrier(mRayTracingTarget, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 	context->AddBarrier(previous, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 	context->AddBarrier(current, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-
+	
 	context->SetPipelineState(mAccumulationPSO.Get());
 	context->SetComputeRootSignature(mAccumulationRS);
-
+	
 	struct AccumulationConstants
 	{
 		uint32_t FrameIndex;
@@ -133,15 +142,9 @@ void RayTracerApp::Render()
 
 	context->CopyResource(back_buffer, current);
 
-	context->AddBarrier(back_buffer, D3D12_RESOURCE_STATE_PRESENT);
-	context->FlushBarriers();
-
 	mDevice->SubmitContextWork(context);
 
 	mFrameIndex++;
-
-	// TODO: We need to call this end ImGui's frame.
-	ImGui::Render();
 }
 
 void RayTracerApp::AfterResize()

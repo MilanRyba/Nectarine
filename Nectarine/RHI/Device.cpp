@@ -71,6 +71,25 @@ Device::Device(Window* inWindow)
 
     mGraphicsCapabilities.Initialize(this);
 
+    // ComPtr<ID3D12InfoQueue> pInfoQueue;
+    // if (SUCCEEDED(mDevice->QueryInterface(IID_PPV_ARGS(pInfoQueue.GetAddressOf()))))
+    // {
+    //     NCR_DX12(pInfoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, true));
+    //     NCR_DX12(pInfoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, true));
+    //     NCR_DX12(pInfoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING, true));
+    //     NCR_WARNING("D3D Validation Break on Severity Enabled");
+    // 
+    //     D3D12_MESSAGE_ID ignoreIDs[] = {
+    //         D3D12_MESSAGE_ID_CLEARRENDERTARGETVIEW_MISMATCHINGCLEARVALUE,
+    //         D3D12_MESSAGE_ID_CLEARDEPTHSTENCILVIEW_MISMATCHINGCLEARVALUE,
+    //     };
+    // 
+    //     D3D12_INFO_QUEUE_FILTER filter{};
+    //     filter.DenyList.NumIDs = ARRAYSIZE(ignoreIDs);
+    //     filter.DenyList.pIDList = ignoreIDs;
+    //     pInfoQueue->AddStorageFilterEntries(&filter);
+    // }
+
     mGraphicsQueue = new CommandQueue(mDevice.Get(), D3D12_COMMAND_LIST_TYPE_DIRECT);
     mComputeQueue = new CommandQueue(mDevice.Get(), D3D12_COMMAND_LIST_TYPE_COMPUTE);
     mUploadQueue = new CommandQueue(mDevice.Get(), D3D12_COMMAND_LIST_TYPE_COPY);
@@ -145,8 +164,8 @@ CommandContext* Device::AllocateCommandContext(D3D12_COMMAND_LIST_TYPE inType)
         {
             ComPtr<ID3D12CommandList> list;
             NCR_DX12(mDevice->CreateCommandList1(0, inType, D3D12_COMMAND_LIST_FLAG_NONE, IID_PPV_ARGS(&list)));
-            // FatalErrorIfFailed(list->SetName(std::format(L"Pooled {} Command List {}",
-            //     DX12::CommandListTypeToString(inType), mContextPool[type_idx].size()).c_str()));
+            std::string name = std::format("Pooled {} Command List {}", DX12::CommandListTypeToString(inType), mContextPool[type_idx].size());
+            NCR_DX12(list->SetName(TO_WSTRING(name.c_str())));
             context = mContextPool[type_idx].emplace_back(new CommandContext(this, list, inType, mTempBufferManager));
         }
         else
@@ -173,7 +192,7 @@ ComPtr<ID3D12CommandAllocator> Device::AllocateCommandAllocator(D3D12_COMMAND_LI
         {
             ComPtr<ID3D12CommandAllocator> allocator;
             NCR_DX12(mDevice->CreateCommandAllocator(inType, IID_PPV_ARGS(&allocator)));
-            // FatalErrorIfFailed(allocator->SetName(std::format(L"Pooled Allocator {} - {}", 0, DX12::CommandListTypeToString(inType)).c_str()));
+            // NCR_DX12(allocator->SetName(std::format(L"Pooled Allocator {} - {}", 0, DX12::CommandListTypeToString(inType)).c_str()));
             return allocator;
         };
 

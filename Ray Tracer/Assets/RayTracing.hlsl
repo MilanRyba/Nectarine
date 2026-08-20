@@ -20,6 +20,7 @@ struct FrameConstants
 {
     float2 Resolution;    // Viewport resolution in pixels
     float2 ResolutionInv; // (1 / Resolution)
+    float3 SphereColor;
     float Time;
     uint FrameIndex;
     uint OutputUAV;
@@ -158,7 +159,7 @@ void CSMain(ComputeShaderInput inInput)
         float3 hit_point = ray.mOrigin + ray.mDirection * result.mT0;
         float3 normal = normalize(hit_point - float3(0, 0, 20));
         ray.mDirection = reflect(ray.mDirection, normal);
-        color = float3(1, 0, 0) * GetEnvironmentLight(ray);
+        color = FrameCB.SphereColor * GetEnvironmentLight(ray);
     }
     else
     {
