@@ -5,6 +5,8 @@
 #include "Nectarine/RHI/Texture.h"
 #include "Nectarine/RHI/RootSignature.h"
 
+#include "Nectarine/Graphics/Camera.h"
+
 class RayTracerApp : public Application
 {
 public:
@@ -20,6 +22,8 @@ private:
 
 	void AfterResize() override;
 
+	PerspectiveCamera mCamera;
+
 	Ref<RootSignature> mRayTracingRS;
 	ComPtr<ID3D12PipelineState> mRayTracingPSO;
 	Ref<Texture> mRayTracingTarget;
@@ -30,4 +34,5 @@ private:
 
 	uint32_t mFrameIndex = 0;
 	Vector3 mSphereColor = Vector3(1, 0, 0);
+	float mFOV = 60.0f;
 };

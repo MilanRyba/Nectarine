@@ -57,15 +57,18 @@ protected:
 class PerspectiveCamera : public Camera
 {
 public:
-	/// Initialize perspective camera
+	/// Initialize perspective camera.
+	/// Camera will be at origin looking in the forward direction (0, 0, 1).
 	void Initialize(float inAspect, float inFOV, float inNearZ, float inFarZ);
 
 	/// Update camera based on input from keyboard and mouse
 	void Update(Keyboard& inKeyboard, Mouse& inMouse, float inDelta);
 
-	/// Setters
 	void SetAspectRatio(float inAspect);
+
+	/// Set field of view in degrees.
 	void SetFieldOfView(float inFOV);
+
 	// Free flight camera
 	void SetPitch(float inPitch);
 	void SetYaw(float inYaw);
@@ -87,7 +90,7 @@ private:
 	virtual void CalculateProjection() override;
 
 	float mAspect = 0.0f; ///< Current aspect ratio
-	float mFOV = 0.0f;    ///< Current vertical field of view
+	float mFOV = 0.0f;    ///< Current vertical field of view. Stored in degrees.
 
 	// Free flight camera
 	float mPitch = 0.0f;  ///< Rotation around the X axis

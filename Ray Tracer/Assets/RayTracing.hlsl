@@ -18,6 +18,10 @@ float2 TexelToUV(uint2 inTexel, float2 inTexelSize)
 
 struct FrameConstants
 {
+    float4x4 ClipToView;
+    float4x4 ViewToWorld;
+    float3 CameraPosition;
+    uint Padding;
     float2 Resolution;    // Viewport resolution in pixels
     float2 ResolutionInv; // (1 / Resolution)
     float3 SphereColor;
@@ -52,6 +56,22 @@ struct Ray
     float3 mDirection;
 };
 
+Ray GetCameraRay(float2 inUV, float3 inCameraPosition, float4x4 inProjInv, float4x4 inViewInv)
+{
+    Ray ray;
+    ray.mOrigin = inCameraPosition;
+    ray.mDirection = mul(inProjInv, float4(inUV * 2.0 - 1.0, 0.0f, 1.0f)).xyz;
+    ray.mDirection = mul(inViewInv, float4(ray.mDirection, 0.0f)).xyz;
+    ray.mDirection = normalize(ray.mDirection);
+    return ray;
+}
+
+struct Sphere
+{
+    float3 mCenter;
+    float mRadius;
+};
+
 struct RayCastResult
 {
     // Distance to the near intersection. If mInside is true, then mT0 is 0.0.
@@ -67,12 +87,12 @@ struct RayCastResult
 // Test for ray-sphere intersection. Returns true if there is at least one intersection.
 // If ray origin is inside the sphere, mInside is set to true and mT0 will be 0.
 // Properpties of outResult are not set if there was no hit.
-bool RaySphereIntersection(float3 inCenter, float inRadius, Ray ray, out RayCastResult outResult)
+bool RaySphereIntersection(Ray inRay, Sphere inSphere, out RayCastResult outResult)
 {
-    float3 of = ray.mOrigin - inCenter;
+    float3 of = inRay.mOrigin - inSphere.mCenter;
     const float a = 1.0;
-    float b = 2.0 * dot(of, ray.mDirection);
-    float c = dot(of, of) - inRadius * inRadius;
+    float b = 2.0 * dot(of, inRay.mDirection);
+    float c = dot(of, of) - inSphere.mRadius * inSphere.mRadius;
     float discriminant = b * b - 4.0 * a * c;
     
     // If discriminant is negative there is no hit
@@ -118,12 +138,6 @@ float3 GetEnvironmentLight(Ray inRay)
 [numthreads(16, 16, 1)]
 void CSMain(ComputeShaderInput inInput)
 {
-    // Initialize a random number state based on pixel coordinates and frame index
-    uint rng_state = uint(
-        uint(inInput.DispatchThreadID.x) * uint(1973) + 
-        uint(inInput.DispatchThreadID.x) * uint(9277) + 
-        uint(FrameCB.FrameIndex) * uint(26699)) | uint(1);
-    
     // Calculate pixel coordinates where (0, 0) is at the bottom left corner (instead of top left corner)
     uint2 pixel_coord = inInput.DispatchThreadID.xy;
     pixel_coord.y = (uint)FrameCB.Resolution.y - pixel_coord.y;
@@ -132,10 +146,9 @@ void CSMain(ComputeShaderInput inInput)
     float2 uv = TexelToUV(pixel_coord, FrameCB.ResolutionInv);
     uv = uv * 2.0 - 1.0;
     
+    // Create ray
     Ray ray;
-    
-    // Rays start at the origin
-    ray.mOrigin = 0.0;
+    ray.mOrigin = FrameCB.CameraPosition;
     
     const float FOV = 90.0;
     float distance_to_camera = 1.0 / tan(radians(FOV * 0.5));
@@ -148,18 +161,28 @@ void CSMain(ComputeShaderInput inInput)
     float aspect_ratio = FrameCB.Resolution.x / FrameCB.Resolution.y;
     ray_target.y /= aspect_ratio;
     
+    // Transform this target point from view space to world space
+    ray_target = mul(FrameCB.ViewToWorld, float4(ray_target, 1.0)).xyz;
+    
     // Calculate normalized ray direction
     ray.mDirection = normalize(ray_target - ray.mOrigin);
+    
+    ray = GetCameraRay(TexelToUV(pixel_coord, FrameCB.ResolutionInv), FrameCB.CameraPosition, FrameCB.ClipToView, FrameCB.ViewToWorld);
+    
+    Sphere sphere;
+    sphere.mCenter = float3(3, 8, 20);
+    sphere.mRadius = 3.0;
     
     float3 color = 0;
     
     RayCastResult result;
-    if (RaySphereIntersection(float3(3, 8, 20), 3.0, ray, result))
+    if (RaySphereIntersection(ray, sphere, result))
     {
         float3 hit_point = ray.mOrigin + ray.mDirection * result.mT0;
-        float3 normal = normalize(hit_point - float3(0, 0, 20));
-        ray.mDirection = reflect(ray.mDirection, normal);
-        color = FrameCB.SphereColor * GetEnvironmentLight(ray);
+        float3 normal = normalize(hit_point - sphere.mCenter);
+        color = (normal + 1.0) * 0.5;
+        // ray.mDirection = reflect(ray.mDirection, normal);
+        // color = FrameCB.SphereColor * GetEnvironmentLight(ray);
     }
     else
     {

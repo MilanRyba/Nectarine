@@ -17,6 +17,8 @@ RayTracerApp::~RayTracerApp()
 
 void RayTracerApp::Initialize()
 {
+	mCamera.Initialize((float)mWindow.GetWidth() / mWindow.GetHeight(), mFOV, 0.1f, 1000.0f);
+
 	mRayTracingRS = new RootSignature(mDevice);
 	mRayTracingRS->AddRootCBV(0, 0); // Constant buffer for camera and other general constants
 	mRayTracingRS->Bake("Ray Tracing RS");
@@ -52,9 +54,15 @@ void RayTracerApp::Shutdown()
 
 void RayTracerApp::Update()
 {
+	mCamera.Update(mKeyboard, mMouse, Time::DeltaTime());
+
 	ImGui::Begin("Settings");
 
 	ImGui::ColorEdit3("Sphere Color", &mSphereColor.x);
+	if (ImGui::SliderFloat("FOV", &mFOV, 30.0f, 120.0f))
+	{
+		mCamera.SetFieldOfView(mFOV);
+	}
 
 	ImGui::End();
 }
@@ -76,6 +84,10 @@ void RayTracerApp::Render()
 	
 		struct FrameConstants
 		{
+			Matrix ClipToView;
+			Matrix ViewToWorld;
+			Vector3 CameraPosition;
+			uint32_t Padding;
 			Vector2 Resolution;    // Viewport resolution in pixels
 			Vector2 ResolutionInv; // (1 / Resolution)
 			Vector3 SphereColor;
@@ -83,6 +95,9 @@ void RayTracerApp::Render()
 			uint32_t FrameIndex;
 			uint32_t OutputUAV;
 		} frame;
+		frame.ClipToView = mCamera.GetProjectionMatrix().Invert();
+		frame.ViewToWorld = mCamera.GetWorldMatrix();
+		frame.CameraPosition = mCamera.GetPosition();
 		frame.Resolution = Vector2(mRayTracingTarget->GetWidth(), mRayTracingTarget->GetHeight());
 		frame.ResolutionInv = 1.0 / frame.Resolution;
 		frame.SphereColor = mSphereColor;
@@ -149,8 +164,13 @@ void RayTracerApp::Render()
 
 void RayTracerApp::AfterResize()
 {
-	TextureSettings settings = TextureSettings::Create2D(
-		mWindow.GetWidth(), mWindow.GetHeight(), DXGI_FORMAT_R8G8B8A8_UNORM, 1, ETextureFlags::UnorderedAccess | ETextureFlags::ShaderResource);
+	float width = mWindow.GetWidth();
+	float height = mWindow.GetHeight();
+
+	mCamera.SetAspectRatio(width / height);
+
+	TextureSettings settings = TextureSettings::Create2D(width, height, DXGI_FORMAT_R8G8B8A8_UNORM, 1, 
+		ETextureFlags::UnorderedAccess | ETextureFlags::ShaderResource);
 	mRayTracingTarget = mDevice->CreateTexture(settings, "Ray Tracing Target");
 	mAccumulationTarget[0] = mDevice->CreateTexture(settings, "Accumulation Target 0");
 	mAccumulationTarget[1] = mDevice->CreateTexture(settings, "Accumulation Target 1");

@@ -97,6 +97,6 @@ void PerspectiveCamera::SetYaw(float inYaw)
 
 void PerspectiveCamera::CalculateProjection()
 {
-	mProjection = Math::CreatePerspectiveMatrix(mFOV, mAspect, mNearZ, mFarZ);
+	mProjection = Math::CreatePerspectiveMatrix(DirectX::XMConvertToRadians(mFOV), mAspect, mNearZ, mFarZ);
 	mViewProjection = mView * mProjection;
 }
