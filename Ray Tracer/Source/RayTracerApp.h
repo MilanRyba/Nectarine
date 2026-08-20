@@ -22,5 +22,11 @@ private:
 
 	Ref<RootSignature> mRayTracingRS;
 	ComPtr<ID3D12PipelineState> mRayTracingPSO;
-	Ref<Texture> mRenderTarget;
+	Ref<Texture> mRayTracingTarget;
+
+	Ref<RootSignature> mAccumulationRS;
+	ComPtr<ID3D12PipelineState> mAccumulationPSO;
+	Ref<Texture> mAccumulationTarget[2];
+
+	uint32_t mFrameIndex = 0;
 };
