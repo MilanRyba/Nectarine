@@ -1,15 +1,11 @@
 #include "Nectarine/Pch.h"
 #include "RayTracerApp.h"
 
+#include "Assets/SharedWithShaders.h"
+
 #include "Nectarine/Core/Timer.h"
 
 #include <imgui.h>
-
-struct Sphere
-{
-	Vector3 Center;
-	float Radius;
-};
 
 RayTracerApp::RayTracerApp()
 {
@@ -49,14 +45,35 @@ void RayTracerApp::Initialize()
 		NCR_DX12(mDevice->GetDevice()->CreateComputePipelineState(&desc, IID_PPV_ARGS(&mAccumulationPSO)));
 	}
 
-	std::vector<Sphere> spheres(3);
-	spheres[0].Center = Vector3(0, 0, 5);
-	spheres[0].Radius = 3;
-	spheres[1].Center = Vector3(0, -105, 5);
-	spheres[1].Radius = 100;
-	spheres[2].Center = Vector3(100, 10, -100);
-	spheres[2].Radius = 20;
-	mSphereBuffer = mDevice->CreateBuffer(BufferSettings::CreateStructured(spheres.size(), sizeof(Sphere)), "Sphere Buffer", spheres.data());
+	std::vector<SWS::Sphere> spheres(3);
+	spheres[0].mCenter = Vector3(0, 0, 5);
+	spheres[0].mRadius = 3;
+	spheres[0].mMaterialIdx = 0;
+
+	spheres[1].mCenter = Vector3(0, -105, 5);
+	spheres[1].mRadius = 100;
+	spheres[1].mMaterialIdx = 1;
+
+	spheres[2].mCenter = Vector3(100, 10, -100);
+	spheres[2].mRadius = 20;
+	spheres[2].mMaterialIdx = 2;
+	mSphereBuffer = mDevice->CreateBuffer(BufferSettings::CreateStructured(spheres.size(), sizeof(SWS::Sphere)), "Sphere Buffer", spheres.data());
+
+	std::vector<SWS::Material> materials(3);
+	materials[0].mAlbedo = Vector3(1.0f, 0.0f, 0.0f);
+	materials[0].mAlbedo = Vector3(0.9f, 0.75f, 0.9f);
+	materials[0].mEmissive = Vector3::Zero;
+	materials[0].mEmissiveStrength = 0.0f;
+
+	materials[1].mAlbedo = Vector3(0.0f, 1.0f, 0.0f);
+	materials[1].mAlbedo = Vector3(0.75f, 0.9f, 0.9f);
+	materials[1].mEmissive = Vector3::Zero;
+	materials[1].mEmissiveStrength = 0.0f;
+
+	materials[2].mAlbedo = Vector3(0.9f, 0.9f, 0.75f);
+	materials[2].mEmissive = Vector3::One;
+	materials[2].mEmissiveStrength = 100.0f;
+	mMaterialBuffer = mDevice->CreateBuffer(BufferSettings::CreateStructured(materials.size(), sizeof(SWS::Material)), "Material Buffer", materials.data());
 
 	AfterResize();
 }
@@ -95,20 +112,7 @@ void RayTracerApp::Render()
 		context->SetPipelineState(mRayTracingPSO.Get());
 		context->SetComputeRootSignature(mRayTracingRS);
 	
-		struct FrameConstants
-		{
-			Matrix ClipToView;
-			Matrix ViewToWorld;
-			Vector3 CameraPosition;
-			uint32_t Padding;
-			Vector2 Resolution;    // Viewport resolution in pixels
-			Vector2 ResolutionInv; // (1 / Resolution)
-			Vector3 SphereColor;
-			float Time;
-			uint32_t FrameIndex;
-			uint32_t OutputUAV;
-			uint32_t SphereBufferSRV;
-		} frame;
+		SWS::FrameConstants frame;
 		frame.ClipToView = mCamera.GetProjectionMatrix().Invert();
 		frame.ViewToWorld = mCamera.GetWorldMatrix();
 		frame.CameraPosition = mCamera.GetPosition();
@@ -119,6 +123,7 @@ void RayTracerApp::Render()
 		frame.FrameIndex = mFrameIndex;
 		frame.OutputUAV = mRayTracingTarget->GetUAV();
 		frame.SphereBufferSRV = mSphereBuffer->GetSRV();
+		frame.MaterialBufferSRV = mMaterialBuffer->GetSRV();
 		context->SetRootCBV(0, frame);
 	
 		context->Dispatch(num_threads_groups_x, num_threads_groups_y);

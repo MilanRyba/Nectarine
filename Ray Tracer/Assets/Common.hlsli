@@ -1,4 +1,5 @@
 #pragma once
+#include "SharedWithShaders.h"
 
 struct ComputeShaderInput
 {
@@ -16,11 +17,6 @@ float2 TexelToUV(uint2 inTexel, float2 inTexelSize)
     return ((float2) inTexel + 0.5f) * inTexelSize;
 }
 
-struct Material
-{
-    
-};
-
 struct Ray
 {
     float3 mOrigin;
@@ -37,12 +33,6 @@ Ray GetCameraRay(float2 inUV, float3 inCameraPosition, float4x4 inProjInv, float
     return ray;
 }
 
-struct Sphere
-{
-    float3 mCenter;
-    float mRadius;
-};
-
 struct HitInfo
 {
     float3 mPosition; // Position where ray hit something.
@@ -50,8 +40,7 @@ struct HitInfo
     float mT; // Distance along ray where the hit occurred.
     bool mFrontFace; // Did ray hit the surface from outside or inside.
     bool DidHit;
-    float3 Albedo;
-    float3 Emissive;
+    uint MaterialIdx;
     
     // Set the hit info normal vector.
     // inOutwardNormal is assumed to have unit length.

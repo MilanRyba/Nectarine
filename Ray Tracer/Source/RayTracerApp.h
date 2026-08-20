@@ -29,6 +29,7 @@ private:
 	Ref<Texture> mRayTracingTarget;
 
 	Ref<Buffer> mSphereBuffer;
+	Ref<Buffer> mMaterialBuffer;
 
 	Ref<RootSignature> mAccumulationRS;
 	ComPtr<ID3D12PipelineState> mAccumulationPSO;
@@ -36,5 +37,5 @@ private:
 
 	uint32_t mFrameIndex = 0;
 	Vector3 mSphereColor = Vector3(1, 0, 0);
-	float mFOV = 60.0f;
+	float mFOV = 45.0f;
 };

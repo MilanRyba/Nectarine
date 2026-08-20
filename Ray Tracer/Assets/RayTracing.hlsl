@@ -1,24 +1,6 @@
 #include "Common.hlsli"
 
-struct FrameConstants
-{
-    float4x4 ClipToView;
-    float4x4 ViewToWorld;
-    float3 CameraPosition;
-    uint Padding;
-    float2 Resolution;    // Viewport resolution in pixels
-    float2 ResolutionInv; // (1 / Resolution)
-    float3 SphereColor;
-    float Time;
-    // uint Num
-    uint FrameIndex;
-    uint OutputUAV;
-    uint SphereBufferSRV;
-};
-
 ConstantBuffer<FrameConstants> FrameCB : register(b0);
-
-//===============================================================================
 
 // The farthest we look for ray hits
 static const float cSuperFar = 10000.0;
@@ -75,9 +57,9 @@ HitInfo FindRayIntersection(Ray inRay)
                 float3 normal = normalize(closestHit.mPosition - sphere.mCenter);
                 closestHit.SetFaceNormal(inRay, normal);
                 closestHit.DidHit = true;
-        
-                closestHit.Albedo = float3(0.9f, 0.75f, 0.9f);
-                closestHit.Emissive = float3(0.0f, 0.0f, 0.0f);
+                closestHit.MaterialIdx = sphere.mMaterialIdx;
+                
+                
             }
         }
     }
@@ -90,6 +72,8 @@ float3 TraceRay(Ray inRay, inout uint inRngState)
     float3 incoming_light = 0.0;
     float3 ray_color = 1.0;
     
+    StructuredBuffer<Material> materials = ResourceDescriptorHeap[FrameCB.MaterialBufferSRV];
+    
     for (uint bounce_idx = 0; bounce_idx < 10; bounce_idx++)
     {
         HitInfo info = FindRayIntersection(inRay);
@@ -99,8 +83,11 @@ float3 TraceRay(Ray inRay, inout uint inRngState)
             inRay.mOrigin = (inRay.mOrigin + inRay.mDirection * info.mT) + info.mNormal * cRayPosNormalNudge;
             inRay.mDirection = normalize(info.mNormal + RandomDirection(inRngState));
             
-            incoming_light += info.Emissive * ray_color;
-            ray_color *= info.Albedo;
+            Material mat = materials[info.MaterialIdx];
+            return mat.mAlbedo;
+            
+            incoming_light += mat.mEmissive * mat.mEmissiveStrength * ray_color;
+            ray_color *= mat.mAlbedo;
         }
         else
         {
