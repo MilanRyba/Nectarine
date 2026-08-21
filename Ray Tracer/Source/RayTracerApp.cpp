@@ -46,33 +46,34 @@ void RayTracerApp::Initialize()
 	}
 
 	std::vector<SWS::Sphere> spheres(3);
-	spheres[0].mCenter = Vector3(0, 0, 5);
+	spheres[0].mCenter = Vector3(0, 0, 15);
 	spheres[0].mRadius = 3;
 	spheres[0].mMaterialIdx = 0;
 
-	spheres[1].mCenter = Vector3(0, -105, 5);
-	spheres[1].mRadius = 100;
+	spheres[1].mCenter = Vector3(0, -128, 15);
+	spheres[1].mRadius = 125;
 	spheres[1].mMaterialIdx = 1;
 
-	spheres[2].mCenter = Vector3(100, 10, -100);
-	spheres[2].mRadius = 20;
+	spheres[2].mCenter = Vector3(50, 10, 50);
+	spheres[2].mRadius = 15;
 	spheres[2].mMaterialIdx = 2;
 	mSphereBuffer = mDevice->CreateBuffer(BufferSettings::CreateStructured(spheres.size(), sizeof(SWS::Sphere)), "Sphere Buffer", spheres.data());
 
 	std::vector<SWS::Material> materials(3);
-	materials[0].mAlbedo = Vector3(1.0f, 0.0f, 0.0f);
 	materials[0].mAlbedo = Vector3(0.9f, 0.75f, 0.9f);
+	// materials[0].mAlbedo = Vector3(1.0f, 0.0f, 0.0f);
 	materials[0].mEmissive = Vector3::Zero;
 	materials[0].mEmissiveStrength = 0.0f;
 
-	materials[1].mAlbedo = Vector3(0.0f, 1.0f, 0.0f);
-	materials[1].mAlbedo = Vector3(0.75f, 0.9f, 0.9f);
+	materials[1].mAlbedo = Vector3(0.9f, 0.9f, 0.75f);
+	// materials[1].mAlbedo = Vector3(0.0f, 1.0f, 0.0f);
 	materials[1].mEmissive = Vector3::Zero;
 	materials[1].mEmissiveStrength = 0.0f;
 
-	materials[2].mAlbedo = Vector3(0.9f, 0.9f, 0.75f);
+	// materials[2].mAlbedo = Vector3(0.9f, 0.9f, 0.75f);
+	materials[2].mAlbedo = Vector3(0.0f, 0.0f, 0.0f);
 	materials[2].mEmissive = Vector3::One;
-	materials[2].mEmissiveStrength = 100.0f;
+	materials[2].mEmissiveStrength = 150.0f;
 	mMaterialBuffer = mDevice->CreateBuffer(BufferSettings::CreateStructured(materials.size(), sizeof(SWS::Material)), "Material Buffer", materials.data());
 
 	AfterResize();

@@ -58,8 +58,6 @@ HitInfo FindRayIntersection(Ray inRay)
                 closestHit.SetFaceNormal(inRay, normal);
                 closestHit.DidHit = true;
                 closestHit.MaterialIdx = sphere.mMaterialIdx;
-                
-                
             }
         }
     }
@@ -84,14 +82,13 @@ float3 TraceRay(Ray inRay, inout uint inRngState)
             inRay.mDirection = normalize(info.mNormal + RandomDirection(inRngState));
             
             Material mat = materials[info.MaterialIdx];
-            return mat.mAlbedo;
             
             incoming_light += mat.mEmissive * mat.mEmissiveStrength * ray_color;
             ray_color *= mat.mAlbedo;
         }
         else
         {
-            incoming_light += GetEnvironmentLight(inRay);
+            // incoming_light += GetEnvironmentLight(inRay) * ray_color;
             break;
         }
     }
@@ -104,7 +101,7 @@ void CSMain(ComputeShaderInput inInput)
 {
     // Calculate pixel coordinates where (0, 0) is at the bottom left corner (instead of top left corner)
     uint2 pixel_coord = inInput.DispatchThreadID.xy;
-    pixel_coord.y = (uint)FrameCB.Resolution.y - pixel_coord.y;
+    pixel_coord.y = (uint) FrameCB.Resolution.y - pixel_coord.y;
     
     // Get uvs that go from -1 to 1
     float2 uv = TexelToUV(pixel_coord, FrameCB.ResolutionInv);
@@ -143,4 +140,4 @@ void CSMain(ComputeShaderInput inInput)
     
     RWTexture2D<float4> dest = ResourceDescriptorHeap[FrameCB.OutputUAV];
     dest[inInput.DispatchThreadID.xy] = float4(total_light, 1.0);
-}
+};
