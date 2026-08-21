@@ -84,24 +84,36 @@ void RayTracerApp::Shutdown()
 
 void RayTracerApp::Update()
 {
-	mCamera.Update(mKeyboard, mMouse, Time::DeltaTime());
-
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 	ImGui::Begin("Viewport", nullptr, ImGuiWindowFlags_NoScrollbar);
-
-	ImVec2 image_size = ImMax(ImGui::GetContentRegionAvail(), ImVec2(16, 16));
-	if (mViewportTexture == nullptr || mViewportTexture->GetWidth() != image_size.x || mViewportTexture->GetHeight() != image_size.y)
 	{
-		TextureSettings settings = TextureSettings::Create2D(image_size.x, image_size.y, DXGI_FORMAT_R8G8B8A8_UNORM, 1,
-			ETextureFlags::ShaderResource | ETextureFlags::UnorderedAccess);
-		mViewportTexture = mDevice->CreateTexture(settings, "Viewport");
+		ImVec2 cursor_pos = ImGui::GetCursorScreenPos();
+		ImVec2 image_size = ImMax(ImGui::GetContentRegionAvail(), ImVec2(16, 16));
+		if (mViewportTexture == nullptr || mViewportTexture->GetWidth() != image_size.x || mViewportTexture->GetHeight() != image_size.y)
+		{
+			TextureSettings settings = TextureSettings::Create2D(image_size.x, image_size.y, DXGI_FORMAT_R8G8B8A8_UNORM, 1,
+				ETextureFlags::ShaderResource | ETextureFlags::UnorderedAccess);
+			mViewportTexture = mDevice->CreateTexture(settings, "Viewport");
 
-		ViewportResized(mViewportTexture->GetWidth(), mViewportTexture->GetHeight());
+			ViewportResized(mViewportTexture->GetWidth(), mViewportTexture->GetHeight());
+		}
+
+		DescriptorAllocation alloc = mDevice->GetCbvSrvUavHeap()->DescriptorFromIndex(mViewportTexture->GetSRV());
+		ImGui::Image(alloc.GPUHandle.ptr, image_size);
+
+		if (ImGui::IsWindowHovered() && mMouse.IsButtonDown(EMouseButton::Right))
+		{
+			Vector2 anchor = Vector2(cursor_pos.x + (image_size.x / 2.0f), cursor_pos.y + (image_size.y / 2.0f));
+			mMouse.CaptureCursor(anchor);
+			mCamera.Update(mKeyboard, mMouse, Time::DeltaTime());
+		}
+		else
+		{
+			mMouse.ReleaseCursor();
+		}
 	}
-
-	DescriptorAllocation alloc = mDevice->GetCbvSrvUavHeap()->DescriptorFromIndex(mViewportTexture->GetSRV());
-	ImGui::Image(alloc.GPUHandle.ptr, image_size);
-
 	ImGui::End();
+	ImGui::PopStyleVar();
 
 	ImGui::Begin("Settings");
 

@@ -59,6 +59,8 @@ public:
 	/// Hides cursor and anchors it to the center of client area.
 	void CaptureCursor();
 
+	void CaptureCursor(const Vector2& inAnchorScreenCoords);
+
 	/// Releases previously captured cursor by showing it and restoring it to its original position.
 	void ReleaseCursor();
 

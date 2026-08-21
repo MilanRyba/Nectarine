@@ -85,6 +85,29 @@ void Mouse::CaptureCursor()
 	SetCursorPos(center_pixel.x, center_pixel.y);
 }
 
+void Mouse::CaptureCursor(const Vector2& inAnchorScreenCoords)
+{
+	if (mIsCaptured == true)
+		return;
+
+	mIsCaptured = true;
+
+	// Hide cursor image
+	ShowCursor(false);
+
+	// When the cursor is captured, mMousePosition and mRestorePosition are in screen coordinates
+
+	// Save mouse position so that we can restore it when the cursor will be released
+	POINT current_mouse_pos = { (LONG)mMousePosition.x, (LONG)mMousePosition.y };
+	ClientToScreen(mWindow->GetWindowHandle(), &current_mouse_pos);
+	mRestorePosition = Vector2(current_mouse_pos.x, current_mouse_pos.y);
+
+	mMousePosition.x = (int)inAnchorScreenCoords.x;
+	mMousePosition.y = (int)inAnchorScreenCoords.y;
+
+	SetCursorPos(mMousePosition.x, mMousePosition.y);
+}
+
 void Mouse::ReleaseCursor()
 {
 	if (mIsCaptured == false)
