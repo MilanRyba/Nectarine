@@ -18,7 +18,7 @@ RayTracerApp::~RayTracerApp()
 
 void RayTracerApp::Initialize()
 {
-	mCamera.Initialize((float)mWindow.GetWidth() / mWindow.GetHeight(), mFOV, 0.1f, 1000.0f);
+	mCamera.Initialize((float)mWindow.GetWidth() / mWindow.GetHeight(), 45, 0.1f, 1000.0f);
 
 	mRayTracingRS = new RootSignature(mDevice);
 	mRayTracingRS->AddRootCBV(0, 0); // Constant buffer for camera and other general constants
@@ -117,11 +117,21 @@ void RayTracerApp::Update()
 
 	ImGui::Begin("Settings");
 
-	ImGui::ColorEdit3("Sphere Color", &mSphereColor.x);
-	if (ImGui::SliderFloat("FOV", &mFOV, 30.0f, 120.0f))
+	if (ImGui::CollapsingHeader("Info"))
 	{
-		mCamera.SetFieldOfView(mFOV);
+		ImGui::Text("Viewport dimensions: %u, %u", mViewportTexture->GetWidth(), mViewportTexture->GetHeight());
 	}
+
+	if (ImGui::CollapsingHeader("Camera"))
+	{
+		float fov = mCamera.GetFieldOfView();
+		if (ImGui::SliderFloat("FOV", &fov, 30.0f, 120.0f))
+		{
+			mCamera.SetFieldOfView(fov);
+		}
+	}
+
+	
 
 	ImGui::End();
 }
@@ -147,8 +157,6 @@ void RayTracerApp::Render()
 		frame.CameraPosition = mCamera.GetPosition();
 		frame.Resolution = Vector2(mRayTracingTarget->GetWidth(), mRayTracingTarget->GetHeight());
 		frame.ResolutionInv = 1.0 / frame.Resolution;
-		frame.SphereColor = mSphereColor;
-		frame.Time = Time::TotalTime();
 		frame.FrameIndex = mFrameIndex;
 		frame.OutputUAV = mRayTracingTarget->GetUAV();
 		frame.SphereBufferSRV = mSphereBuffer->GetSRV();
@@ -198,8 +206,6 @@ void RayTracerApp::Render()
 	context->Dispatch(num_threads_groups_x, num_threads_groups_y);
 	
 	//====== Copying into viewport ============================================================
-
-	// Texture* back_buffer = mDevice->GetSwapChain()->GetCurrentBackBuffer();
 
 	context->AddBarrier(current, D3D12_RESOURCE_STATE_COPY_SOURCE);
 	context->AddBarrier(mViewportTexture, D3D12_RESOURCE_STATE_COPY_DEST);

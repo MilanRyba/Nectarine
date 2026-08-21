@@ -14,12 +14,9 @@ namespace SWS {
 		float4x4 ClipToView;
 		float4x4 ViewToWorld;
 		float3 CameraPosition;
-		uint Padding;
+		uint FrameIndex;
 		float2 Resolution;    // Viewport resolution in pixels
 		float2 ResolutionInv; // (1 / Resolution)
-		float3 SphereColor;
-		float Time;
-		uint FrameIndex;
 		uint OutputUAV;
 		uint SphereBufferSRV;
 		uint MaterialBufferSRV;
