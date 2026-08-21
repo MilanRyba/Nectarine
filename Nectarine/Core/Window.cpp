@@ -62,7 +62,7 @@ bool Window::PollMessages()
     POINT p;
     ::GetCursorPos(&p);
     ::ScreenToClient(mhWnd, &p);
-    OnMouseMove(p.x, p.y);
+    OnMouseMove(Int2(p.x, p.y));
 
     return true;
 }
@@ -85,6 +85,18 @@ void Window::Maximize()
 void Window::Restore()
 {
     ShowWindow(mhWnd, SW_RESTORE);
+}
+
+Int2 Window::ClientToScreen(Int2 inClientCoords) const
+{
+    POINT pos = { (LONG)inClientCoords.x, (LONG)inClientCoords.y };
+    ::ClientToScreen(mhWnd, &pos);
+    return Int2(pos.x, pos.y);
+}
+
+Int2 Window::ScreenToClient(Int2 inScreenCoords) const
+{
+    return Int2();
 }
 
 LRESULT Window::WndProcStatic(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)

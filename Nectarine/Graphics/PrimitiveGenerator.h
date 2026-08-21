@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Nectarine/Core/MathHelper.h"
+#include "Nectarine/Math/MathHelper.h"
 
 struct SubmeshGeometry
 {

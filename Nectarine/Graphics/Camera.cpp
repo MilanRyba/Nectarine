@@ -64,7 +64,7 @@ void PerspectiveCamera::Update(Keyboard& inKeyboard, Mouse& inMouse, float inDel
 	// Rotate the camera with the mouse
 	if (inMouse.IsButtonDown(EMouseButton::Right) /* && mouseState.IsOverWindow */)
 	{
-		Vector2 delta = inMouse.GetMouseDelta();
+		Int2 delta = inMouse.GetMouseDelta();
 		mPitch += delta.y * cam_rot_speed;
 		mYaw += delta.x * cam_rot_speed;
 		SetOrientation(Quaternion::CreateFromYawPitchRoll(mYaw, mPitch, 0.0f));

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Nectarine/Core/MathHelper.h"
+#include "Nectarine/Math/MathHelper.h"
 #include "Nectarine/Core/Keyboard.h"
 #include "Nectarine/Core/Mouse.h"
 

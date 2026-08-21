@@ -28,9 +28,8 @@ public:
 	void UpdateMouseButton(uint32_t inButton, bool inIsDown);
 
 	/// Update mouse position. Called by the input handler.
-	/// @param inX X coordinate in client area.
-	/// @param inY Y coordinate in client area.
-	void UpdateMousePosition(int inX, int inY);
+	/// @param inNewMousePos X and Y coordinates of the new mouse position in client area.
+	void UpdateMousePosition(Int2 inNewMousePos);
 
 	void UpdateMouseWheel(float inMouseWheel);
 
@@ -48,10 +47,10 @@ public:
 
 	/// Return the mouse position in client coordinates. (0, 0) is the top left corner of the window.
 	/// When the cursor is captured, the function returns screen coordinates of window's center pixel.
-	Vector2 GetMousePosition() const { return mMousePosition; }
+	Int2 GetMousePosition() const { return mMousePosition; }
 
 	/// Return the change in mouse position during this frame.
-	Vector2 GetMouseDelta() const { return mMouseDelta; }
+	Int2 GetMouseDelta() const { return mMouseDelta; }
 
 	float GetWheelDelta() const { return mMouseWheel; }
 
@@ -59,24 +58,28 @@ public:
 	/// Hides cursor and anchors it to the center of client area.
 	void CaptureCursor();
 
-	void CaptureCursor(const Vector2& inAnchorScreenCoords);
+	/// Hides cursor and anchors it to specified screen coordinates.
+	/// Used when ImGui docking is enabled.
+	void CaptureCursor(const Int2& inAnchorScreenCoords);
 
 	/// Releases previously captured cursor by showing it and restoring it to its original position.
 	void ReleaseCursor();
 
 private:
+	void CaptureCursor_Internal(const Int2& inAnchorScreenCoords);
+
 	/// Helper function to convert EMouseButton enum to Windows virtual key codes.
 	uint32_t FromMouseButton(EMouseButton inButton) const;
 
-	Window* mWindow; ///< Pointer to the window class
+	Window* mWindow;                              ///< Pointer to the window class
 
 	std::bitset<16> mPersistentButtonStates = {}; ///< Mouse button states that only change by a call to UpdateMouseButton().
 	std::bitset<16> mCurrentButtonStates = {};    ///< Mouse button states for the current frame. These are reset with each frame.
 
-	Vector2 mMousePosition = {}; ///< X and Y client coordinates of the cursor
-	Vector2 mMouseDelta = {};    ///< How many pixels did the mouse move in horizontal and vertical directions since last update
-	float mMouseWheel = 0.0f;    ///< Mouse wheel delta
+	Int2 mMousePosition = {};                     ///< X and Y client coordinates of the cursor.
+	Int2 mMouseDelta = {};                        ///< How many pixels did the mouse move in horizontal and vertical directions since last update.
+	float mMouseWheel = 0.0f;                     ///< Mouse wheel delta.
 
-	Vector2 mRestorePosition = {}; ///< Screen coordinates of cursor when it was captured
+	Int2 mRestorePosition = {};                   ///< Screen coordinates of cursor when it was captured.
 	bool mIsCaptured = false;
 };
