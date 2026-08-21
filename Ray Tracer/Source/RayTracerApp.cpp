@@ -6,6 +6,7 @@
 #include "Nectarine/Core/Timer.h"
 
 #include <imgui.h>
+#include <imgui_internal.h>
 
 RayTracerApp::RayTracerApp()
 {
@@ -75,8 +76,6 @@ void RayTracerApp::Initialize()
 	materials[2].mEmissive = Vector3::One;
 	materials[2].mEmissiveStrength = 150.0f;
 	mMaterialBuffer = mDevice->CreateBuffer(BufferSettings::CreateStructured(materials.size(), sizeof(SWS::Material)), "Material Buffer", materials.data());
-
-	AfterResize();
 }
 
 void RayTracerApp::Shutdown()
@@ -86,6 +85,23 @@ void RayTracerApp::Shutdown()
 void RayTracerApp::Update()
 {
 	mCamera.Update(mKeyboard, mMouse, Time::DeltaTime());
+
+	ImGui::Begin("Viewport", nullptr, ImGuiWindowFlags_NoScrollbar);
+
+	ImVec2 image_size = ImMax(ImGui::GetContentRegionAvail(), ImVec2(16, 16));
+	if (mViewportTexture == nullptr || mViewportTexture->GetWidth() != image_size.x || mViewportTexture->GetHeight() != image_size.y)
+	{
+		TextureSettings settings = TextureSettings::Create2D(image_size.x, image_size.y, DXGI_FORMAT_R8G8B8A8_UNORM, 1,
+			ETextureFlags::ShaderResource | ETextureFlags::UnorderedAccess);
+		mViewportTexture = mDevice->CreateTexture(settings, "Viewport");
+
+		ViewportResized(mViewportTexture->GetWidth(), mViewportTexture->GetHeight());
+	}
+
+	DescriptorAllocation alloc = mDevice->GetCbvSrvUavHeap()->DescriptorFromIndex(mViewportTexture->GetSRV());
+	ImGui::Image(alloc.GPUHandle.ptr, image_size);
+
+	ImGui::End();
 
 	ImGui::Begin("Settings");
 
@@ -169,14 +185,17 @@ void RayTracerApp::Render()
 	
 	context->Dispatch(num_threads_groups_x, num_threads_groups_y);
 	
-	//====== Copying into back buffer ============================================================
+	//====== Copying into viewport ============================================================
 
-	Texture* back_buffer = mDevice->GetSwapChain()->GetCurrentBackBuffer();
+	// Texture* back_buffer = mDevice->GetSwapChain()->GetCurrentBackBuffer();
 
 	context->AddBarrier(current, D3D12_RESOURCE_STATE_COPY_SOURCE);
-	context->AddBarrier(back_buffer, D3D12_RESOURCE_STATE_COPY_DEST);
+	context->AddBarrier(mViewportTexture, D3D12_RESOURCE_STATE_COPY_DEST);
 
-	context->CopyResource(back_buffer, current);
+	context->CopyResource(mViewportTexture, current);
+
+	context->AddBarrier(mViewportTexture, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+	context->FlushBarriers();
 
 	mDevice->SubmitContextWork(context);
 
@@ -185,12 +204,13 @@ void RayTracerApp::Render()
 
 void RayTracerApp::AfterResize()
 {
-	float width = mWindow.GetWidth();
-	float height = mWindow.GetHeight();
+}
 
-	mCamera.SetAspectRatio(width / height);
+void RayTracerApp::ViewportResized(uint32_t inWidth, uint32_t inHeight)
+{
+	mCamera.SetAspectRatio((float)inWidth / inHeight);
 
-	TextureSettings settings = TextureSettings::Create2D(width, height, DXGI_FORMAT_R8G8B8A8_UNORM, 1, 
+	TextureSettings settings = TextureSettings::Create2D(inWidth, inHeight, DXGI_FORMAT_R8G8B8A8_UNORM, 1,
 		ETextureFlags::UnorderedAccess | ETextureFlags::ShaderResource);
 	mRayTracingTarget = mDevice->CreateTexture(settings, "Ray Tracing Target");
 	mAccumulationTarget[0] = mDevice->CreateTexture(settings, "Accumulation Target 0");

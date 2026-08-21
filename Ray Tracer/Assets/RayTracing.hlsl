@@ -88,7 +88,7 @@ float3 TraceRay(Ray inRay, inout uint inRngState)
         }
         else
         {
-            // incoming_light += GetEnvironmentLight(inRay) * ray_color;
+            incoming_light += GetEnvironmentLight(inRay) * ray_color;
             break;
         }
     }

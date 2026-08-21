@@ -22,7 +22,10 @@ private:
 
 	void AfterResize() override;
 
+	void ViewportResized(uint32_t inWidth, uint32_t inHeight);
+
 	PerspectiveCamera mCamera;
+	Ref<Texture> mViewportTexture;
 
 	Ref<RootSignature> mRayTracingRS;
 	ComPtr<ID3D12PipelineState> mRayTracingPSO;

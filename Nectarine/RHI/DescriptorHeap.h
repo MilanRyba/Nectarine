@@ -19,6 +19,9 @@ public:
 	void Free(D3D12_CPU_DESCRIPTOR_HANDLE inHandle);
 
 	uint32_t IndexFromHandle(D3D12_CPU_DESCRIPTOR_HANDLE inHandle) const;
+	// TODO: This function exists due to ImGui::Image() which requires D3D12_GPU_DESCRIPTOR_HANDLE.ptr
+	// In the (near) future we will render ImGui ourselves.
+	DescriptorAllocation DescriptorFromIndex(uint32_t inIndex) const;
 
 	ID3D12DescriptorHeap* GetHeap() const { return mHeap.Get(); }
 	uint32_t GetDescriptorSize() const { return mDescriptorSize; }

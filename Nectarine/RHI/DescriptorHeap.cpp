@@ -86,3 +86,12 @@ uint32_t DescriptorHeap::IndexFromHandle(D3D12_CPU_DESCRIPTOR_HANDLE inHandle) c
 	return uint32_t((inHandle.ptr - mHeap->GetCPUDescriptorHandleForHeapStart().ptr) / mDescriptorSize);
 
 }
+
+DescriptorAllocation DescriptorHeap::DescriptorFromIndex(uint32_t inIndex) const
+{
+	DescriptorAllocation alloc;
+	alloc.Index = inIndex;
+	alloc.CPUHandle = CD3DX12_CPU_DESCRIPTOR_HANDLE(mHeap->GetCPUDescriptorHandleForHeapStart(), inIndex, mDescriptorSize);
+	alloc.GPUHandle = CD3DX12_GPU_DESCRIPTOR_HANDLE(mHeap->GetGPUDescriptorHandleForHeapStart(), inIndex, mDescriptorSize);
+	return alloc;
+}

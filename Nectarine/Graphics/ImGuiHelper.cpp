@@ -75,6 +75,9 @@ namespace ImGuiHelper {
 		ImGui_ImplDX12_NewFrame();
 		ImGui_ImplWin32_NewFrame();
 		ImGui::NewFrame();
+
+		// Create a dockspace in main viewport.
+		ImGui::DockSpaceOverViewport();
 	}
 
 	void Render(CommandContext* inContext)
