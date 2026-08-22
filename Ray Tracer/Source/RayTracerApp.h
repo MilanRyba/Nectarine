@@ -44,5 +44,12 @@ private:
 	bool mAccumulate = false;
 	uint32_t mNumBounces = 50;
 	uint32_t mNumSamples = 50; // Number of random samples for each pixel
-	bool mLambertianDiffuse = true;
+
+	struct EnvironmentSettings
+	{
+		bool Enabled = true;
+		Vector3 HorizonColor = Vector3::One;
+		Vector3 ZenithColor = Vector3(0.5f, 0.7f, 1.0f);
+		Vector3 GroundColor = Vector3(0.65f);
+	} mEnvironment;
 };

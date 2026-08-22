@@ -28,9 +28,13 @@ namespace SWS {
 		uint NumBounces;
 		uint NumSamples;
 		float FOV;
-		uint LambertianDiffuse;
+		uint EnvironmentEnabled;
+
+		float3 HorizonColor;
 		uint OutputUAV;
+		float3 ZenithColor;
 		uint SphereBufferSRV;
+		float3 GroundColor;
 		uint MaterialBufferSRV;
 	};
 
@@ -39,13 +43,41 @@ namespace SWS {
 		float3 mCenter;
 		float mRadius;
 		uint mMaterialIdx;
+
+#ifdef __cplusplus
+		Sphere() = default;
+
+		Sphere(float3 inCenter, float inRadius, uint inMaterialIdx)
+			: mCenter(inCenter), mRadius(inRadius), mMaterialIdx(inMaterialIdx) {}
+#endif
 	};
 
 	struct Material
 	{
 		float3 mAlbedo;
-		float mEmissiveStrength;
-		float3 mEmissive;
+		float mFuzz;
+		uint mMaterialType;
+
+#ifdef __cplusplus
+		Material() = default;
+
+		static Material Lambertian(float3 inAlbedo)
+		{
+			Material mat;
+			mat.mAlbedo = inAlbedo;
+			mat.mMaterialType = 0;
+			return mat;
+		}
+
+		static Material Metal(float3 inAlbedo, float inFuzz)
+		{
+			Material mat;
+			mat.mAlbedo = inAlbedo;
+			mat.mFuzz = Math::Min(inFuzz, 1.0f);
+			mat.mMaterialType = 1;
+			return mat;
+		}
+#endif
 	};
 
 #ifdef __cplusplus

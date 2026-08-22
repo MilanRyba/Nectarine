@@ -46,36 +46,21 @@ void RayTracerApp::Initialize()
 		NCR_DX12(mDevice->GetDevice()->CreateComputePipelineState(&desc, IID_PPV_ARGS(&mAccumulationPSO)));
 	}
 
-	std::vector<SWS::Sphere> spheres(3);
-	spheres[0].mCenter = Vector3(0, 0, 15);
-	spheres[0].mRadius = 3;
-	spheres[0].mMaterialIdx = 0;
-
-	spheres[1].mCenter = Vector3(0, -128, 15);
-	spheres[1].mRadius = 125;
-	spheres[1].mMaterialIdx = 1;
-
-	spheres[2].mCenter = Vector3(50, 10, 50);
-	spheres[2].mRadius = 15;
-	spheres[2].mMaterialIdx = 2;
+	std::vector<SWS::Sphere> spheres;
+	spheres.push_back(SWS::Sphere(Vector3(-1.0f, 0.0f, 4.0f), 0.5, 0));
+	spheres.push_back(SWS::Sphere(Vector3(0.0f, 0.0f, 4.2f), 0.5, 1));
+	spheres.push_back(SWS::Sphere(Vector3(1.0f, 0.0f, 4.0f), 0.5, 2));
+	spheres.push_back(SWS::Sphere(Vector3(0.0, -100.5, 4.0), 100.0, 3));
 	mSphereBuffer = mDevice->CreateBuffer(BufferSettings::CreateStructured(spheres.size(), sizeof(SWS::Sphere)), "Sphere Buffer", spheres.data());
 
-	std::vector<SWS::Material> materials(3);
-	materials[0].mAlbedo = Vector3(0.9f, 0.75f, 0.9f);
-	// materials[0].mAlbedo = Vector3(1.0f, 0.0f, 0.0f);
-	materials[0].mEmissive = Vector3::Zero;
-	materials[0].mEmissiveStrength = 0.0f;
-
-	materials[1].mAlbedo = Vector3(0.9f, 0.9f, 0.75f);
-	// materials[1].mAlbedo = Vector3(0.0f, 1.0f, 0.0f);
-	materials[1].mEmissive = Vector3::Zero;
-	materials[1].mEmissiveStrength = 0.0f;
-
-	// materials[2].mAlbedo = Vector3(0.9f, 0.9f, 0.75f);
-	materials[2].mAlbedo = Vector3(0.0f, 0.0f, 0.0f);
-	materials[2].mEmissive = Vector3::One;
-	materials[2].mEmissiveStrength = 150.0f;
+	std::vector<SWS::Material> materials;
+	materials.push_back(SWS::Material::Metal(Vector3(0.9f, 0.75f, 0.9f), 0.01f));
+	materials.push_back(SWS::Material::Lambertian(Vector3(0.75f, 0.9f, 0.9f)));
+	materials.push_back(SWS::Material::Metal(Vector3(0.8f, 0.6f, 0.2f), 0.08f));
+	materials.push_back(SWS::Material::Metal(Vector3(0.9f, 0.9f, 0.75f), 0.69f));
 	mMaterialBuffer = mDevice->CreateBuffer(BufferSettings::CreateStructured(materials.size(), sizeof(SWS::Material)), "Material Buffer", materials.data());
+
+	mWindow.Maximize();
 }
 
 void RayTracerApp::Shutdown()
@@ -117,10 +102,9 @@ void RayTracerApp::Update()
 
 	ImGui::Begin("Settings");
 
-	if (ImGui::CollapsingHeader("Settings", ImGuiTreeNodeFlags_DefaultOpen))
+	if (ImGui::CollapsingHeader("Ray Tracing Settings", ImGuiTreeNodeFlags_DefaultOpen))
 	{
 		ImGui::Checkbox("Accumulate", &mAccumulate);
-		ImGui::Checkbox("Lambertian Diffuse", &mLambertianDiffuse);
 
 		if (ImGui::Button("Reset"))
 		{
@@ -129,6 +113,15 @@ void RayTracerApp::Update()
 
 		ImGui::SliderInt("Bounces", (int*)&mNumBounces, 1, 100);
 		ImGui::SliderInt("Samples", (int*)&mNumSamples, 1, 100);
+
+		if (ImGui::CollapsingHeader("Environment"))
+		{
+			ImGui::Checkbox("Enabled", &mEnvironment.Enabled);
+
+			ImGui::ColorEdit3("Horizon color", &mEnvironment.HorizonColor.x);
+			ImGui::ColorEdit3("Zenith color", &mEnvironment.ZenithColor.x);
+			ImGui::ColorEdit3("Ground color", &mEnvironment.GroundColor.x);
+		}
 	}
 
 	if (ImGui::CollapsingHeader("Camera"))
@@ -156,6 +149,8 @@ void RayTracerApp::Render()
 
 	CommandContext* context = mDevice->AllocateCommandContext(D3D12_COMMAND_LIST_TYPE_DIRECT);
 
+	auto* cmd = context->GetCommandList();
+
 	//====== Dispatch ray tracing ============================================================
 	{
 		context->AddBarrier(mRayTracingTarget, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
@@ -173,7 +168,10 @@ void RayTracerApp::Render()
 		frame.NumBounces = mNumBounces;
 		frame.NumSamples = mNumSamples;
 		frame.FOV = mCamera.GetFieldOfView();
-		frame.LambertianDiffuse = mLambertianDiffuse;
+		frame.EnvironmentEnabled = mEnvironment.Enabled;
+		frame.HorizonColor = mEnvironment.HorizonColor;
+		frame.ZenithColor = mEnvironment.ZenithColor;
+		frame.GroundColor = mEnvironment.GroundColor;
 		frame.OutputUAV = mRayTracingTarget->GetUAV();
 		frame.SphereBufferSRV = mSphereBuffer->GetSRV();
 		frame.MaterialBufferSRV = mMaterialBuffer->GetSRV();

@@ -191,7 +191,7 @@ namespace ImGuiHelper {
 		io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;       // Enable Multi-Viewport / Platform Windows
 		io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;         // IF using Docking Branch
 
-		SetTheme(false);
+		SetTheme(true);
 
 		ImGuiStyle& style = ImGui::GetStyle();
 

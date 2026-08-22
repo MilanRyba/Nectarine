@@ -20,18 +20,17 @@ static const float c_twopi = 2.0f * c_pi;
 
 float3 GetEnvironmentLight(Ray inRay)
 {
-    const float3 HorizonColor = 1.0;
-    const float3 ZenithColor = float3(0.5, 0.7, 1.0);
-    const float3 GroundColor = 0.65;
+    if (!FrameCB.EnvironmentEnabled)
+        return 0.0;
     
     float sky_t = pow(smoothstep(0.0, 0.4, inRay.mDirection.y), 0.35);
-    float3 sky_gradient = lerp(HorizonColor, ZenithColor, sky_t);
+    float3 sky_gradient = lerp(FrameCB.HorizonColor, FrameCB.ZenithColor, sky_t);
     
     // Set everything below horizon (y is negative) to 0 and everything above horizon to 1.
     // Using smoothstep we get a nicer transition on the horizon.
     // Smaller first parameter will create bigger curviture (of the Earth I guess).
     float ground_to_sky = smoothstep(-0.01, 0, inRay.mDirection.y);
-    float3 color = lerp(GroundColor, sky_gradient, ground_to_sky);
+    float3 color = lerp(FrameCB.GroundColor, sky_gradient, ground_to_sky);
     return color;
 }
 
@@ -42,7 +41,8 @@ HitInfo FindRayIntersection(Ray inRay)
     HitInfo closestHit = (HitInfo)0;
     closestHit.mT = cSuperFar;
     
-    for (uint i = 0; i < 3; i++)
+    // TODO: SEND THIS OVER FROM CPU
+    for (uint i = 0; i < 4; i++)
     {
         Sphere sphere = spheres[i];
         
@@ -65,15 +65,6 @@ HitInfo FindRayIntersection(Ray inRay)
     return closestHit;
 }
 
-float3 RandomOnHemisphere(float3 inNormal, inout uint inRngState)
-{
-    float3 random_dir = RandomDirection(inRngState);
-    if (dot(random_dir, inNormal) > 0.0)
-        return random_dir;
-    else
-        return -random_dir;
-}
-
 float3 TraceRay(Ray inRay, inout uint inRngState)
 {
     float3 ray_color = 1.0;
@@ -86,19 +77,30 @@ float3 TraceRay(Ray inRay, inout uint inRngState)
 
         if (info.DidHit)
         {
-            ray_color *= float3(1.0, 0.0, 0.0);
+            Material mat = materials[info.MaterialIdx];
+            ray_color *= mat.mAlbedo;
             
             inRay.mOrigin = (inRay.mOrigin + inRay.mDirection * info.mT) + info.mNormal * cRayPosNormalNudge;
             
-            if (FrameCB.LambertianDiffuse)
+            if (mat.mMaterialType == 0) // Lambertian (diffuse)
                 inRay.mDirection = normalize(info.mNormal + RandomDirection(inRngState));
-            else
-                inRay.mDirection = RandomOnHemisphere(info.mNormal, inRngState);
-            
-            // Material mat = materials[info.MaterialIdx];
-            // 
-            // incoming_light += mat.mEmissive * mat.mEmissiveStrength * ray_color;
-            // ray_color *= mat.mAlbedo;
+            else if (mat.mMaterialType == 1) // Metal
+            {
+                float3 reflected = normalize(reflect(inRay.mDirection, info.mNormal));
+                inRay.mDirection = normalize(reflected + (mat.mFuzz * RandomDirection(inRngState)));
+                
+                if (dot(inRay.mDirection, info.mNormal) < 0.0)
+                {
+                    // The reflected direction went into the surface -> absorb
+                    ray_color = 0.0;
+                    break;
+                }
+            }
+            else // Void, I guess...
+            {
+                ray_color = 0.0;
+                break;
+            }
         }
         else
         {
