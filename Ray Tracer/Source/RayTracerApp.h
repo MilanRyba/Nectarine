@@ -24,6 +24,8 @@ private:
 
 	void ViewportResized(uint32_t inWidth, uint32_t inHeight);
 
+	void ResetAccumulation() { mFrameIndex = 1; }
+
 	PerspectiveCamera mCamera;
 	Ref<Texture> mViewportTexture;
 
@@ -38,7 +40,9 @@ private:
 	ComPtr<ID3D12PipelineState> mAccumulationPSO;
 	Ref<Texture> mAccumulationTarget[2];
 
-	uint32_t mFrameIndex = 0;
-
-	// float mFOV = 45.0f;
+	uint32_t mFrameIndex = 1;
+	bool mAccumulate = false;
+	uint32_t mNumBounces = 50;
+	uint32_t mNumSamples = 50; // Number of random samples for each pixel
+	bool mLambertianDiffuse = true;
 };

@@ -65,40 +65,72 @@ HitInfo FindRayIntersection(Ray inRay)
     return closestHit;
 }
 
+float3 RandomOnHemisphere(float3 inNormal, inout uint inRngState)
+{
+    float3 random_dir = RandomDirection(inRngState);
+    if (dot(random_dir, inNormal) > 0.0)
+        return random_dir;
+    else
+        return -random_dir;
+}
+
 float3 TraceRay(Ray inRay, inout uint inRngState)
 {
-    float3 incoming_light = 0.0;
     float3 ray_color = 1.0;
     
     StructuredBuffer<Material> materials = ResourceDescriptorHeap[FrameCB.MaterialBufferSRV];
     
-    for (uint bounce_idx = 0; bounce_idx < 10; bounce_idx++)
+    for (uint bounce = 0; bounce < FrameCB.NumBounces; bounce++)
     {
         HitInfo info = FindRayIntersection(inRay);
 
         if (info.DidHit)
         {
+            ray_color *= float3(1.0, 0.0, 0.0);
+            
             inRay.mOrigin = (inRay.mOrigin + inRay.mDirection * info.mT) + info.mNormal * cRayPosNormalNudge;
-            inRay.mDirection = normalize(info.mNormal + RandomDirection(inRngState));
             
-            Material mat = materials[info.MaterialIdx];
+            if (FrameCB.LambertianDiffuse)
+                inRay.mDirection = normalize(info.mNormal + RandomDirection(inRngState));
+            else
+                inRay.mDirection = RandomOnHemisphere(info.mNormal, inRngState);
             
-            incoming_light += mat.mEmissive * mat.mEmissiveStrength * ray_color;
-            ray_color *= mat.mAlbedo;
+            // Material mat = materials[info.MaterialIdx];
+            // 
+            // incoming_light += mat.mEmissive * mat.mEmissiveStrength * ray_color;
+            // ray_color *= mat.mAlbedo;
         }
         else
         {
-            incoming_light += GetEnvironmentLight(inRay) * ray_color;
+            ray_color *= GetEnvironmentLight(inRay);
             break;
         }
     }
     
-    return incoming_light;
+    return ray_color;
+}
+
+float3 LinearToSRGB(float3 inColor)
+{
+    // if (ConstantsCB.FastSRGB)
+    //     return max(1.055 * pow(inColor, 0.416666667) - 0.055, 0);
+    
+    float3 sRGBLo = inColor * 12.92;
+    float3 sRGBHi = 1.055 * pow(inColor, 1.0 / 2.4) - 0.055;
+    float3 sRGB = float3(inColor.r > 0.0031308 ? sRGBHi.r : sRGBLo.r,
+                         inColor.g > 0.0031308 ? sRGBHi.g : sRGBLo.g,
+                         inColor.b > 0.0031308 ? sRGBHi.b : sRGBLo.b);
+    return sRGB;
 }
 
 [numthreads(16, 16, 1)]
 void CSMain(ComputeShaderInput inInput)
 {
+    // Create seed for random number generator
+    uint2 numPixels = FrameCB.Resolution.xy;
+    uint pixelIndex = inInput.DispatchThreadID.y * numPixels.x + inInput.DispatchThreadID.x;
+    uint rng_state = pixelIndex + FrameCB.FrameIndex * 719393;
+    
     // Calculate pixel coordinates where (0, 0) is at the bottom left corner (instead of top left corner)
     uint2 pixel_coord = inInput.DispatchThreadID.xy;
     pixel_coord.y = (uint) FrameCB.Resolution.y - pixel_coord.y;
@@ -108,36 +140,40 @@ void CSMain(ComputeShaderInput inInput)
     uv = uv * 2.0 - 1.0;
     
     // Create ray
-    // Ray ray;
-    // ray.mOrigin = FrameCB.CameraPosition;
-    // 
-    // const float FOV = 90.0;
-    // float distance_to_camera = 1.0 / tan(radians(FOV * 0.5));
-    // 
-    // // We are shooting rays through an imaginary plane that is distance_to_camera units away from the ray origin.
-    // // Each ray passes through one pixel on this plane given by the [-1, 1] uvs.
-    // float3 ray_target = float3(uv, distance_to_camera);
-    // 
-    // // Correct for aspect ratio
-    // float aspect_ratio = FrameCB.Resolution.x / FrameCB.Resolution.y;
-    // ray_target.y /= aspect_ratio;
-    // 
-    // // Transform this target point from view space to world space
-    // ray_target = mul(FrameCB.ViewToWorld, float4(ray_target, 1.0)).xyz;
-    // 
-    // // Calculate normalized ray direction
-    // ray.mDirection = normalize(ray_target - ray.mOrigin);
+    Ray ray;
+    ray.mOrigin = FrameCB.CameraPosition;
     
-    // Create seed for random number generator
-    uint2 numPixels = FrameCB.Resolution.xy;
-    uint pixelIndex = inInput.DispatchThreadID.y * numPixels.x + inInput.DispatchThreadID.x;
-    uint rng_state = pixelIndex + FrameCB.FrameIndex * 719393;
+    float distance_to_camera = 1.0 / tan(radians(FrameCB.FOV * 0.5));
     
-    Ray ray = GetCameraRay(TexelToUV(pixel_coord, FrameCB.ResolutionInv), FrameCB.CameraPosition, FrameCB.ClipToView, FrameCB.ViewToWorld);
+    // We are shooting rays through an imaginary plane that is distance_to_camera units away from the ray origin.
+    // Each ray passes through one pixel on this plane given by the [-1, 1] uvs.
+    float3 ray_target = float3(uv, distance_to_camera);
     
-    float3 total_light = 0.0;
-    total_light += TraceRay(ray, rng_state);
+    // Correct for aspect ratio
+    float aspect_ratio = FrameCB.Resolution.x / FrameCB.Resolution.y;
+    ray_target.y /= aspect_ratio;
+    
+    
+    float3 color = 0.0;
+    
+    for (uint sample = 0; sample < FrameCB.NumSamples; sample++)
+    {
+        float3 target = ray_target;
+        float2 offset = RandomPointInCircle(rng_state);
+        
+        target.xy += offset * FrameCB.ResolutionInv;
+        
+        // Transform this target point from view space to world space
+        target = mul(FrameCB.ViewToWorld, float4(target, 1.0)).xyz;
+    
+        // Calculate normalized ray direction
+        ray.mDirection = normalize(target - ray.mOrigin);
+        
+        color += TraceRay(ray, rng_state);
+    }
+    
+    color = color / FrameCB.NumSamples;
     
     RWTexture2D<float4> dest = ResourceDescriptorHeap[FrameCB.OutputUAV];
-    dest[inInput.DispatchThreadID.xy] = float4(total_light, 1.0);
+    dest[inInput.DispatchThreadID.xy] = float4(LinearToSRGB(color), 1);
 };

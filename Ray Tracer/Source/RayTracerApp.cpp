@@ -117,9 +117,18 @@ void RayTracerApp::Update()
 
 	ImGui::Begin("Settings");
 
-	if (ImGui::CollapsingHeader("Info"))
+	if (ImGui::CollapsingHeader("Settings", ImGuiTreeNodeFlags_DefaultOpen))
 	{
-		ImGui::Text("Viewport dimensions: %u, %u", mViewportTexture->GetWidth(), mViewportTexture->GetHeight());
+		ImGui::Checkbox("Accumulate", &mAccumulate);
+		ImGui::Checkbox("Lambertian Diffuse", &mLambertianDiffuse);
+
+		if (ImGui::Button("Reset"))
+		{
+			ResetAccumulation();
+		}
+
+		ImGui::SliderInt("Bounces", (int*)&mNumBounces, 1, 100);
+		ImGui::SliderInt("Samples", (int*)&mNumSamples, 1, 100);
 	}
 
 	if (ImGui::CollapsingHeader("Camera"))
@@ -131,7 +140,10 @@ void RayTracerApp::Update()
 		}
 	}
 
-	
+	if (ImGui::CollapsingHeader("Info"))
+	{
+		ImGui::Text("Viewport dimensions: %u, %u", mViewportTexture->GetWidth(), mViewportTexture->GetHeight());
+	}
 
 	ImGui::End();
 }
@@ -158,6 +170,10 @@ void RayTracerApp::Render()
 		frame.Resolution = Vector2(mRayTracingTarget->GetWidth(), mRayTracingTarget->GetHeight());
 		frame.ResolutionInv = 1.0 / frame.Resolution;
 		frame.FrameIndex = mFrameIndex;
+		frame.NumBounces = mNumBounces;
+		frame.NumSamples = mNumSamples;
+		frame.FOV = mCamera.GetFieldOfView();
+		frame.LambertianDiffuse = mLambertianDiffuse;
 		frame.OutputUAV = mRayTracingTarget->GetUAV();
 		frame.SphereBufferSRV = mSphereBuffer->GetSRV();
 		frame.MaterialBufferSRV = mMaterialBuffer->GetSRV();
@@ -217,7 +233,10 @@ void RayTracerApp::Render()
 
 	mDevice->SubmitContextWork(context);
 
-	mFrameIndex++;
+	if (mAccumulate)
+		mFrameIndex++;
+	else
+		mFrameIndex = 1;
 }
 
 void RayTracerApp::AfterResize()

@@ -6,6 +6,12 @@ namespace SWS {
 	using float3 = Vector3;
 	using float4 = Vector4;
 	using uint = uint32_t;
+	using uint2 = UInt2;
+	using uint3 = UInt3;
+	using uint4 = UInt4;
+	using int2 = Int2;
+	using int3 = Int3;
+	using int4 = Int4;
 	using float4x4 = Matrix;
 #endif
 
@@ -15,8 +21,14 @@ namespace SWS {
 		float4x4 ViewToWorld;
 		float3 CameraPosition;
 		uint FrameIndex;
+
 		float2 Resolution;    // Viewport resolution in pixels
 		float2 ResolutionInv; // (1 / Resolution)
+
+		uint NumBounces;
+		uint NumSamples;
+		float FOV;
+		uint LambertianDiffuse;
 		uint OutputUAV;
 		uint SphereBufferSRV;
 		uint MaterialBufferSRV;

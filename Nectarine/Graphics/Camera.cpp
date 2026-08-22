@@ -40,7 +40,7 @@ void PerspectiveCamera::Initialize(float inAspect, float inFOV, float inNearZ, f
 void PerspectiveCamera::Update(Keyboard& inKeyboard, Mouse& inMouse, float inDelta)
 {
 	float cam_move_speed = 5.0f * inDelta;
-	const float cam_rot_speed = inDelta * 2.0f;
+	const float cam_rot_speed = inDelta * 0.25f;
 
 	// Move the camera with keyboard input
 	if (inKeyboard.IsKeyDown(EKey::Shift)) // Left shift
