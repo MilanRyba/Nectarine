@@ -83,8 +83,8 @@ void RayTracerApp::Update()
 			ViewportResized(mViewportTexture->GetWidth(), mViewportTexture->GetHeight());
 		}
 
-		DescriptorAllocation alloc = mDevice->GetCbvSrvUavHeap()->DescriptorFromIndex(mViewportTexture->GetSRV());
-		ImGui::Image(alloc.GPUHandle.ptr, image_size);
+		Descriptor descriptor = mDevice->GetResourceDescriptor(mViewportTexture->GetSRV());
+		ImGui::Image(descriptor.GPUHandle.ptr, image_size);
 
 		if (ImGui::IsWindowHovered() && mMouse.IsButtonDown(EMouseButton::Right))
 		{
@@ -149,11 +149,11 @@ void RayTracerApp::Render()
 
 	CommandContext* context = mDevice->AllocateCommandContext(D3D12_COMMAND_LIST_TYPE_DIRECT);
 
-	auto* cmd = context->GetCommandList();
-
 	//====== Dispatch ray tracing ============================================================
 	{
 		context->AddBarrier(mRayTracingTarget, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+
+		context->ClearTextureFloat(mRayTracingTarget, Vector4(0.9, 0.75, 0.75, 1.0));
 	
 		context->SetPipelineState(mRayTracingPSO.Get());
 		context->SetComputeRootSignature(mRayTracingRS);

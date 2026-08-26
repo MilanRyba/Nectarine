@@ -94,9 +94,7 @@ Device::Device(Window* inWindow)
     mComputeQueue = new CommandQueue(mDevice.Get(), D3D12_COMMAND_LIST_TYPE_COMPUTE);
     mUploadQueue = new CommandQueue(mDevice.Get(), D3D12_COMMAND_LIST_TYPE_COPY);
 
-    mRtvHeap = new DescriptorHeap(this, 32, D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
-    mDsvHeap = new DescriptorHeap(this, 16, D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
-    mCbvSrvUavHeap = new DescriptorHeap(this, 64, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+    mResourceHeap = new ShaderVisibleDescriptorHeap(this, 64, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 
     mSwapChain = new SwapChain(this, cFrameCount, inWindow->GetWindowHandle());
 
@@ -310,24 +308,24 @@ Ref<Texture> Device::CreateTexture(const TextureSettings& inSettings, const char
         // TODO: For now hard coded to the first mip
         texture->mUAV = CreateUAV(texture, TextureUAVSettings(0));
     }
-    if (EnumHasAllFlags(inSettings.Flags, ETextureFlags::RenderTarget))
-    {
-        DescriptorAllocation alloc = mRtvHeap->Allocate();
-        mDevice->CreateRenderTargetView(resource, nullptr, alloc.CPUHandle);
-
-        texture->mRTV = alloc.CPUHandle;
-    }
-    if (EnumHasAllFlags(inSettings.Flags, ETextureFlags::DepthStencil))
-    {
-        // MSDN says :
-        // A null pDesc is used to initialize a default descriptor, if possible. 
-        // This behavior inherits the resource format and dimension (if not typeless) and 
-        // DSVs target the first mip and all array slices.
-        DescriptorAllocation alloc = mDsvHeap->Allocate();
-        mDevice->CreateDepthStencilView(resource, nullptr, alloc.CPUHandle);
-
-        texture->mDSV = alloc.CPUHandle;
-    }
+    // if (EnumHasAllFlags(inSettings.Flags, ETextureFlags::RenderTarget))
+    // {
+    //     DescriptorAllocation alloc = mRtvHeap->Allocate();
+    //     mDevice->CreateRenderTargetView(resource, nullptr, alloc.CPUHandle);
+    // 
+    //     texture->mRTV = alloc.CPUHandle;
+    // }
+    // if (EnumHasAllFlags(inSettings.Flags, ETextureFlags::DepthStencil))
+    // {
+    //     // MSDN says :
+    //     // A null pDesc is used to initialize a default descriptor, if possible. 
+    //     // This behavior inherits the resource format and dimension (if not typeless) and 
+    //     // DSVs target the first mip and all array slices.
+    //     DescriptorAllocation alloc = mDsvHeap->Allocate();
+    //     mDevice->CreateDepthStencilView(resource, nullptr, alloc.CPUHandle);
+    // 
+    //     texture->mDSV = alloc.CPUHandle;
+    // }
 
     texture->SetResourceState(initial_state);
 
@@ -406,9 +404,9 @@ Ref<Texture> Device::CreateTextureForSwapChain(ID3D12ResourceX* inResource, uint
 
     texture->mSRV = CreateSRV(texture, TextureSRVSettings(0, 1));
 
-    DescriptorAllocation rtv = mRtvHeap->Allocate();
-    mDevice->CreateRenderTargetView(texture->GetResource(), nullptr, rtv.CPUHandle);
-    texture->mRTV = rtv.CPUHandle;
+    // DescriptorAllocation rtv = mRtvHeap->Allocate();
+    // mDevice->CreateRenderTargetView(texture->GetResource(), nullptr, rtv.CPUHandle);
+    // texture->mRTV = rtv.CPUHandle;
 
     texture->SetResourceState(D3D12_RESOURCE_STATE_PRESENT);
 
@@ -474,7 +472,7 @@ Ref<Buffer> Device::CreateBuffer(const BufferSettings& inSettings, const char* i
     return buffer;
 }
 
-uint32_t Device::CreateSRV(Texture* inTexture, TextureSRVSettings inSRVSettings)
+ResourceView Device::CreateSRV(Texture* inTexture, TextureSRVSettings inSRVSettings)
 {
     const TextureSettings& settings = inTexture->GetSettings();
 
@@ -513,13 +511,14 @@ uint32_t Device::CreateSRV(Texture* inTexture, TextureSRVSettings inSRVSettings)
         break;
     }
 
-    DescriptorAllocation descriptor = mCbvSrvUavHeap->Allocate();
-    mDevice->CreateShaderResourceView(inTexture->GetResource(), &srv_desc, descriptor.CPUHandle);
+    Descriptor descriptor = mResourceHeap->Allocate();
+    mDevice->CreateShaderResourceView(inTexture->GetResource(), &srv_desc, descriptor.CPUOnlyHandle);
+    mDevice->CopyDescriptorsSimple(1, descriptor.CPUHandle, descriptor.CPUOnlyHandle, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 
-    return descriptor.Index;
+    return ResourceView(descriptor);
 }
 
-uint32_t Device::CreateSRV(Buffer* inBuffer)
+ResourceView Device::CreateSRV(Buffer* inBuffer)
 {
     const BufferSettings& settings = inBuffer->GetSettings();
 
@@ -532,12 +531,14 @@ uint32_t Device::CreateSRV(Buffer* inBuffer)
     srv_desc.Buffer.NumElements = settings.Size / settings.ElementSize;
     srv_desc.Buffer.StructureByteStride = settings.ElementSize;
 
-    DescriptorAllocation descriptor = mCbvSrvUavHeap->Allocate();
-    mDevice->CreateShaderResourceView(inBuffer->GetResource(), &srv_desc, descriptor.CPUHandle);
-    return descriptor.Index;
+    Descriptor descriptor = mResourceHeap->Allocate();
+    mDevice->CreateShaderResourceView(inBuffer->GetResource(), &srv_desc, descriptor.CPUOnlyHandle);
+    mDevice->CopyDescriptorsSimple(1, descriptor.CPUHandle, descriptor.CPUOnlyHandle, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+
+    return ResourceView(descriptor);
 }
 
-uint32_t Device::CreateUAV(Texture* inTexture, TextureUAVSettings inUAVSettings)
+ResourceView Device::CreateUAV(Texture* inTexture, TextureUAVSettings inUAVSettings)
 {
     const TextureSettings& settings = inTexture->GetSettings();
 
@@ -569,31 +570,30 @@ uint32_t Device::CreateUAV(Texture* inTexture, TextureUAVSettings inUAVSettings)
         break;
     }
 
-    DescriptorAllocation descriptor = mCbvSrvUavHeap->Allocate();
-    mDevice->CreateUnorderedAccessView(inTexture->GetResource(), nullptr, &uav_desc, descriptor.CPUHandle);
+    Descriptor descriptor = mResourceHeap->Allocate();
+    mDevice->CreateUnorderedAccessView(inTexture->GetResource(), nullptr, &uav_desc, descriptor.CPUOnlyHandle);
+    mDevice->CopyDescriptorsSimple(1, descriptor.CPUHandle, descriptor.CPUOnlyHandle, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 
-    return descriptor.Index;
+    return ResourceView(descriptor);
 }
 
-uint32_t Device::CreateUAV(Buffer* inBuffer)
+ResourceView Device::CreateUAV(Buffer* inBuffer)
 {
     // We will create UAV's for buffers when we need them
     NCR_UNREACHABLE_POINT;
-    return uint32_t(-1);
+    return ResourceView::cInvalidIndex;
 }
 
-void Device::FreeDescriptors(Texture* inTexture)
+void Device::FreeResourceDescriptor(ResourceView& inResourceView)
 {
-    mCbvSrvUavHeap->Free(inTexture->mSRV);
-    mCbvSrvUavHeap->Free(inTexture->mUAV);
-    mRtvHeap->Free(inTexture->mRTV);
-    mDsvHeap->Free(inTexture->mDSV);
+    if (inResourceView.IsValid())
+        mResourceHeap->Free(inResourceView);
 }
 
-void Device::FreeDescriptors(Buffer* inBuffer)
+Descriptor Device::GetResourceDescriptor(ResourceView inResourceView)
 {
-    mCbvSrvUavHeap->Free(inBuffer->mSRV);
-    mCbvSrvUavHeap->Free(inBuffer->mUAV);
+    NCR_ASSERT(inResourceView.IsValid());
+    return mResourceHeap->DescriptorFromResourceView(inResourceView);
 }
 
 ComPtr<ID3DBlob> Device::CompileShader(const char* inFileName, const char* inEntryPoint, EShaderType inType)

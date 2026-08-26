@@ -11,6 +11,42 @@ CommandContext::CommandContext(Device* inDevice, ComPtr<ID3D12CommandList> inLis
 	mTempBufferAllocator.Initialize(inTempBufferManager);
 
 	NCR_DX12(inList->QueryInterface(IID_PPV_ARGS(mCommandList.ReleaseAndGetAddressOf())));
+
+	// We do not have a single global RTV or DSV heap like we have CBV/SRV/UAV heap inside of Device.
+	// Instead we create one RTV heap and one DSV heap command list. See the below paragraph from DirectX-Specs:
+	// https://microsoft.github.io/DirectX-Specs/d3d/ResourceBinding.html#non-shader-visible-descriptor-heaps
+	// "RTVs and DSVs get bound to the pipeline by having their contents recorded into / interpreted by the command list directly, 
+	//  rather than being pointed to via descriptor tables which reference the descriptor heap at command list execution on the GPU. 
+	//  As soon as a bind call, like SetRenderTargets() on the command list, returns back to the app, 
+	//  the source (non shader visible) descriptor heap location is free to be immediately changed by the application 
+	//  in preparation for the next call. In other words the driver doesn’t hold a reference to application provided memory."
+	// 
+	// The RTV heap has D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT (8) descriptors and the DSV heap has only 1 descriptor as this 
+	// is the maximum count for a single render pass.
+
+	{
+		D3D12_DESCRIPTOR_HEAP_DESC heap_desc = {};
+		heap_desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
+		heap_desc.NumDescriptors = D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT;
+		heap_desc.NodeMask = 0;
+		heap_desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
+
+		NCR_DX12(inDevice->GetDevice()->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(&mRtvHeap)));
+		NCR_DX12(mRtvHeap->SetName(L"RTV Heap"));
+
+		mRtvDescriptorSize = inDevice->GetDevice()->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+	}
+
+	{
+		D3D12_DESCRIPTOR_HEAP_DESC heap_desc = {};
+		heap_desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_DSV;
+		heap_desc.NumDescriptors = 1;
+		heap_desc.NodeMask = 0;
+		heap_desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
+
+		NCR_DX12(inDevice->GetDevice()->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(&mDsvHeap)));
+		NCR_DX12(mDsvHeap->SetName(L"DSV Heap"));
+	}
 }
 
 void CommandContext::Reset()
@@ -26,7 +62,7 @@ void CommandContext::Reset()
 	if (mContextType != D3D12_COMMAND_LIST_TYPE_COPY)
 	{
 		ID3D12DescriptorHeap* heaps[] = {
-			GetDevice()->GetCbvSrvUavHeap()->GetHeap()
+			GetDevice()->GetResourceHeap()->GetHeap()
 		};
 		mCommandList->SetDescriptorHeaps(1, heaps);
 	}
@@ -52,20 +88,21 @@ void CommandContext::BeginRenderPass(const RenderPassSettings& inRenderPass)
 	for (uint32_t i = 0; i < inRenderPass.NumRenderTargets; i++)
 	{
 		Texture* render_target = inRenderPass.RenderTargets[i].Target;
+		D3D12_CPU_DESCRIPTOR_HANDLE rtv = CreateRTV(i, render_target);
 		if (EnumHasAllFlags(inRenderPass.RenderTargets[i].Flags, ERenderPassColorFlags::Clear))
 		{
 			NCR_ASSERT(render_target->GetClearValue().Type == TextureClearValue::EClearValueType::Color);
-			mCommandList->ClearRenderTargetView(render_target->GetRTV(), render_target->GetClearValue().Color, 0, nullptr);
+			mCommandList->ClearRenderTargetView(rtv, render_target->GetClearValue().Color, 0, nullptr);
 		}
 
-		rtvs[i] = render_target->GetRTV();
+		rtvs[i] = rtv;
 	}
 
 	D3D12_CPU_DESCRIPTOR_HANDLE dsv = {};
 	if (inRenderPass.DepthStencilTarget.Target)
 	{
 		Texture* depth_buffer = inRenderPass.DepthStencilTarget.Target;
-		dsv = depth_buffer->GetDSV();
+		dsv = CreateDSV(depth_buffer);
 
 		D3D12_CLEAR_FLAGS clear_flags = (D3D12_CLEAR_FLAGS)0;
 		if (EnumHasAllFlags(inRenderPass.DepthStencilTarget.Flags, ERenderPassDepthFlags::ClearDepth))
@@ -163,6 +200,18 @@ void CommandContext::FlushBarriers()
 		mCommandList->ResourceBarrier(mNumQueuedBarriers, mResourceBarriers.data());
 		mNumQueuedBarriers = 0;
 	}
+}
+
+void CommandContext::ClearTextureFloat(const Texture* inTexture, const Vector4& inValues)
+{
+	NCR_ASSERT(inTexture);
+	ResourceView uav = inTexture->GetUAV();
+	NCR_ASSERT(uav.IsValid());
+	Descriptor descriptor = GetDevice()->GetResourceHeap()->DescriptorFromResourceView(uav);
+
+	FlushBarriers();
+
+	mCommandList->ClearUnorderedAccessViewFloat(descriptor.GPUHandle, descriptor.CPUOnlyHandle, inTexture->GetResource(), &inValues.x, 0, nullptr);
 }
 
 void CommandContext::ClearRenderTarget(D3D12_CPU_DESCRIPTOR_HANDLE inRTV, Color inColor)
@@ -265,4 +314,18 @@ void CommandContext::SetRootCBV(uint32_t inRootParameterIndex, const void* inDat
 		mCommandList->SetGraphicsRootConstantBufferView(inRootParameterIndex, buffer.GPUAddress);
 	else if (mCurrentContextState == CommandContextState::Compute)
 		mCommandList->SetComputeRootConstantBufferView(inRootParameterIndex, buffer.GPUAddress);
+}
+
+D3D12_CPU_DESCRIPTOR_HANDLE CommandContext::CreateRTV(uint32_t inSlot, const Texture* inTexture)
+{
+	D3D12_CPU_DESCRIPTOR_HANDLE rtv = CD3DX12_CPU_DESCRIPTOR_HANDLE(mRtvHeap->GetCPUDescriptorHandleForHeapStart(), inSlot, mRtvDescriptorSize);
+	GetD3D12Device()->CreateRenderTargetView(inTexture->GetResource(), nullptr, rtv);
+	return rtv;
+}
+
+D3D12_CPU_DESCRIPTOR_HANDLE CommandContext::CreateDSV(const Texture* inTexture)
+{
+	D3D12_CPU_DESCRIPTOR_HANDLE dsv = mDsvHeap->GetCPUDescriptorHandleForHeapStart();
+	GetD3D12Device()->CreateRenderTargetView(inTexture->GetResource(), nullptr, dsv);
+	return dsv;
 }

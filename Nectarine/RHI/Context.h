@@ -89,6 +89,9 @@ public:
 	void AddBarrier(GraphicsResource* inResource, D3D12_RESOURCE_STATES inNewState);
 	void FlushBarriers();
 
+	/// Sets all of the elements in a texture to the specified float values.
+	/// inTexture must be in D3D12_RESOURCE_STATE_UNORDERED_ACCESS state.
+	void ClearTextureFloat(const Texture* inTexture, const Vector4& inValues = Vector4::Zero);
 	void ClearRenderTarget(D3D12_CPU_DESCRIPTOR_HANDLE inRTV, Color inColor);
 	void ClearDepthStencil(D3D12_CPU_DESCRIPTOR_HANDLE inDSV, float inDepth, uint8_t inStencil);
 
@@ -117,6 +120,9 @@ public:
 	D3D12_COMMAND_LIST_TYPE GetContextType() const { return mContextType; }
 
 private:
+	D3D12_CPU_DESCRIPTOR_HANDLE CreateRTV(uint32_t inSlot, const Texture* inTexture);
+	D3D12_CPU_DESCRIPTOR_HANDLE CreateDSV(const Texture* inTexture);
+
 	constexpr static uint32_t cMaxQueuedBarriers = 12;
 
 	/// The type that was used during command list and command allocator creation.
@@ -127,6 +133,11 @@ private:
 
 	ComPtr<ID3D12GraphicsCommandListX> mCommandList;
 	ComPtr<ID3D12CommandAllocator> mAllocator;
+
+	// See the constructor for the reason why RTV and DSV heaps are managed by the CommandContext
+	ComPtr<ID3D12DescriptorHeap> mRtvHeap; ///< Descriptor heap for up to D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT render target views
+	uint32_t mRtvDescriptorSize = 0;       ///< Size of a render target view descriptor
+	ComPtr<ID3D12DescriptorHeap> mDsvHeap; ///< Descriptor heap for a single depth stencil view
 
 	TempBufferAllocator mTempBufferAllocator;
 

@@ -2,6 +2,7 @@
 
 #include "GraphicsObject.h"
 #include "DirectXColors.h"
+#include "DescriptorHeap.h"
 
 enum class ETextureFlags : uint8_t
 {
@@ -121,19 +122,15 @@ public:
 
 	const TextureClearValue& GetClearValue() const { return mSettings.ClearValue; }
 
-	uint32_t GetSRV() const { return mSRV; }
-	uint32_t GetUAV() const { return mUAV; }
-	D3D12_CPU_DESCRIPTOR_HANDLE GetRTV() const { return mRTV; }
-	D3D12_CPU_DESCRIPTOR_HANDLE GetDSV() const { return mDSV; }
+	ResourceView GetSRV() const { return mSRV; }
+	ResourceView GetUAV() const { return mUAV; }
 
 	friend class Device;
 
 private:
 	const TextureSettings mSettings;
 
-	// TODO: We need a better system for descriptors
-	uint32_t mSRV = uint32_t(-1);
-	uint32_t mUAV = uint32_t(-1); // TODO: There should be one UAV per mip
-	D3D12_CPU_DESCRIPTOR_HANDLE mRTV{};
-	D3D12_CPU_DESCRIPTOR_HANDLE mDSV{};
+	ResourceView mSRV;
+	// TODO: There should be one UAV per mip
+	ResourceView mUAV;
 };

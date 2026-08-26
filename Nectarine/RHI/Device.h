@@ -56,13 +56,13 @@ public:
 	Ref<Buffer> CreateBuffer(const BufferSettings& inSettings, const char* inName, const void* inInitData = nullptr);
 
 
-	uint32_t CreateSRV(Texture* inTexture, TextureSRVSettings inSRVSettings);
-	uint32_t CreateSRV(Buffer* inBuffer);
-	uint32_t CreateUAV(Texture* inTexture, TextureUAVSettings inUAVSettings);
-	uint32_t CreateUAV(Buffer* inBuffer);
+	ResourceView CreateSRV(Texture* inTexture, TextureSRVSettings inSRVSettings);
+	ResourceView CreateSRV(Buffer* inBuffer);
+	ResourceView CreateUAV(Texture* inTexture, TextureUAVSettings inUAVSettings);
+	ResourceView CreateUAV(Buffer* inBuffer);
 
-	void FreeDescriptors(Texture* inTexture);
-	void FreeDescriptors(Buffer* inBuffer);
+	void FreeResourceDescriptor(ResourceView& inResourceView);
+	Descriptor GetResourceDescriptor(ResourceView inResourceView);
 
 	ComPtr<ID3DBlob> CompileShader(const char* inFileName, const char* inEntryPoint, EShaderType inType);
 
@@ -71,8 +71,8 @@ public:
 
 	void DeferRelease(ID3D12Object* inObject);
 
-	ID3D12Device5* GetDevice() const { return mDevice.Get(); }
-	IDXGIFactory4* GetFactory() const { return mDXGIFactory.Get(); }
+	ID3D12DeviceX* GetDevice() const { return mDevice.Get(); }
+	IDXGIFactoryX* GetFactory() const { return mDXGIFactory.Get(); }
 	SwapChain* GetSwapChain() const { return mSwapChain; }
 	uint32_t GetFrameIndex() const { return mFrameIndex; }
 	uint32_t GetFrameCount() const { return cFrameCount; } // TODO: This value needs to be better distributed
@@ -81,9 +81,7 @@ public:
 	CommandQueue* GetComputeQueue() const { return mComputeQueue; }
 	CommandQueue* GetUploadQueue() const { return mUploadQueue; }
 
-	DescriptorHeap* GetCbvSrvUavHeap() const { return mCbvSrvUavHeap; }
-	DescriptorHeap* GetRtvHeap() const { return mRtvHeap; }
-	DescriptorHeap* GetDsvHeap() const { return mDsvHeap; }
+	ShaderVisibleDescriptorHeap* GetResourceHeap() const { return mResourceHeap; }
 
 private:
 	uint32_t ConvertCommandListTypeToIndex(D3D12_COMMAND_LIST_TYPE inType);
@@ -102,9 +100,7 @@ private:
 	Ref<CommandQueue> mComputeQueue;
 	Ref<CommandQueue> mUploadQueue;
 
-	Ref<DescriptorHeap> mRtvHeap;
-	Ref<DescriptorHeap> mDsvHeap;
-	Ref<DescriptorHeap> mCbvSrvUavHeap;
+	Ref<ShaderVisibleDescriptorHeap> mResourceHeap; ///< CBV/SRV/UAV descriptor heap
 
 	Ref<SwapChain> mSwapChain;
 	

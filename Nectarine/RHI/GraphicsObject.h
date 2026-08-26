@@ -11,6 +11,7 @@ public:
 	virtual ~GraphicsObject() = default;
 
 	Device* GetDevice() const { return mDevice; }
+	ID3D12DeviceX* GetD3D12Device() const;
 
 private:
 	Device* mDevice;

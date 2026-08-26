@@ -12,7 +12,7 @@
 
 namespace ImGuiHelper {
 
-	static DescriptorHeap* sCbvSrvUavHeap = nullptr;
+	static ShaderVisibleDescriptorHeap* sCbvSrvUavHeap = nullptr;
 
 	static void SetTheme(bool inDark)
 	{
@@ -211,12 +211,12 @@ namespace ImGuiHelper {
 		init_info.NumFramesInFlight = inDevice->GetFrameCount();
 		init_info.RTVFormat = inDevice->GetSwapChain()->cBackBufferFormat;
 
-		sCbvSrvUavHeap = inDevice->GetCbvSrvUavHeap();
+		sCbvSrvUavHeap = inDevice->GetResourceHeap();
 		init_info.SrvDescriptorHeap = sCbvSrvUavHeap->GetHeap();
 		init_info.SrvDescriptorAllocFn = []
 			(ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE* out_cpu_handle, D3D12_GPU_DESCRIPTOR_HANDLE* out_gpu_handle)
 			{
-				DescriptorAllocation descriptor = sCbvSrvUavHeap->Allocate();
+				Descriptor descriptor = sCbvSrvUavHeap->Allocate();
 				*out_cpu_handle = descriptor.CPUHandle;
 				*out_gpu_handle = descriptor.GPUHandle;
 			};

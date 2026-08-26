@@ -9,5 +9,6 @@ Buffer::Buffer(Device* inDevice, ID3D12ResourceX* inResource, const BufferSettin
 
 Buffer::~Buffer()
 {
-	GetDevice()->FreeDescriptors(this);
+	GetDevice()->FreeResourceDescriptor(mSRV);
+	GetDevice()->FreeResourceDescriptor(mUAV);
 }

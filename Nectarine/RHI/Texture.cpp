@@ -9,5 +9,6 @@ Texture::Texture(Device* inDevice, ID3D12ResourceX* inResource, const TextureSet
 
 Texture::~Texture()
 {
-	GetDevice()->FreeDescriptors(this);
+	GetDevice()->FreeResourceDescriptor(mSRV);
+	GetDevice()->FreeResourceDescriptor(mUAV);
 }

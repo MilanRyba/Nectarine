@@ -1,6 +1,7 @@
 #pragma once
 
 #include "GraphicsObject.h"
+#include "DescriptorHeap.h"
 
 enum class EBufferFlags : uint8_t
 {
@@ -60,8 +61,8 @@ public:
 		return view;
 	}
 
-	uint32_t GetSRV() const { return mSRV; }
-	uint32_t GetUAV() const { return mUAV; }
+	ResourceView GetSRV() const { return mSRV; }
+	ResourceView GetUAV() const { return mUAV; }
 
 	friend class Device;
 
@@ -70,6 +71,6 @@ private:
 
 	uint8_t* mMappedData = nullptr;
 
-	uint32_t mSRV = uint32_t(-1);
-	uint32_t mUAV = uint32_t(-1);
+	ResourceView mSRV;
+	ResourceView mUAV;
 };
