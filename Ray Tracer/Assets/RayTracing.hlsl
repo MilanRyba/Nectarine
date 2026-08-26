@@ -112,19 +112,6 @@ float3 TraceRay(Ray inRay, inout uint inRngState)
     return ray_color;
 }
 
-float3 LinearToSRGB(float3 inColor)
-{
-    // if (ConstantsCB.FastSRGB)
-    //     return max(1.055 * pow(inColor, 0.416666667) - 0.055, 0);
-    
-    float3 sRGBLo = inColor * 12.92;
-    float3 sRGBHi = 1.055 * pow(inColor, 1.0 / 2.4) - 0.055;
-    float3 sRGB = float3(inColor.r > 0.0031308 ? sRGBHi.r : sRGBLo.r,
-                         inColor.g > 0.0031308 ? sRGBHi.g : sRGBLo.g,
-                         inColor.b > 0.0031308 ? sRGBHi.b : sRGBLo.b);
-    return sRGB;
-}
-
 [numthreads(16, 16, 1)]
 void CSMain(ComputeShaderInput inInput)
 {
@@ -177,5 +164,10 @@ void CSMain(ComputeShaderInput inInput)
     color = color / FrameCB.NumSamples;
     
     RWTexture2D<float4> dest = ResourceDescriptorHeap[FrameCB.OutputUAV];
-    dest[inInput.DispatchThreadID.xy] = float4(LinearToSRGB(color), 1);
+    
+    // Average the frames together
+    float3 lastFrameColor = dest[inInput.DispatchThreadID.xy].rgb;
+    color = lerp(lastFrameColor, color, 1.0 / float(FrameCB.FrameIndex));
+    
+    dest[inInput.DispatchThreadID.xy] = float4(color, 1.0);
 };

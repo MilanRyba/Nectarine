@@ -38,12 +38,12 @@ private:
 
 	Ref<RootSignature> mAccumulationRS;
 	ComPtr<ID3D12PipelineState> mAccumulationPSO;
-	Ref<Texture> mAccumulationTarget[2];
+	Ref<Texture> mAccumulationTarget;
 
 	uint32_t mFrameIndex = 1;
 	bool mAccumulate = false;
 	uint32_t mNumBounces = 50;
-	uint32_t mNumSamples = 50; // Number of random samples for each pixel
+	uint32_t mNumSamples = 1; // Number of random samples for each pixel
 
 	struct EnvironmentSettings
 	{

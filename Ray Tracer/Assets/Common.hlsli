@@ -17,6 +17,33 @@ float2 TexelToUV(uint2 inTexel, float2 inTexelSize)
     return ((float2) inTexel + 0.5f) * inTexelSize;
 }
 
+// Standard static samplers that are part of every root signature (see RootSignature::Bake())
+SamplerState LinearWrap : register(s0, space0);
+SamplerState LinearClamp : register(s1, space0);
+SamplerState LinearBorder : register(s2, space0);
+
+SamplerState PointWrap : register(s3, space0);
+SamplerState PointClamp : register(s4, space0);
+SamplerState PointBorder : register(s5, space0);
+
+SamplerState AnisotropicWrap : register(s6, space0);
+SamplerState AnisotropicClamp : register(s7, space0);
+SamplerState AnisotropicBorder : register(s8, space0);
+
+
+float3 LinearToSRGB(float3 inColor)
+{
+    // if (ConstantsCB.FastSRGB)
+    //     return max(1.055 * pow(inColor, 0.416666667) - 0.055, 0);
+    
+    float3 sRGBLo = inColor * 12.92;
+    float3 sRGBHi = 1.055 * pow(inColor, 1.0 / 2.4) - 0.055;
+    float3 sRGB = float3(inColor.r > 0.0031308 ? sRGBHi.r : sRGBLo.r,
+                         inColor.g > 0.0031308 ? sRGBHi.g : sRGBLo.g,
+                         inColor.b > 0.0031308 ? sRGBHi.b : sRGBLo.b);
+    return sRGB;
+}
+
 struct Ray
 {
     float3 mOrigin;
