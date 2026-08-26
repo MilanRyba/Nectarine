@@ -119,6 +119,9 @@ public:
 	const TextureSettings& GetSettings() const { return mSettings; }
 	uint32_t GetWidth() const { return mSettings.Width; }
 	uint32_t GetHeight() const { return mSettings.Height; }
+	uint32_t GetArraySize() const { return mSettings.ArraySize; }
+	DXGI_FORMAT GetFormat() const { return mSettings.Format; }
+	uint32_t GetNumMips() const { return mSettings.NumMips; }
 
 	const TextureClearValue& GetClearValue() const { return mSettings.ClearValue; }
 

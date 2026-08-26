@@ -6,9 +6,9 @@ namespace SWS {
 	using float3 = Vector3;
 	using float4 = Vector4;
 	using uint = uint32_t;
-	using uint2 = UInt2;
-	using uint3 = UInt3;
-	using uint4 = UInt4;
+	using uint2 = Uint2;
+	using uint3 = Uint3;
+	using uint4 = Uint4;
 	using int2 = Int2;
 	using int3 = Int3;
 	using int4 = Int4;

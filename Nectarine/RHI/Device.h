@@ -67,7 +67,7 @@ public:
 	ComPtr<ID3DBlob> CompileShader(const char* inFileName, const char* inEntryPoint, EShaderType inType);
 
 	// TODO: This maybe should take reference to the pointer and set it to nullptr
-	void SubmitContextWork(CommandContext* inContext);
+	SyncPoint SubmitContextWork(CommandContext* inContext);
 
 	void DeferRelease(ID3D12Object* inObject);
 

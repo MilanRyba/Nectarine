@@ -424,9 +424,14 @@ Ref<Buffer> Device::CreateBuffer(const BufferSettings& inSettings, const char* i
     {
         heap_type = D3D12_HEAP_TYPE_UPLOAD;
         // MSDN says:
-        // Resources in this heap must be created with 
-        // D3D12_RESOURCE_STATE_GENERIC_READ and cannot be changed away from this.
+        // Resources in this heap must be created with D3D12_RESOURCE_STATE_GENERIC_READ and cannot be changed away from this.
         initial_state = D3D12_RESOURCE_STATE_GENERIC_READ;
+    }
+    if (EnumHasAllFlags(inSettings.Flags, EBufferFlags::Readback))
+    {
+        NCR_ASSERT(initial_state == D3D12_RESOURCE_STATE_COMMON);
+        initial_state = D3D12_RESOURCE_STATE_COPY_DEST;
+        heap_type = D3D12_HEAP_TYPE_READBACK;
     }
 
     // Create resource
@@ -437,7 +442,7 @@ Ref<Buffer> Device::CreateBuffer(const BufferSettings& inSettings, const char* i
 
     Buffer* buffer = new Buffer(this, resource, inSettings);
 
-    if (EnumHasAllFlags(inSettings.Flags, EBufferFlags::Upload))
+    if (EnumHasAnyFlags(inSettings.Flags, EBufferFlags::Upload | EBufferFlags::Readback))
     {
         NCR_DX12(resource->Map(0, nullptr, reinterpret_cast<void**>(&buffer->mMappedData)));
     }
@@ -601,13 +606,13 @@ ComPtr<ID3DBlob> Device::CompileShader(const char* inFileName, const char* inEnt
     return mShaderCompiler->CompileFromFile(inFileName, inEntryPoint, inType);
 }
 
-void Device::SubmitContextWork(CommandContext* inContext)
+SyncPoint Device::SubmitContextWork(CommandContext* inContext)
 {
     switch (inContext->GetContextType())
     {
     case D3D12_COMMAND_LIST_TYPE_DIRECT:
     {
-        mGraphicsQueue->ExecuteCommandList(inContext);
+        return mGraphicsQueue->ExecuteCommandList(inContext);
         break;
     }
     case D3D12_COMMAND_LIST_TYPE_COMPUTE:
@@ -620,6 +625,8 @@ void Device::SubmitContextWork(CommandContext* inContext)
         NCR_UNREACHABLE_POINT;
         break;
     }
+
+    return SyncPoint();
 }
 
 void Device::DeferRelease(ID3D12Object* inObject)

@@ -26,6 +26,8 @@ private:
 
 	void ResetAccumulation() { mFrameIndex = 1; }
 
+	void MakeScreenshot(Texture* inSource);
+
 	PerspectiveCamera mCamera;
 	Ref<Texture> mViewportTexture;
 
@@ -44,6 +46,20 @@ private:
 	bool mAccumulate = false;
 	uint32_t mNumBounces = 50;
 	uint32_t mNumSamples = 1; // Number of random samples for each pixel
+
+	// struct RenderSettings
+	// {
+	// 	int Width = 1280;
+	// 	int Height = 720;
+	// 	int NumBounces = 50;
+	// 	int NumSamples = 1;
+	// 	int NumFrames = 1;
+	// 	std::string FileOutput = "Image.png";
+	// } mRenderSettings;
+	// 
+	// bool mRendering = false;
+
+	bool mMakeScreenshot = false;
 
 	struct EnvironmentSettings
 	{

@@ -8,6 +8,9 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 
+#include "DirectXTex.h"
+#include "Nectarine/RHI/DX12Helper.h"
+
 RayTracerApp::RayTracerApp()
 {
 }
@@ -111,6 +114,11 @@ void RayTracerApp::Update()
 			ResetAccumulation();
 		}
 
+		if (ImGui::Button("Screenshot"))
+		{
+			mMakeScreenshot = true;
+		}
+
 		ImGui::SliderInt("Bounces", (int*)&mNumBounces, 1, 100);
 		ImGui::SliderInt("Samples", (int*)&mNumSamples, 1, 100);
 
@@ -132,6 +140,29 @@ void RayTracerApp::Update()
 			mCamera.SetFieldOfView(fov);
 		}
 	}
+
+	// if (ImGui::CollapsingHeader("Render Settings", ImGuiTreeNodeFlags_DefaultOpen))
+	// {
+	// 	ImGui::PushID("RenderSettings");
+	// 
+	// 	ImGui::SliderInt("Width", &mRenderSettings.Width, 1, 8192);
+	// 	ImGui::SliderInt("Height", &mRenderSettings.Height, 1, 8192);
+	// 	ImGui::SliderInt("Bounces", &mRenderSettings.NumBounces, 1, 200);
+	// 	ImGui::SliderInt("Samples", &mRenderSettings.NumSamples, 1, 200);
+	// 	ImGui::DragInt("Frames", &mRenderSettings.NumFrames, 1, 1);
+	// 	char output_file[256] = {0};
+	// 	ImGui::InputText("Ouput file", output_file, 256);
+	// 	mRenderSettings.FileOutput = output_file;
+	// 
+	// 	ImGui::Spacing();
+	// 
+	// 	if (ImGui::Button("Render"))
+	// 	{
+	// 		mRendering = true;
+	// 	}
+	// 
+	// 	ImGui::PopID();
+	// }
 
 	if (ImGui::CollapsingHeader("Info"))
 	{
@@ -220,6 +251,12 @@ void RayTracerApp::Render()
 		mFrameIndex++;
 	else
 		mFrameIndex = 1;
+
+	if (mMakeScreenshot)
+	{
+		mMakeScreenshot = false;
+		MakeScreenshot(mViewportTexture);
+	}
 }
 
 void RayTracerApp::AfterResize()
@@ -238,4 +275,40 @@ void RayTracerApp::ViewportResized(uint32_t inWidth, uint32_t inHeight)
 	mAccumulationTarget = mDevice->CreateTexture(settings, "Accumulation Target");
 
 	mFrameIndex = 1;
+}
+
+void RayTracerApp::MakeScreenshot(Texture* inSource)
+{
+	CommandContext* screenshot_context = mDevice->AllocateCommandContext(D3D12_COMMAND_LIST_TYPE_DIRECT);
+
+	D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint = {};
+	D3D12_RESOURCE_DESC desc = inSource->GetResource()->GetDesc();
+	uint64_t total_bytes;
+	mDevice->GetDevice()->GetCopyableFootprints(&desc, 0, 1, 0, &footprint, nullptr, nullptr, &total_bytes);
+	Ref<Buffer> screenshot_buffer = mDevice->CreateBuffer(
+		BufferSettings::CreateReadback(footprint.Footprint.RowPitch * footprint.Footprint.Height), "Screenshot buffer");
+
+	screenshot_context->AddBarrier(inSource, D3D12_RESOURCE_STATE_COPY_SOURCE);
+	screenshot_context->CopyTexture(inSource, screenshot_buffer, Uint3::Zero(), Uint3(desc.Width, desc.Height, 1));
+
+	SyncPoint sync = mDevice->SubmitContextWork(screenshot_context);
+	sync.Wait();
+
+	uint8_t* data = screenshot_buffer->GetMappedData();
+	uint64_t size = screenshot_buffer->GetSize();
+
+	DirectX::ScratchImage image;
+	image.Initialize2D(DXGI_FORMAT_R8G8B8A8_UNORM, inSource->GetWidth(), inSource->GetHeight(), inSource->GetArraySize(), 1);
+
+	uint32_t target_offset = 0;
+	uint32_t image_row_pitch = inSource->GetWidth() * 4;
+	for (uint32_t i = 0; i < inSource->GetHeight(); i++)
+	{
+		memcpy(image.GetPixels() + target_offset, data, image_row_pitch);
+		data += footprint.Footprint.RowPitch;
+		target_offset += image_row_pitch;
+	}
+
+	NCR_DX12(DirectX::SaveToWICFile(image.GetImages(), image.GetImageCount(), DirectX::WIC_FLAGS_NONE, 
+		DirectX::GetWICCodec(DirectX::WIC_CODEC_PNG), L"Screenshot50Sample2kRay.png"));
 }

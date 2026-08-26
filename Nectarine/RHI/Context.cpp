@@ -5,6 +5,8 @@
 #include "Texture.h"
 #include "RootSignature.h"
 
+#include "DX12Helper.h"
+
 CommandContext::CommandContext(Device* inDevice, ComPtr<ID3D12CommandList> inList, D3D12_COMMAND_LIST_TYPE inType, TempBufferManager* inTempBufferManager)
 	: GraphicsObject(inDevice), mContextType(inType)
 {
@@ -160,6 +162,34 @@ void CommandContext::CopyResource(const GraphicsResource* inDestination, const G
 	FlushBarriers();
 
 	mCommandList->CopyResource(inDestination->GetResource(), inSource->GetResource());
+}
+
+void CommandContext::CopyTexture(const Texture* inSource, const Buffer* inDestination, 
+	const Uint3& inSourceOffset, const Uint3& inSourceSize, uint32_t inSourceMip, uint32_t inArrayIndex, uint32_t inDestinationOffset)
+{
+	NCR_ASSERT(inDestination && inDestination->GetResource());
+	NCR_ASSERT(inSource && inSource->GetResource());
+
+	D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint = {
+		.Offset = 0,
+		.Footprint = {
+			.Format = inSource->GetFormat(),
+			.Width = inSourceSize.x,
+			.Height = inSourceSize.y,
+			.Depth = inSourceSize.z,
+			.RowPitch = Math::AlignUp<uint32_t>(DX12::GetRowPitch(inSource->GetFormat(), inSourceSize.x), D3D12_TEXTURE_DATA_PITCH_ALIGNMENT)
+		}
+	};
+
+	uint32_t subresource = D3D12CalcSubresource(0, 0, 0, inSource->GetNumMips(), inSource->GetArraySize());
+	CD3DX12_TEXTURE_COPY_LOCATION src_location(inSource->GetResource(), subresource);
+	CD3DX12_TEXTURE_COPY_LOCATION dest_location(inDestination->GetResource(), footprint);
+
+	FlushBarriers();
+
+	CD3DX12_BOX src_box(inSourceOffset.x, inSourceOffset.y, inSourceOffset.z,
+		inSourceOffset.x + inSourceSize.x, inSourceOffset.y + inSourceSize.y, inSourceOffset.z + inSourceSize.z);
+	mCommandList->CopyTextureRegion(&dest_location, inDestinationOffset, 0, 0, &src_location, &src_box);
 }
 
 void CommandContext::CopyBuffer(const Buffer* inDestination, uint64_t inDestinationOffset, const Buffer* inSource, uint64_t inSourceOffset, uint64_t inSize)

@@ -59,6 +59,9 @@ struct TVector3
 
 	explicit operator Vector3() const { return Vector3((float)x, (float)y, (float)z); }
 
+	static TVector3 Zero() { return TVector3(0, 0, 0); }
+	static TVector3 One() { return TVector3(1, 1, 1); }
+
 	bool operator == (const TVector3& inRHS) const { return x == inRHS.x && y == inRHS.y && z == inRHS.z; }
 	bool operator != (const TVector3& inRHS) const { return !operator==(inRHS); }
 };
@@ -94,6 +97,6 @@ using Int2 = TVector2<int32_t>;
 using Int3 = TVector3<int32_t>;
 using Int4 = TVector4<int32_t>;
 
-using UInt2 = TVector2<uint32_t>;
-using UInt3 = TVector3<uint32_t>;
-using UInt4 = TVector4<uint32_t>;
+using Uint2 = TVector2<uint32_t>;
+using Uint3 = TVector3<uint32_t>;
+using Uint4 = TVector4<uint32_t>;

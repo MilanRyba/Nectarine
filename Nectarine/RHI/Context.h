@@ -83,7 +83,10 @@ public:
 	/// Dispatch a compute shader with the specified number of thread groups.
 	void Dispatch(uint32_t inThreadGroupsX, uint32_t inThreadGroupsY = 1, uint32_t inThreadGroupsZ = 1);
 
+	// TODO: Switch destination and source order (to source, destination)
 	void CopyResource(const GraphicsResource* inDestination, const GraphicsResource* inSource);
+	void CopyTexture(const Texture* inSource, const Buffer* inDestination, const Uint3& inSourceOffset, const Uint3& inSourceSize, 
+		uint32_t inSourceMip = 0, uint32_t inArrayIndex = 0, uint32_t inDestinationOffset = 0);
 	void CopyBuffer(const Buffer* inDestination, uint64_t inDestinationOffset, const Buffer* inSource, uint64_t inSourceOffset, uint64_t inSize);
 
 	void AddBarrier(GraphicsResource* inResource, D3D12_RESOURCE_STATES inNewState);

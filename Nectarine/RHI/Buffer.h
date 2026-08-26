@@ -11,6 +11,8 @@ enum class EBufferFlags : uint8_t
 
 	// The resource will be create on upload heap
 	Upload = 1 << 2,
+
+	Readback = 1 << 3,
 };
 DECLARE_ENUM_CLASS_OPERATORS(EBufferFlags)
 
@@ -29,6 +31,12 @@ struct BufferSettings
 	static BufferSettings CreateStructured(uint32_t inNumElements, uint32_t inElementSize, EBufferFlags inFlags = EBufferFlags::None)
 	{
 		return { .Size = inNumElements * inElementSize, .ElementSize = inElementSize, .Flags = inFlags | EBufferFlags::ShaderResource };
+	}
+
+	static BufferSettings CreateReadback(uint32_t inNumBytes)
+	{
+		NCR_ASSERT(inNumBytes % 4 == 0);
+		return { .Size = inNumBytes, .ElementSize = 4, .Flags = EBufferFlags::Readback};
 	}
 };
 
