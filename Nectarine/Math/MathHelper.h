@@ -2,6 +2,8 @@
 
 #include "SimpleMath.h"
 
+#include "MathTypes.h"
+
 using namespace DirectX::SimpleMath;
 
 namespace Math {
@@ -34,7 +36,7 @@ namespace Math {
 		return (inV & (inV - 1)) == 0;
 	}
 
-	// Shift the given value upwards if/as necessary to ensure it is aligned to the given number of bytes.
+	/// Shift the given value upwards if/as necessary to ensure it is aligned to the given number of bytes.
 	template<typename T>
 	T AlignUp(T inV, T inAlignment)
 	{
@@ -42,7 +44,7 @@ namespace Math {
 		return (inV + (inAlignment - 1)) & ~(inAlignment - 1);
 	}
 
-	// Shift the given value downwards if/as necessary to ensure it is aligned to the given number of bytes.
+	/// Shift the given value downwards if/as necessary to ensure it is aligned to the given number of bytes.
 	template<typename T>
 	T AlignDown(T inV, T inAlignment)
 	{
@@ -50,7 +52,14 @@ namespace Math {
 		return inV & ~(inAlignment - 1);
 	}
 
+	uint32_t DivideAndRoundUp(uint32_t inNominator, uint32_t inDenominator);
+
 	uint32_t NumberOfMipmapLevels(uint32_t inWidth, uint32_t inHeight);
+
+	Int3 NumberOfThreadGroups(uint32_t inThreadsX = 1, uint32_t inGroupSizeX = 1, 
+							  uint32_t inThreadsY = 1, uint32_t inGroupSizeY = 1, 
+							  uint32_t inThreadsZ = 1, uint32_t inGroupSizeZ = 1);
+	Int3 NumberOfThreadGroups(const Int3& inNumThreads, const Int3& inThreadGroupSize);
 
 	Matrix CreatePerspectiveMatrix(float inFOV, float inAspectRatio, float inNearPlane, float inFarPlane);
 	Matrix CreateOrthographicMatrix(float inWidth, float inHeight, float inNearPlane, float inFarPlane);

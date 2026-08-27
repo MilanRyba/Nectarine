@@ -27,9 +27,9 @@ void RayTracerApp::Initialize()
 	mRayTracingRS->AddRootCBV(0, 0); // Constant buffer for camera and other general constants
 	mRayTracingRS->Bake("Ray Tracing RS");
 
-	mAccumulationRS = new RootSignature(mDevice);
-	mAccumulationRS->AddRootCBV(0, 0);
-	mAccumulationRS->Bake("Accumulation RS");
+	mCompositeRS = new RootSignature(mDevice);
+	mCompositeRS->AddRootCBV(0, 0);
+	mCompositeRS->Bake("Composite RS");
 
 	{
 		D3D12_COMPUTE_PIPELINE_STATE_DESC desc = {};
@@ -42,11 +42,11 @@ void RayTracerApp::Initialize()
 
 	{
 		D3D12_COMPUTE_PIPELINE_STATE_DESC desc = {};
-		desc.pRootSignature = mAccumulationRS->GetRootSignature();
-		ComPtr<ID3DBlob> compute_shader = mDevice->CompileShader("Assets/Accumulation.hlsl", "CSMain", EShaderType::Compute);
+		desc.pRootSignature = mCompositeRS->GetRootSignature();
+		ComPtr<ID3DBlob> compute_shader = mDevice->CompileShader("Assets/Composite.hlsl", "CSMain", EShaderType::Compute);
 		desc.CS = { reinterpret_cast<uint8_t*>(compute_shader->GetBufferPointer()), compute_shader->GetBufferSize() };
 		desc.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
-		NCR_DX12(mDevice->GetDevice()->CreateComputePipelineState(&desc, IID_PPV_ARGS(&mAccumulationPSO)));
+		NCR_DX12(mDevice->GetDevice()->CreateComputePipelineState(&desc, IID_PPV_ARGS(&mCompositePSO)));
 	}
 
 	std::vector<SWS::Sphere> spheres;
@@ -60,7 +60,7 @@ void RayTracerApp::Initialize()
 	materials.push_back(SWS::Material::Metal(Vector3(0.9f, 0.75f, 0.9f), 0.01f));
 	materials.push_back(SWS::Material::Lambertian(Vector3(0.75f, 0.9f, 0.9f)));
 	materials.push_back(SWS::Material::Metal(Vector3(0.8f, 0.6f, 0.2f), 0.08f));
-	materials.push_back(SWS::Material::Metal(Vector3(0.9f, 0.9f, 0.75f), 0.69f));
+	materials.push_back(SWS::Material::Lambertian(Vector3(0.9f, 0.9f, 0.75f)));
 	mMaterialBuffer = mDevice->CreateBuffer(BufferSettings::CreateStructured(materials.size(), sizeof(SWS::Material)), "Material Buffer", materials.data());
 
 	mWindow.Maximize();
@@ -141,33 +141,10 @@ void RayTracerApp::Update()
 		}
 	}
 
-	// if (ImGui::CollapsingHeader("Render Settings", ImGuiTreeNodeFlags_DefaultOpen))
-	// {
-	// 	ImGui::PushID("RenderSettings");
-	// 
-	// 	ImGui::SliderInt("Width", &mRenderSettings.Width, 1, 8192);
-	// 	ImGui::SliderInt("Height", &mRenderSettings.Height, 1, 8192);
-	// 	ImGui::SliderInt("Bounces", &mRenderSettings.NumBounces, 1, 200);
-	// 	ImGui::SliderInt("Samples", &mRenderSettings.NumSamples, 1, 200);
-	// 	ImGui::DragInt("Frames", &mRenderSettings.NumFrames, 1, 1);
-	// 	char output_file[256] = {0};
-	// 	ImGui::InputText("Ouput file", output_file, 256);
-	// 	mRenderSettings.FileOutput = output_file;
-	// 
-	// 	ImGui::Spacing();
-	// 
-	// 	if (ImGui::Button("Render"))
-	// 	{
-	// 		mRendering = true;
-	// 	}
-	// 
-	// 	ImGui::PopID();
-	// }
-
-	if (ImGui::CollapsingHeader("Info"))
+	if (ImGui::CollapsingHeader("Info", ImGuiTreeNodeFlags_DefaultOpen))
 	{
 		ImGui::Text("Viewport dimensions: %u, %u", mViewportTexture->GetWidth(), mViewportTexture->GetHeight());
-		ImGui::Text("Frame Index: %u", mFrameIndex);
+		ImGui::Text("Number of accumulated frames: %u", mNumAccumulatedFrames + 1);
 	}
 
 	ImGui::End();
@@ -175,19 +152,16 @@ void RayTracerApp::Update()
 
 void RayTracerApp::Render()
 {
-	const uint32_t num_threads = 16;
-	uint32_t num_threads_groups_x = (mRayTracingTarget->GetWidth() + num_threads - 1) / (num_threads);
-	uint32_t num_threads_groups_y = (mRayTracingTarget->GetHeight() + num_threads - 1) / (num_threads);
-
 	CommandContext* context = mDevice->AllocateCommandContext(D3D12_COMMAND_LIST_TYPE_DIRECT);
 
-	//====== Dispatch ray tracing ============================================================
-	{
-		context->AddBarrier(mRayTracingTarget, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+	if (mAccumulate == false)
+		ResetAccumulation();
 
-		// Start of accumulation -> clear
-		// if (mFrameIndex == 1)
-		// 	context->ClearTextureFloat(mRayTracingTarget);
+	//====== Ray tracing ============================================================
+	{
+		mNumAccumulatedFrames++;
+
+		context->AddBarrier(mRTOutputTexture, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 	
 		context->SetPipelineState(mRayTracingPSO.Get());
 		context->SetComputeRootSignature(mRayTracingRS);
@@ -196,66 +170,57 @@ void RayTracerApp::Render()
 		frame.ClipToView = mCamera.GetProjectionMatrix().Invert();
 		frame.ViewToWorld = mCamera.GetWorldMatrix();
 		frame.CameraPosition = mCamera.GetPosition();
-		frame.Resolution = Vector2(mRayTracingTarget->GetWidth(), mRayTracingTarget->GetHeight());
-		frame.ResolutionInv = 1.0 / frame.Resolution;
-		frame.FrameIndex = mFrameIndex;
-		frame.NumBounces = mNumBounces;
-		frame.NumSamples = mNumSamples;
 		frame.FOV = mCamera.GetFieldOfView();
+
+		frame.Resolution = Vector2(mRTOutputTexture->GetWidth(), mRTOutputTexture->GetHeight());
+		frame.ResolutionInv = 1.0 / frame.Resolution;
+
+		frame.AccumulatedFrames = mNumAccumulatedFrames;
+		frame.NumBounces = mNumBounces;
+
 		frame.EnvironmentEnabled = mEnvironment.Enabled;
 		frame.HorizonColor = mEnvironment.HorizonColor;
 		frame.ZenithColor = mEnvironment.ZenithColor;
 		frame.GroundColor = mEnvironment.GroundColor;
-		frame.OutputUAV = mRayTracingTarget->GetUAV();
+
+		frame.OutputUAV = mRTOutputTexture->GetUAV();
+		frame.AccumulationTargetUAV = mAccumulationTexture->GetUAV();
 		frame.SphereBufferSRV = mSphereBuffer->GetSRV();
 		frame.MaterialBufferSRV = mMaterialBuffer->GetSRV();
 		context->SetRootCBV(0, frame);
 	
-		context->Dispatch(num_threads_groups_x, num_threads_groups_y);
+		context->Dispatch(Math::NumberOfThreadGroups(mRTOutputTexture->GetWidth(), 16, mRTOutputTexture->GetHeight(), 16));
 	}
 	
-	//====== Accumulate ============================================================
-	
-	context->AddBarrier(mRayTracingTarget, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-	context->AddBarrier(mAccumulationTarget, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-	
-	context->SetPipelineState(mAccumulationPSO.Get());
-	context->SetComputeRootSignature(mAccumulationRS);
-	
-	struct AccumulationConstants
+	//====== Composite ============================================================
 	{
-		uint32_t FrameIndex;
-		ResourceView RayTracedImageSRV;
-		ResourceView OutputUAV;
-	} acc;
-	acc.FrameIndex = mFrameIndex;
-	acc.RayTracedImageSRV = mRayTracingTarget->GetSRV();
-	acc.OutputUAV = mAccumulationTarget->GetUAV();
-	context->SetRootCBV(0, acc);
-	
-	context->Dispatch(num_threads_groups_x, num_threads_groups_y);
-	
-	//====== Copying into viewport ============================================================
+		context->AddBarrier(mRTOutputTexture, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+		context->AddBarrier(mViewportTexture, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
-	context->AddBarrier(mAccumulationTarget, D3D12_RESOURCE_STATE_COPY_SOURCE);
-	context->AddBarrier(mViewportTexture, D3D12_RESOURCE_STATE_COPY_DEST);
+		context->SetPipelineState(mCompositePSO.Get());
+		context->SetComputeRootSignature(mCompositeRS);
 
-	context->CopyResource(mViewportTexture, mAccumulationTarget);
+		struct CompositeConstants
+		{
+			ResourceView ColorSRV;
+			ResourceView OutputUAV;
+			uint32_t UseSRGB;
+		} composite;
+		composite.ColorSRV = mRTOutputTexture->GetSRV();
+		composite.OutputUAV = mViewportTexture->GetUAV();
+		composite.UseSRGB = mNumAccumulatedFrames != 50000;
+		context->SetRootCBV(0, composite);
 
-	context->AddBarrier(mViewportTexture, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-	context->FlushBarriers();
+		context->Dispatch(Math::NumberOfThreadGroups(mRTOutputTexture->GetWidth(), 16, mRTOutputTexture->GetHeight(), 16));
+	}
 
 	mDevice->SubmitContextWork(context);
 
-	if (mAccumulate)
-		mFrameIndex++;
-	else
-		mFrameIndex = 1;
-
-	if (mMakeScreenshot)
+	//====== Readback texture to create a screenshot ==========================================
+	if (mMakeScreenshot || mNumAccumulatedFrames == 50000)
 	{
 		mMakeScreenshot = false;
-		MakeScreenshot(mViewportTexture);
+		MakeScreenshot(mViewportTexture, L"Viewport50k.png");
 	}
 }
 
@@ -267,17 +232,15 @@ void RayTracerApp::ViewportResized(uint32_t inWidth, uint32_t inHeight)
 {
 	mCamera.SetAspectRatio((float)inWidth / inHeight);
 
-	TextureSettings settings = TextureSettings::Create2D(inWidth, inHeight, DXGI_FORMAT_R8G8B8A8_UNORM, 1,
+	TextureSettings settings = TextureSettings::Create2D(inWidth, inHeight, DXGI_FORMAT_R32G32B32A32_FLOAT, 1,
 		ETextureFlags::UnorderedAccess | ETextureFlags::ShaderResource);
-	mRayTracingTarget = mDevice->CreateTexture(settings, "Ray Tracing Target");
+	mRTOutputTexture = mDevice->CreateTexture(settings, "Ray Tracing Output");
+	mAccumulationTexture = mDevice->CreateTexture(settings, "Accumulation Texture");
 
-	settings.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-	mAccumulationTarget = mDevice->CreateTexture(settings, "Accumulation Target");
-
-	mFrameIndex = 1;
+	ResetAccumulation();
 }
 
-void RayTracerApp::MakeScreenshot(Texture* inSource)
+void RayTracerApp::MakeScreenshot(Texture* inSource, const wchar_t* inFileName)
 {
 	CommandContext* screenshot_context = mDevice->AllocateCommandContext(D3D12_COMMAND_LIST_TYPE_DIRECT);
 
@@ -310,5 +273,5 @@ void RayTracerApp::MakeScreenshot(Texture* inSource)
 	}
 
 	NCR_DX12(DirectX::SaveToWICFile(image.GetImages(), image.GetImageCount(), DirectX::WIC_FLAGS_NONE, 
-		DirectX::GetWICCodec(DirectX::WIC_CODEC_PNG), L"Screenshot50Sample2kRay.png"));
+		DirectX::GetWICCodec(DirectX::WIC_CODEC_PNG), inFileName));
 }

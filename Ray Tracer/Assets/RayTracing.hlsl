@@ -22,7 +22,7 @@ float3 GetEnvironmentLight(Ray inRay)
 {
     if (!FrameCB.EnvironmentEnabled)
         return 0.0;
-    
+        
     float sky_t = pow(smoothstep(0.0, 0.4, inRay.mDirection.y), 0.35);
     float3 sky_gradient = lerp(FrameCB.HorizonColor, FrameCB.ZenithColor, sky_t);
     
@@ -115,10 +115,13 @@ float3 TraceRay(Ray inRay, inout uint inRngState)
 [numthreads(16, 16, 1)]
 void CSMain(ComputeShaderInput inInput)
 {
+    // if (any(inInput.DispatchThreadID.xy >= uint2(FrameCB.Resolution)))
+    //     return;
+    
     // Create seed for random number generator
     uint2 numPixels = FrameCB.Resolution.xy;
     uint pixelIndex = inInput.DispatchThreadID.y * numPixels.x + inInput.DispatchThreadID.x;
-    uint rng_state = pixelIndex + FrameCB.FrameIndex * 719393;
+    uint rng_state = pixelIndex + FrameCB.AccumulatedFrames * 719393;
     
     // Calculate pixel coordinates where (0, 0) is at the bottom left corner (instead of top left corner)
     uint2 pixel_coord = inInput.DispatchThreadID.xy;
@@ -142,32 +145,38 @@ void CSMain(ComputeShaderInput inInput)
     float aspect_ratio = FrameCB.Resolution.x / FrameCB.Resolution.y;
     ray_target.y /= aspect_ratio;
     
+    //======
+    float3 target = ray_target;
+    float2 offset = RandomPointInCircle(rng_state);
+        
+    target.xy += offset * FrameCB.ResolutionInv;
+        
+    // Transform this target point from view space to world space
+    target = mul(FrameCB.ViewToWorld, float4(target, 1.0)).xyz;
     
-    float3 color = 0.0;
+    // Calculate normalized ray direction
+    ray.mDirection = normalize(target - ray.mOrigin);
     
-    for (uint sample = 0; sample < FrameCB.NumSamples; sample++)
+    RWTexture2D<float4> output = ResourceDescriptorHeap[FrameCB.OutputUAV];
+    RWTexture2D<float4> accumulation_target = ResourceDescriptorHeap[FrameCB.AccumulationTargetUAV];
+    
+    float3 previous_color = accumulation_target[inInput.DispatchThreadID.xy].rgb;
+    
+    float3 color = TraceRay(ray, rng_state);
+    // float3 color = float3(1.0, 0.0, 1.0);
+    
+    // if (FrameCB.AccumulatedFrames > 200)
+    // {
+    //     output[inInput.DispatchThreadID.xy] = float4(previous_color / 200.0, 1.0);
+    //     return;
+    // }
+    if (FrameCB.AccumulatedFrames > 1)
     {
-        float3 target = ray_target;
-        float2 offset = RandomPointInCircle(rng_state);
-        
-        target.xy += offset * FrameCB.ResolutionInv;
-        
-        // Transform this target point from view space to world space
-        target = mul(FrameCB.ViewToWorld, float4(target, 1.0)).xyz;
-    
-        // Calculate normalized ray direction
-        ray.mDirection = normalize(target - ray.mOrigin);
-        
-        color += TraceRay(ray, rng_state);
+        color += previous_color;
     }
     
-    color = color / FrameCB.NumSamples;
+    accumulation_target[inInput.DispatchThreadID.xy] = float4(color, 1.0);
     
-    RWTexture2D<float4> dest = ResourceDescriptorHeap[FrameCB.OutputUAV];
-    
-    // Average the frames together
-    float3 lastFrameColor = dest[inInput.DispatchThreadID.xy].rgb;
-    color = lerp(lastFrameColor, color, 1.0 / float(FrameCB.FrameIndex));
-    
-    dest[inInput.DispatchThreadID.xy] = float4(color, 1.0);
+    color = color / float(FrameCB.AccumulatedFrames);
+    output[inInput.DispatchThreadID.xy] = float4(color, 1.0);
 };

@@ -3,12 +3,35 @@
 
 namespace Math {
 
+    uint32_t DivideAndRoundUp(uint32_t inNominator, uint32_t inDenominator)
+    {
+        return (inNominator + inDenominator - 1) / inDenominator;
+    }
+
     uint32_t NumberOfMipmapLevels(uint32_t inWidth, uint32_t inHeight)
     {
         uint32_t levels = 1;
         while ((inWidth | inHeight) >> levels)
             levels++;
         return levels;
+    }
+
+    Int3 NumberOfThreadGroups(uint32_t inThreadsX, uint32_t inGroupSizeX, uint32_t inThreadsY, uint32_t inGroupSizeY, uint32_t inThreadsZ, uint32_t inGroupSizeZ)
+    {
+        Int3 groups;
+        groups.x = DivideAndRoundUp(inThreadsX, inGroupSizeX);
+        groups.y = DivideAndRoundUp(inThreadsY, inGroupSizeY);
+        groups.z = DivideAndRoundUp(inThreadsZ, inGroupSizeZ);
+        return groups;
+    }
+
+    Int3 NumberOfThreadGroups(const Int3& inNumThreads, const Int3& inThreadGroupSize)
+    {
+        Int3 groups;
+        groups.x = DivideAndRoundUp(inNumThreads.x, inThreadGroupSize.x);
+        groups.y = DivideAndRoundUp(inNumThreads.y, inThreadGroupSize.y);
+        groups.z = DivideAndRoundUp(inNumThreads.z, inThreadGroupSize.z);
+        return groups;
     }
 
     Matrix CreatePerspectiveMatrix(float inFOV, float inAspectRatio, float inNearPlane, float inFarPlane)

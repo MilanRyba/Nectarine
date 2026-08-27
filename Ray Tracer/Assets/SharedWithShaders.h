@@ -20,15 +20,15 @@ namespace SWS {
 		float4x4 ClipToView;
 		float4x4 ViewToWorld;
 		float3 CameraPosition;
-		uint FrameIndex;
+		uint AccumulatedFrames;
 
 		float2 Resolution;    // Viewport resolution in pixels
 		float2 ResolutionInv; // (1 / Resolution)
 
-		uint NumBounces;
-		uint NumSamples;
 		float FOV;
+		uint NumBounces;
 		uint EnvironmentEnabled;
+		uint AccumulationTargetUAV;
 
 		float3 HorizonColor;
 		uint OutputUAV;

@@ -24,40 +24,34 @@ private:
 
 	void ViewportResized(uint32_t inWidth, uint32_t inHeight);
 
-	void ResetAccumulation() { mFrameIndex = 1; }
+	void ResetAccumulation() { mNumAccumulatedFrames = 0; }
 
-	void MakeScreenshot(Texture* inSource);
+	void MakeScreenshot(Texture* inSource, const wchar_t* inFileName);
 
 	PerspectiveCamera mCamera;
-	Ref<Texture> mViewportTexture;
 
-	Ref<RootSignature> mRayTracingRS;
-	ComPtr<ID3D12PipelineState> mRayTracingPSO;
-	Ref<Texture> mRayTracingTarget;
-
+	/// Scene buffers
 	Ref<Buffer> mSphereBuffer;
 	Ref<Buffer> mMaterialBuffer;
 
-	Ref<RootSignature> mAccumulationRS;
-	ComPtr<ID3D12PipelineState> mAccumulationPSO;
-	Ref<Texture> mAccumulationTarget;
+	Ref<Texture> mRTOutputTexture;     ///< Contains the averaged results from ray tracing
+	Ref<Texture> mAccumulationTexture; ///< With each ray tracing pass we accumulate the results here
+	Ref<Texture> mViewportTexture;     ///< Texture that gets shown in the viewport
 
-	uint32_t mFrameIndex = 1;
-	bool mAccumulate = false;
+	Ref<RootSignature> mRayTracingRS;
+	ComPtr<ID3D12PipelineState> mRayTracingPSO;
+
+	Ref<RootSignature> mCompositeRS;
+	ComPtr<ID3D12PipelineState> mCompositePSO;
+
+	uint32_t mNumAccumulatedFrames = 1;
+
+
+
+
+	bool mAccumulate = true;
 	uint32_t mNumBounces = 50;
 	uint32_t mNumSamples = 1; // Number of random samples for each pixel
-
-	// struct RenderSettings
-	// {
-	// 	int Width = 1280;
-	// 	int Height = 720;
-	// 	int NumBounces = 50;
-	// 	int NumSamples = 1;
-	// 	int NumFrames = 1;
-	// 	std::string FileOutput = "Image.png";
-	// } mRenderSettings;
-	// 
-	// bool mRendering = false;
 
 	bool mMakeScreenshot = false;
 

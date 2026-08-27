@@ -154,6 +154,11 @@ void CommandContext::Dispatch(uint32_t inThreadGroupsX, uint32_t inThreadGroupsY
 	mCommandList->Dispatch(inThreadGroupsX, inThreadGroupsY, inThreadGroupsZ);
 }
 
+void CommandContext::Dispatch(const Int3& inGroupCounts)
+{
+	Dispatch(inGroupCounts.x, inGroupCounts.y, inGroupCounts.z);
+}
+
 void CommandContext::CopyResource(const GraphicsResource* inDestination, const GraphicsResource* inSource)
 {
 	NCR_ASSERT(inDestination && inDestination->GetResource(), "Destination resource is invalid.");
