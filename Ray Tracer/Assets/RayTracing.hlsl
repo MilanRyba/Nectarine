@@ -158,25 +158,11 @@ void CSMain(ComputeShaderInput inInput)
     ray.mDirection = normalize(target - ray.mOrigin);
     
     RWTexture2D<float4> output = ResourceDescriptorHeap[FrameCB.OutputUAV];
-    RWTexture2D<float4> accumulation_target = ResourceDescriptorHeap[FrameCB.AccumulationTargetUAV];
-    
-    float3 previous_color = accumulation_target[inInput.DispatchThreadID.xy].rgb;
+    float3 lastFrameColor = output[inInput.DispatchThreadID.xy].rgb;
     
     float3 color = TraceRay(ray, rng_state);
-    // float3 color = float3(1.0, 0.0, 1.0);
     
-    // if (FrameCB.AccumulatedFrames > 200)
-    // {
-    //     output[inInput.DispatchThreadID.xy] = float4(previous_color / 200.0, 1.0);
-    //     return;
-    // }
-    if (FrameCB.AccumulatedFrames > 1)
-    {
-        color += previous_color;
-    }
-    
-    accumulation_target[inInput.DispatchThreadID.xy] = float4(color, 1.0);
-    
-    color = color / float(FrameCB.AccumulatedFrames);
-    output[inInput.DispatchThreadID.xy] = float4(color, 1.0);
+    color = lerp(lastFrameColor, color, 1.0f / float(FrameCB.AccumulatedFrames));
+
+    output[inInput.DispatchThreadID.xy] = float4(color, 1.0f);
 };

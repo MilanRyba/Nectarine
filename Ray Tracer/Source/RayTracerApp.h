@@ -32,26 +32,23 @@ private:
 
 	/// Scene buffers
 	Ref<Buffer> mSphereBuffer;
+	Ref<Buffer> mQuadBuffer;
 	Ref<Buffer> mMaterialBuffer;
 
 	Ref<Texture> mRTOutputTexture;     ///< Contains the averaged results from ray tracing
-	Ref<Texture> mAccumulationTexture; ///< With each ray tracing pass we accumulate the results here
 	Ref<Texture> mViewportTexture;     ///< Texture that gets shown in the viewport
 
-	Ref<RootSignature> mRayTracingRS;
+	Ref<RootSignature> mUniversalRS;   ///< Root signature with a single constant buffer
 	ComPtr<ID3D12PipelineState> mRayTracingPSO;
-
-	Ref<RootSignature> mCompositeRS;
 	ComPtr<ID3D12PipelineState> mCompositePSO;
 
 	uint32_t mNumAccumulatedFrames = 1;
 
 
-
+	const DXGI_FORMAT cRTFormat = DXGI_FORMAT_R32G32B32A32_FLOAT;
 
 	bool mAccumulate = true;
 	uint32_t mNumBounces = 50;
-	uint32_t mNumSamples = 1; // Number of random samples for each pixel
 
 	bool mMakeScreenshot = false;
 

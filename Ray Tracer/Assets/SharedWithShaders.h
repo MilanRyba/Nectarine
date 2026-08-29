@@ -28,14 +28,13 @@ namespace SWS {
 		float FOV;
 		uint NumBounces;
 		uint EnvironmentEnabled;
-		uint AccumulationTargetUAV;
+		uint OutputUAV;
 
 		float3 HorizonColor;
-		uint OutputUAV;
-		float3 ZenithColor;
 		uint SphereBufferSRV;
-		float3 GroundColor;
+		float3 ZenithColor;
 		uint MaterialBufferSRV;
+		float3 GroundColor;
 	};
 
 	struct Sphere
@@ -50,6 +49,13 @@ namespace SWS {
 		Sphere(float3 inCenter, float inRadius, uint inMaterialIdx)
 			: mCenter(inCenter), mRadius(inRadius), mMaterialIdx(inMaterialIdx) {}
 #endif
+	};
+
+	struct Quad
+	{
+		float3 Base;
+		float3 Right;
+		float3 Up;
 	};
 
 	struct Material
