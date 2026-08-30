@@ -1,8 +1,6 @@
 #include "Nectarine/Pch.h"
 #include "RayTracerApp.h"
 
-#include "Assets/SharedWithShaders.h"
-
 #include "Nectarine/Core/Timer.h"
 
 #include <imgui.h>
@@ -40,19 +38,27 @@ void RayTracerApp::Initialize()
 		NCR_DX12(mDevice->GetDevice()->CreateComputePipelineState(&desc, IID_PPV_ARGS(&mCompositePSO)));
 	}
 
-	std::vector<SWS::Sphere> spheres;
-	spheres.push_back(SWS::Sphere(Vector3(-1.0f, 0.0f, 4.0f), 0.5, 0));
-	spheres.push_back(SWS::Sphere(Vector3(0.0f, 0.0f, 4.2f), 0.5, 1));
-	spheres.push_back(SWS::Sphere(Vector3(1.0f, 0.0f, 4.0f), 0.5, 2));
-	spheres.push_back(SWS::Sphere(Vector3(0.0, -100.5, 4.0), 100.0, 3));
-	mSphereBuffer = mDevice->CreateBuffer(BufferSettings::CreateStructured(spheres.size(), sizeof(SWS::Sphere)), "Sphere Buffer", spheres.data());
+	mSpheres.push_back(SWS::Sphere(Vector3(-1.0f, 0.0f, 4.0f), 0.5, 0));
+	mSpheres.push_back(SWS::Sphere(Vector3(0.0f, 0.0f, 4.2f), 0.5, 1));
+	mSpheres.push_back(SWS::Sphere(Vector3(1.0f, 0.0f, 4.0f), 0.5, 2));
+	mSphereBuffer = mDevice->CreateBuffer(
+		BufferSettings::CreateStructured((uint32_t)mSpheres.size(), sizeof(SWS::Sphere)), "Sphere Buffer", mSpheres.data());
 	
-	std::vector<SWS::Material> materials;
-	materials.push_back(SWS::Material::Metal(Vector3(0.9f, 0.75f, 0.9f), 0.01f));
-	materials.push_back(SWS::Material::Lambertian(Vector3(0.75f, 0.9f, 0.9f)));
-	materials.push_back(SWS::Material::Metal(Vector3(0.8f, 0.6f, 0.2f), 0.08f));
-	materials.push_back(SWS::Material::Lambertian(Vector3(0.9f, 0.9f, 0.75f)));
-	mMaterialBuffer = mDevice->CreateBuffer(BufferSettings::CreateStructured(materials.size(), sizeof(SWS::Material)), "Material Buffer", materials.data());
+	float extent = 100.0f;
+	float height = -0.5f;
+	mTriangles.push_back(SWS::Triangle(
+		Vector3(-extent, height, -extent), Vector3(-extent, height, extent), Vector3(extent, height, extent), Vector3::Up, 3));
+	mTriangles.push_back(SWS::Triangle(
+		Vector3(extent, height, extent), Vector3(extent, height, -extent), Vector3(-extent, height, -extent), Vector3::Up, 3));
+	mTriangleBuffer = mDevice->CreateBuffer(
+		BufferSettings::CreateStructured((uint32_t)mTriangles.size(), sizeof(SWS::Triangle)), "Triangle Buffer", mTriangles.data());
+
+	mMaterials.push_back(SWS::Material::Metal(Vector3(0.9f, 0.75f, 0.9f), 0.01f));
+	mMaterials.push_back(SWS::Material::Lambertian(Vector3(0.75f, 0.9f, 0.9f)));
+	mMaterials.push_back(SWS::Material::Metal(Vector3(0.8f, 0.6f, 0.2f), 0.08f));
+	mMaterials.push_back(SWS::Material::Metal(Vector3(0.75f, 0.9f, 0.9f), 0.1f));
+	mMaterialBuffer = mDevice->CreateBuffer(
+		BufferSettings::CreateStructured((uint32_t)mMaterials.size(), sizeof(SWS::Material)), "Material Buffer", mMaterials.data());
 
 	mWindow.Maximize();
 }
@@ -167,6 +173,8 @@ void RayTracerApp::Render()
 
 		frame.AccumulatedFrames = mNumAccumulatedFrames;
 		frame.NumBounces = mNumBounces;
+		frame.NumSpheres = mSpheres.size();
+		frame.NumTriangles = mTriangles.size();
 
 		frame.EnvironmentEnabled = mEnvironment.Enabled;
 		frame.HorizonColor = mEnvironment.HorizonColor;
@@ -175,6 +183,7 @@ void RayTracerApp::Render()
 
 		frame.OutputUAV = mRTOutputTexture->GetUAV();
 		frame.SphereBufferSRV = mSphereBuffer->GetSRV();
+		frame.TriangleBufferSRV = mTriangleBuffer->GetSRV();
 		frame.MaterialBufferSRV = mMaterialBuffer->GetSRV();
 		context->SetRootCBV(0, frame);
 	
@@ -240,7 +249,7 @@ void RayTracerApp::MakeScreenshot(Texture* inSource, const wchar_t* inFileName)
 		BufferSettings::CreateReadback(footprint.Footprint.RowPitch * footprint.Footprint.Height), "Screenshot buffer");
 
 	screenshot_context->AddBarrier(inSource, D3D12_RESOURCE_STATE_COPY_SOURCE);
-	screenshot_context->CopyTexture(inSource, screenshot_buffer, Uint3::Zero(), Uint3(desc.Width, desc.Height, 1));
+	screenshot_context->CopyTexture(inSource, screenshot_buffer, Uint3::Zero(), Uint3((uint32_t)desc.Width, (uint32_t)desc.Height, 1));
 
 	SyncPoint sync = mDevice->SubmitContextWork(screenshot_context);
 	sync.Wait();

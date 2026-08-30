@@ -7,6 +7,8 @@
 
 #include "Nectarine/Graphics/Camera.h"
 
+#include "Assets/SharedWithShaders.h"
+
 class RayTracerApp : public Application
 {
 public:
@@ -32,8 +34,12 @@ private:
 
 	/// Scene buffers
 	Ref<Buffer> mSphereBuffer;
-	Ref<Buffer> mQuadBuffer;
+	Ref<Buffer> mTriangleBuffer;
 	Ref<Buffer> mMaterialBuffer;
+
+	std::vector<SWS::Sphere> mSpheres;
+	std::vector<SWS::Triangle> mTriangles;
+	std::vector<SWS::Material> mMaterials;
 
 	Ref<Texture> mRTOutputTexture;     ///< Contains the averaged results from ray tracing
 	Ref<Texture> mViewportTexture;     ///< Texture that gets shown in the viewport
@@ -47,7 +53,7 @@ private:
 
 	const DXGI_FORMAT cRTFormat = DXGI_FORMAT_R32G32B32A32_FLOAT;
 
-	bool mAccumulate = true;
+	bool mAccumulate = false;
 	uint32_t mNumBounces = 50;
 
 	bool mMakeScreenshot = false;

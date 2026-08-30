@@ -36,15 +36,13 @@ float3 GetEnvironmentLight(Ray inRay)
 
 HitInfo FindRayIntersection(Ray inRay)
 {
-    StructuredBuffer<Sphere> spheres = ResourceDescriptorHeap[FrameCB.SphereBufferSRV];
-    
-    HitInfo closestHit = (HitInfo)0;
+    HitInfo closestHit = (HitInfo) 0;
     closestHit.mT = cSuperFar;
     
-    // TODO: SEND THIS OVER FROM CPU
-    for (uint i = 0; i < 4; i++)
+    StructuredBuffer<Sphere> spheres = ResourceDescriptorHeap[FrameCB.SphereBufferSRV];
+    for (uint sphere_idx = 0; sphere_idx < FrameCB.NumSpheres; sphere_idx++)
     {
-        Sphere sphere = spheres[i];
+        Sphere sphere = spheres[sphere_idx];
         
         RayCastResult result;
         if (RaySphereIntersection(inRay, sphere, result))
@@ -62,6 +60,18 @@ HitInfo FindRayIntersection(Ray inRay)
         }
     }
 
+    StructuredBuffer<Triangle> triangles = ResourceDescriptorHeap[FrameCB.TriangleBufferSRV];
+    for (uint triangle_idx = 0; triangle_idx < FrameCB.NumTriangles; triangle_idx++)
+    {
+        Triangle tri = triangles[triangle_idx];
+        
+        HitInfo info = RayTriangleIntersection(inRay, tri);
+        if (info.DidHit && info.mT < closestHit.mT)
+        {
+            closestHit = info;
+        }
+    }
+    
     return closestHit;
 }
 

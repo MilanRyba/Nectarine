@@ -33,8 +33,12 @@ namespace SWS {
 		float3 HorizonColor;
 		uint SphereBufferSRV;
 		float3 ZenithColor;
-		uint MaterialBufferSRV;
+		uint TriangleBufferSRV;
 		float3 GroundColor;
+		uint MaterialBufferSRV;
+
+		uint NumSpheres;
+		uint NumTriangles;
 	};
 
 	struct Sphere
@@ -51,11 +55,27 @@ namespace SWS {
 #endif
 	};
 
-	struct Quad
+	struct Triangle
 	{
-		float3 Base;
-		float3 Right;
-		float3 Up;
+		float3 mA;
+		float3 mB;
+		float3 mC;
+
+		float3 mNormalA;
+		float3 mNormalB;
+		float3 mNormalC;
+
+		uint mMaterialIdx;
+
+#ifdef __cplusplus
+		Triangle(float3 inA, float3 inB, float3 inC, float3 inNormalA, float3 inNormalB, float3 inNormalC, uint inMaterialIdx)
+			: mA(inA), mB(inB), mC(inC), mNormalA(inNormalA), mNormalB(inNormalB), mNormalC(inNormalC), mMaterialIdx(inMaterialIdx)
+		{}
+
+		Triangle(float3 inA, float3 inB, float3 inC, float3 inNormal, uint inMaterialIdx)
+			: mA(inA), mB(inB), mC(inC), mNormalA(inNormal), mNormalB(inNormal), mNormalC(inNormal), mMaterialIdx(inMaterialIdx)
+		{}
+#endif
 	};
 
 	struct Material

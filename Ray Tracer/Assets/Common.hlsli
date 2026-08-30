@@ -1,5 +1,6 @@
 #pragma once
 #include "SharedWithShaders.h"
+#include "Random.hlsli"
 
 struct ComputeShaderInput
 {
@@ -48,6 +49,11 @@ struct Ray
 {
     float3 mOrigin;
     float3 mDirection;
+    
+    float3 At(float inT)
+    {
+        return mOrigin + mDirection * inT;
+    }
 };
 
 Ray GetCameraRay(float2 inUV, float3 inCameraPosition, float4x4 inProjInv, float4x4 inViewInv)
@@ -124,46 +130,31 @@ bool RaySphereIntersection(Ray inRay, Sphere inSphere, out RayCastResult outResu
     return true;
 }
 
-// PCG (permuted congruential generator). Thanks to:
-// www.pcg-random.org and www.shadertoy.com/view/XlGcRh
-uint NextRandom(inout uint state)
+// Calculate the intersection of a ray with a triangle using Möller–Trumbore algorithm
+// Thanks to https://stackoverflow.com/a/42752998
+HitInfo RayTriangleIntersection(Ray inRay, Triangle inTriangle)
 {
-    state = state * 747796405 + 2891336453;
-    uint result = ((state >> ((state >> 28) + 4)) ^ state) * 277803737;
-    result = (result >> 22) ^ result;
-    return result;
-}
+    float3 edgeAB = inTriangle.mB - inTriangle.mA;
+    float3 edgeAC = inTriangle.mC - inTriangle.mA;
+    float3 normalVector = cross(edgeAB, edgeAC);
+    float3 ao = inRay.mOrigin - inTriangle.mA;
+    float3 dao = cross(ao, inRay.mDirection);
 
-float RandomValue(inout uint state)
-{
-    return NextRandom(state) / 4294967295.0; // 2^32 - 1
-}
-
-// Random value in normal distribution (with mean=0 and sd=1)
-float RandomValueNormalDistribution(inout uint state)
-{
-	// Thanks to https://stackoverflow.com/a/6178290
-    float theta = 2 * 3.1415926 * RandomValue(state);
-    float rho = sqrt(-2 * log(RandomValue(state)));
-    return rho * cos(theta);
-}
-
-// Calculate a random direction
-float3 RandomDirection(inout uint state)
-{
-	// Thanks to https://math.stackexchange.com/a/1585996
-    float x = RandomValueNormalDistribution(state);
-    float y = RandomValueNormalDistribution(state);
-    float z = RandomValueNormalDistribution(state);
-    return normalize(float3(x, y, z));
-}
-
-// --- Settings and constants ---
-static const float PI = 3.1415;
-
-float2 RandomPointInCircle(inout uint rngState)
-{
-    float angle = RandomValue(rngState) * 2 * PI;
-    float2 pointOnCircle = float2(cos(angle), sin(angle));
-    return pointOnCircle * sqrt(RandomValue(rngState));
+    float determinant = -dot(inRay.mDirection, normalVector);
+    float invDet = 1 / determinant;
+				
+    // Calculate dst to triangle & barycentric coordinates of intersection point
+    float dst = dot(ao, normalVector) * invDet;
+    float u = dot(edgeAC, dao) * invDet;
+    float v = -dot(edgeAB, dao) * invDet;
+    float w = 1 - u - v;
+				
+    // Initialize hit info
+    HitInfo hitInfo;
+    hitInfo.DidHit = determinant >= 1E-6 && dst >= 0 && u >= 0 && v >= 0 && w >= 0;
+    hitInfo.mPosition = inRay.mOrigin + inRay.mDirection * dst;
+    hitInfo.mNormal = normalize(inTriangle.mNormalA * w + inTriangle.mNormalB * u + inTriangle.mNormalC * v);
+    hitInfo.mT = dst;
+    hitInfo.MaterialIdx = inTriangle.mMaterialIdx;
+    return hitInfo;
 }
