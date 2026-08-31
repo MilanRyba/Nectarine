@@ -53,8 +53,8 @@ private:
 
 	const DXGI_FORMAT cRTFormat = DXGI_FORMAT_R32G32B32A32_FLOAT;
 
-	bool mAccumulate = false;
-	uint32_t mNumBounces = 50;
+	bool mAccumulate = true;
+	uint32_t mNumBounces = 30;
 
 	bool mMakeScreenshot = false;
 

@@ -19,6 +19,7 @@ RayTracerApp::~RayTracerApp()
 void RayTracerApp::Initialize()
 {
 	mCamera.Initialize((float)mWindow.GetWidth() / mWindow.GetHeight(), 45, 0.1f, 1000.0f);
+	mCamera.SetPosition(Vector3(0, 3.7f, -24.0f));
 
 	mUniversalRS = new RootSignature(mDevice);
 	mUniversalRS->AddRootCBV(0, 0);
@@ -38,25 +39,64 @@ void RayTracerApp::Initialize()
 		NCR_DX12(mDevice->GetDevice()->CreateComputePipelineState(&desc, IID_PPV_ARGS(&mCompositePSO)));
 	}
 
-	mSpheres.push_back(SWS::Sphere(Vector3(-1.0f, 0.0f, 4.0f), 0.5, 0));
-	mSpheres.push_back(SWS::Sphere(Vector3(0.0f, 0.0f, 4.2f), 0.5, 1));
-	mSpheres.push_back(SWS::Sphere(Vector3(1.0f, 0.0f, 4.0f), 0.5, 2));
+	mSpheres.push_back(SWS::Sphere(Vector3(-3.5f, 0.0f, 0.0f), 1.5, 0));
+	mSpheres.push_back(SWS::Sphere(Vector3(0.0f, 0.0f, 0.2f), 1.5, 1));
+	mSpheres.push_back(SWS::Sphere(Vector3(3.5f, 0.0f, 0.0f), 1.5, 2));
 	mSphereBuffer = mDevice->CreateBuffer(
 		BufferSettings::CreateStructured((uint32_t)mSpheres.size(), sizeof(SWS::Sphere)), "Sphere Buffer", mSpheres.data());
 	
-	float extent = 100.0f;
-	float height = -0.5f;
-	mTriangles.push_back(SWS::Triangle(
-		Vector3(-extent, height, -extent), Vector3(-extent, height, extent), Vector3(extent, height, extent), Vector3::Up, 3));
-	mTriangles.push_back(SWS::Triangle(
-		Vector3(extent, height, extent), Vector3(extent, height, -extent), Vector3(-extent, height, -extent), Vector3::Up, 3));
+	float w2 = 5.5f;
+	float bottom = -1.5f;
+	float top = 9.0f;
+	float d2 = 4.0f;
+
+	// Triangle need to be defined in a clockwise order
+
+	// Floor
+	mTriangles.push_back(SWS::Triangle(Vector3(-w2, bottom, -d2), Vector3(-w2, bottom, d2), Vector3(w2, bottom, d2), Vector3::Up, 3));
+	mTriangles.push_back(SWS::Triangle(Vector3(w2, bottom, d2), Vector3(w2, bottom, -d2), Vector3(-w2, bottom, -d2), Vector3::Up, 3));
+
+	// Ceiling
+	mTriangles.push_back(SWS::Triangle(Vector3(-w2, top, -d2), Vector3(w2, top, -d2), Vector3(w2, top, d2), Vector3::Down, 3));
+	mTriangles.push_back(SWS::Triangle(Vector3(w2, top, d2), Vector3(-w2, top, d2), Vector3(-w2, top, -d2), Vector3::Down, 3));
+
+	// Back
+	mTriangles.push_back(SWS::Triangle(Vector3(-w2, bottom, d2), Vector3(-w2, top, d2), Vector3(w2, top, d2), Vector3::Forward, 3));
+	mTriangles.push_back(SWS::Triangle(Vector3(w2, top, d2), Vector3(w2, bottom, d2), Vector3(-w2, bottom, d2), Vector3::Forward, 3));
+
+	// Front
+	// mTriangles.push_back(SWS::Triangle(Vector3(-w2, bottom, -d2), Vector3(w2, top, -d2), Vector3(-w2, top, -d2), Vector3::Backward, 3));
+	// mTriangles.push_back(SWS::Triangle(Vector3(w2, top, -d2), Vector3(-w2, bottom, -d2), Vector3(w2, bottom, -d2), Vector3::Backward, 3));
+
+	// Left
+	mTriangles.push_back(SWS::Triangle(Vector3(-w2, bottom, -d2), Vector3(-w2, top, -d2), Vector3(-w2, top, d2), Vector3::Right, 4));
+	mTriangles.push_back(SWS::Triangle(Vector3(-w2, bottom, -d2), Vector3(-w2, top, d2), Vector3(-w2, bottom, d2), Vector3::Right, 4));
+
+	// Right
+	mTriangles.push_back(SWS::Triangle(Vector3(w2, bottom, -d2), Vector3(w2, top, d2), Vector3(w2, top, -d2), Vector3::Left, 5));
+	mTriangles.push_back(SWS::Triangle(Vector3(w2, bottom, -d2), Vector3(w2, bottom, d2), Vector3(w2, top, d2), Vector3::Left, 5));
+
+	// Light
+	float lw = w2 / 2.5f;
+	float lh = top - 0.01f;
+	float ld = d2 / 2.5f;
+	mTriangles.push_back(SWS::Triangle(Vector3(-lw, lh, -ld), Vector3(lw, lh, -ld), Vector3(lw, lh, ld), Vector3::Down, 6));
+	mTriangles.push_back(SWS::Triangle(Vector3(lw, lh, ld), Vector3(-lw, lh, ld), Vector3(-lw, lh, -ld), Vector3::Down, 6));
+
 	mTriangleBuffer = mDevice->CreateBuffer(
 		BufferSettings::CreateStructured((uint32_t)mTriangles.size(), sizeof(SWS::Triangle)), "Triangle Buffer", mTriangles.data());
 
-	mMaterials.push_back(SWS::Material::Metal(Vector3(0.9f, 0.75f, 0.9f), 0.01f));
-	mMaterials.push_back(SWS::Material::Lambertian(Vector3(0.75f, 0.9f, 0.9f)));
-	mMaterials.push_back(SWS::Material::Metal(Vector3(0.8f, 0.6f, 0.2f), 0.08f));
-	mMaterials.push_back(SWS::Material::Metal(Vector3(0.75f, 0.9f, 0.9f), 0.1f));
+	// Spheres
+	mMaterials.push_back(SWS::Material::Diffuse(Vector3(0.5f, 0.9f, 0.9f)));
+	mMaterials.push_back(SWS::Material::Diffuse(Vector3(0.9f, 0.9f, 0.5f)));
+	mMaterials.push_back(SWS::Material::Diffuse(Vector3(0.9f, 0.5f, 0.9f)));
+
+	// Walls
+	mMaterials.push_back(SWS::Material::Diffuse(Vector3(0.7f, 0.7f, 0.7f)));
+	mMaterials.push_back(SWS::Material::Diffuse(Vector3(0.7f, 0.1f, 0.1f)));
+	mMaterials.push_back(SWS::Material::Diffuse(Vector3(0.1f, 0.7f, 0.1f)));
+
+	mMaterials.push_back(SWS::Material::Emissive(Vector3(0.9f, 0.85f, 0.88f), 20.0f));
 	mMaterialBuffer = mDevice->CreateBuffer(
 		BufferSettings::CreateStructured((uint32_t)mMaterials.size(), sizeof(SWS::Material)), "Material Buffer", mMaterials.data());
 
@@ -206,7 +246,7 @@ void RayTracerApp::Render()
 		} composite;
 		composite.ColorSRV = mRTOutputTexture->GetSRV();
 		composite.OutputUAV = mViewportTexture->GetUAV();
-		composite.UseSRGB = mNumAccumulatedFrames != 50000;
+		composite.UseSRGB = !mMakeScreenshot;
 		context->SetRootCBV(0, composite);
 
 		context->Dispatch(Math::NumberOfThreadGroups(mRTOutputTexture->GetWidth(), 16, mRTOutputTexture->GetHeight(), 16));
@@ -215,7 +255,7 @@ void RayTracerApp::Render()
 	mDevice->SubmitContextWork(context);
 
 	//====== Readback texture to create a screenshot ==========================================
-	if (mMakeScreenshot || mNumAccumulatedFrames == 50000)
+	if (mMakeScreenshot)
 	{
 		mMakeScreenshot = false;
 		std::string name = std::format("Screenshot_{}.png", mNumAccumulatedFrames);

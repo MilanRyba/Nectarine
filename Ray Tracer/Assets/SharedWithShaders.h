@@ -80,27 +80,28 @@ namespace SWS {
 
 	struct Material
 	{
+		float3 mEmissive;
+		float mEmissiveStrength;
 		float3 mAlbedo;
-		float mFuzz;
-		uint mMaterialType;
 
 #ifdef __cplusplus
 		Material() = default;
 
-		static Material Lambertian(float3 inAlbedo)
+		static Material Diffuse(float3 inAlbedo)
 		{
 			Material mat;
 			mat.mAlbedo = inAlbedo;
-			mat.mMaterialType = 0;
+			mat.mEmissive = float3::Zero;
+			mat.mEmissiveStrength = 0.0f;
 			return mat;
 		}
 
-		static Material Metal(float3 inAlbedo, float inFuzz)
+		static Material Emissive(float3 inEmissive, float inEmissiveStrength)
 		{
 			Material mat;
-			mat.mAlbedo = inAlbedo;
-			mat.mFuzz = Math::Min(inFuzz, 1.0f);
-			mat.mMaterialType = 1;
+			mat.mAlbedo = float3::Zero;
+			mat.mEmissive = inEmissive;
+			mat.mEmissiveStrength = inEmissiveStrength;
 			return mat;
 		}
 #endif

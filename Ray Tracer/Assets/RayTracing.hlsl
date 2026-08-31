@@ -77,6 +77,7 @@ HitInfo FindRayIntersection(Ray inRay)
 
 float3 TraceRay(Ray inRay, inout uint inRngState)
 {
+    float3 incoming_light = 0.0;
     float3 ray_color = 1.0;
     
     StructuredBuffer<Material> materials = ResourceDescriptorHeap[FrameCB.MaterialBufferSRV];
@@ -88,38 +89,20 @@ float3 TraceRay(Ray inRay, inout uint inRngState)
         if (info.DidHit)
         {
             Material mat = materials[info.MaterialIdx];
+            incoming_light += mat.mEmissive * mat.mEmissiveStrength * ray_color;
             ray_color *= mat.mAlbedo;
             
             inRay.mOrigin = (inRay.mOrigin + inRay.mDirection * info.mT) + info.mNormal * cRayPosNormalNudge;
-            
-            if (mat.mMaterialType == 0) // Lambertian (diffuse)
-                inRay.mDirection = normalize(info.mNormal + RandomDirection(inRngState));
-            else if (mat.mMaterialType == 1) // Metal
-            {
-                float3 reflected = normalize(reflect(inRay.mDirection, info.mNormal));
-                inRay.mDirection = normalize(reflected + (mat.mFuzz * RandomDirection(inRngState)));
-                
-                if (dot(inRay.mDirection, info.mNormal) < 0.0)
-                {
-                    // The reflected direction went into the surface -> absorb
-                    ray_color = 0.0;
-                    break;
-                }
-            }
-            else // Void, I guess...
-            {
-                ray_color = 0.0;
-                break;
-            }
+            inRay.mDirection = normalize(info.mNormal + RandomDirection(inRngState));
         }
         else
         {
-            ray_color *= GetEnvironmentLight(inRay);
+            incoming_light += GetEnvironmentLight(inRay) * ray_color;
             break;
         }
     }
     
-    return ray_color;
+    return incoming_light;
 }
 
 [numthreads(16, 16, 1)]
