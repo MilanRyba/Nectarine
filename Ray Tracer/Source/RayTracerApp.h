@@ -58,6 +58,15 @@ private:
 
 	bool mMakeScreenshot = false;
 
+	enum Tonemapper
+	{
+		None = 0,
+		Aces, GT7
+	};
+
+	Tonemapper mTonemapper = GT7;
+	float mExposure = 1.0f;
+
 	struct EnvironmentSettings
 	{
 		bool Enabled = true;

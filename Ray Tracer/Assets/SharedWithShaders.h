@@ -41,6 +41,15 @@ namespace SWS {
 		uint NumTriangles;
 	};
 
+	struct CompositeConstants
+	{
+		uint ColorSRV;
+		uint OutputUAV;
+		uint UseSRGB;
+		uint Tonemapper;
+		float Exposure;
+	};
+
 	struct Sphere
 	{
 		float3 mCenter;

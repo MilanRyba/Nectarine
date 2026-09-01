@@ -1,6 +1,7 @@
 #pragma once
 #include "SharedWithShaders.h"
 #include "Random.hlsli"
+#include "GT7.hlsli"
 
 struct ComputeShaderInput
 {
@@ -43,6 +44,20 @@ float3 LinearToSRGB(float3 inColor)
                          inColor.g > 0.0031308 ? sRGBHi.g : sRGBLo.g,
                          inColor.b > 0.0031308 ? sRGBHi.b : sRGBLo.b);
     return sRGB;
+}
+
+// TONEMAPPING ===========================
+
+// ACES tone mapping curve fit to go from HDR to LDR
+// https://knarkowicz.wordpress.com/2016/01/06/aces-filmic-tone-mapping-curve/
+float3 ACESFilm(float3 inColor)
+{
+    float a = 2.51;
+    float b = 0.03;
+    float c = 2.43;
+    float d = 0.59;
+    float e = 0.14;
+    return saturate((inColor * (a * inColor + b)) / (inColor * (c * inColor + d) + e));
 }
 
 struct Ray

@@ -8,6 +8,10 @@
 
 #include "DirectXTex.h"
 
+const char* sTonemapperNames[] = {
+	"None", "Aces", "GT7"
+};
+
 RayTracerApp::RayTracerApp()
 {
 }
@@ -158,6 +162,9 @@ void RayTracerApp::Update()
 
 		ImGui::SliderInt("Bounces", (int*)&mNumBounces, 1, 100);
 
+		ImGui::Combo("Tonemapper", (int*)&mTonemapper, sTonemapperNames, 3);
+		ImGui::SliderFloat("Exposure", &mExposure, 0.001f, 10.0f);
+
 		if (ImGui::CollapsingHeader("Environment"))
 		{
 			ImGui::Checkbox("Enabled", &mEnvironment.Enabled);
@@ -238,15 +245,15 @@ void RayTracerApp::Render()
 		context->SetPipelineState(mCompositePSO.Get());
 		context->SetComputeRootSignature(mUniversalRS);
 
-		struct CompositeConstants
-		{
-			ResourceView ColorSRV;
-			ResourceView OutputUAV;
-			uint32_t UseSRGB;
-		} composite;
+		if (mNumAccumulatedFrames == 5000)
+			mMakeScreenshot = true;
+
+		SWS::CompositeConstants composite;
 		composite.ColorSRV = mRTOutputTexture->GetSRV();
 		composite.OutputUAV = mViewportTexture->GetUAV();
 		composite.UseSRGB = !mMakeScreenshot;
+		composite.Tonemapper = mTonemapper;
+		composite.Exposure = mExposure;
 		context->SetRootCBV(0, composite);
 
 		context->Dispatch(Math::NumberOfThreadGroups(mRTOutputTexture->GetWidth(), 16, mRTOutputTexture->GetHeight(), 16));
@@ -258,7 +265,7 @@ void RayTracerApp::Render()
 	if (mMakeScreenshot)
 	{
 		mMakeScreenshot = false;
-		std::string name = std::format("Screenshot_{}.png", mNumAccumulatedFrames);
+		std::string name = std::format("{}-{}-{}.png", sTonemapperNames[mTonemapper], mExposure, mNumAccumulatedFrames);
 		MakeScreenshot(mViewportTexture, TO_WSTRING(name.c_str()));
 	}
 }
