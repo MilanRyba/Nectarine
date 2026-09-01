@@ -65,7 +65,7 @@ private:
 	};
 
 	Tonemapper mTonemapper = GT7;
-	float mExposure = 1.0f;
+	float mExposure = 1.35f;
 
 	struct EnvironmentSettings
 	{

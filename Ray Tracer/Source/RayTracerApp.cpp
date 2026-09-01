@@ -46,6 +46,12 @@ void RayTracerApp::Initialize()
 	mSpheres.push_back(SWS::Sphere(Vector3(-3.5f, 0.0f, 0.0f), 1.5, 0));
 	mSpheres.push_back(SWS::Sphere(Vector3(0.0f, 0.0f, 0.2f), 1.5, 1));
 	mSpheres.push_back(SWS::Sphere(Vector3(3.5f, 0.0f, 0.0f), 1.5, 2));
+
+	mSpheres.push_back(SWS::Sphere(Vector3(-4.0f, 4.0f, -2.5f), 0.75, 7));
+	mSpheres.push_back(SWS::Sphere(Vector3(-2.0f, 4.0f, -2.5f), 0.75, 8));
+	mSpheres.push_back(SWS::Sphere(Vector3( 0.0f, 4.0f, -2.5f), 0.75, 9));
+	mSpheres.push_back(SWS::Sphere(Vector3( 2.0f, 4.0f, -2.5f), 0.75, 10));
+	mSpheres.push_back(SWS::Sphere(Vector3( 4.0f, 4.0f, -2.5f), 0.75, 11));
 	mSphereBuffer = mDevice->CreateBuffer(
 		BufferSettings::CreateStructured((uint32_t)mSpheres.size(), sizeof(SWS::Sphere)), "Sphere Buffer", mSpheres.data());
 	
@@ -69,8 +75,8 @@ void RayTracerApp::Initialize()
 	mTriangles.push_back(SWS::Triangle(Vector3(w2, top, d2), Vector3(w2, bottom, d2), Vector3(-w2, bottom, d2), Vector3::Forward, 3));
 
 	// Front
-	// mTriangles.push_back(SWS::Triangle(Vector3(-w2, bottom, -d2), Vector3(w2, top, -d2), Vector3(-w2, top, -d2), Vector3::Backward, 3));
-	// mTriangles.push_back(SWS::Triangle(Vector3(w2, top, -d2), Vector3(-w2, bottom, -d2), Vector3(w2, bottom, -d2), Vector3::Backward, 3));
+	mTriangles.push_back(SWS::Triangle(Vector3(-w2, bottom, -d2), Vector3(w2, top, -d2), Vector3(-w2, top, -d2), Vector3::Backward, 3));
+	mTriangles.push_back(SWS::Triangle(Vector3(w2, top, -d2), Vector3(-w2, bottom, -d2), Vector3(w2, bottom, -d2), Vector3::Backward, 3));
 
 	// Left
 	mTriangles.push_back(SWS::Triangle(Vector3(-w2, bottom, -d2), Vector3(-w2, top, -d2), Vector3(-w2, top, d2), Vector3::Right, 4));
@@ -92,8 +98,10 @@ void RayTracerApp::Initialize()
 
 	// Spheres
 	mMaterials.push_back(SWS::Material::Diffuse(Vector3(0.5f, 0.9f, 0.9f)));
-	mMaterials.push_back(SWS::Material::Diffuse(Vector3(0.9f, 0.9f, 0.5f)));
-	mMaterials.push_back(SWS::Material::Diffuse(Vector3(0.9f, 0.5f, 0.9f)));
+	// mMaterials.push_back(SWS::Material::Diffuse(Vector3(0.9f, 0.9f, 0.5f)));
+	mMaterials.push_back(SWS::Material::Specular(Vector3(0.9f, 0.9f, 0.5f), 0.1f, Vector3(0.9f, 0.9f, 0.9f), 0.2f));
+	// mMaterials.push_back(SWS::Material::Diffuse(Vector3(0.9f, 0.5f, 0.9f)));
+	mMaterials.push_back(SWS::Material::Specular(Vector3(0.9f, 0.5f, 0.9f), 0.3f, Vector3(0.9f, 0.9f, 0.9f), 0.2f));
 
 	// Walls
 	mMaterials.push_back(SWS::Material::Diffuse(Vector3(0.7f, 0.7f, 0.7f)));
@@ -101,6 +109,12 @@ void RayTracerApp::Initialize()
 	mMaterials.push_back(SWS::Material::Diffuse(Vector3(0.1f, 0.7f, 0.1f)));
 
 	mMaterials.push_back(SWS::Material::Emissive(Vector3(0.9f, 0.85f, 0.88f), 20.0f));
+
+	mMaterials.push_back(SWS::Material::Specular(Vector3::One, 1.0f, Vector3(0.3f, 0.3f, 1.0f), 0.0f));
+	mMaterials.push_back(SWS::Material::Specular(Vector3::One, 1.0f, Vector3(0.3f, 0.3f, 1.0f), 0.25f));
+	mMaterials.push_back(SWS::Material::Specular(Vector3::One, 1.0f, Vector3(0.3f, 0.3f, 1.0f), 0.5f));
+	mMaterials.push_back(SWS::Material::Specular(Vector3::One, 1.0f, Vector3(0.3f, 0.3f, 1.0f), 0.75f));
+	mMaterials.push_back(SWS::Material::Specular(Vector3::One, 1.0f, Vector3(0.3f, 0.3f, 1.0f), 1.0f));
 	mMaterialBuffer = mDevice->CreateBuffer(
 		BufferSettings::CreateStructured((uint32_t)mMaterials.size(), sizeof(SWS::Material)), "Material Buffer", mMaterials.data());
 

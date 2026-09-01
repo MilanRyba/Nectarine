@@ -89,9 +89,12 @@ namespace SWS {
 
 	struct Material
 	{
+		float3 mAlbedo;
+		float mRoughness;
+		float3 mSpecularColor;
+		float mSpecularProbability;
 		float3 mEmissive;
 		float mEmissiveStrength;
-		float3 mAlbedo;
 
 #ifdef __cplusplus
 		Material() = default;
@@ -100,6 +103,21 @@ namespace SWS {
 		{
 			Material mat;
 			mat.mAlbedo = inAlbedo;
+			mat.mRoughness = 1.0f;
+			mat.mSpecularColor = float3::Zero;
+			mat.mSpecularProbability = 0.0f;
+			mat.mEmissive = float3::Zero;
+			mat.mEmissiveStrength = 0.0f;
+			return mat;
+		}
+
+		static Material Specular(float3 inAlbedo, float inSpecularProbability, float3 inSpecularColor, float inRoughness)
+		{
+			Material mat;
+			mat.mAlbedo = inAlbedo;
+			mat.mRoughness = inRoughness;
+			mat.mSpecularColor = inSpecularColor;
+			mat.mSpecularProbability = inSpecularProbability;
 			mat.mEmissive = float3::Zero;
 			mat.mEmissiveStrength = 0.0f;
 			return mat;
@@ -109,6 +127,9 @@ namespace SWS {
 		{
 			Material mat;
 			mat.mAlbedo = float3::Zero;
+			mat.mRoughness = 0.0f;
+			mat.mSpecularColor = float3::Zero;
+			mat.mSpecularProbability = 0.0f;
 			mat.mEmissive = inEmissive;
 			mat.mEmissiveStrength = inEmissiveStrength;
 			return mat;

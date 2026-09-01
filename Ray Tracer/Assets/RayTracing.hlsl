@@ -89,11 +89,19 @@ float3 TraceRay(Ray inRay, inout uint inRngState)
         if (info.DidHit)
         {
             Material mat = materials[info.MaterialIdx];
-            incoming_light += mat.mEmissive * mat.mEmissiveStrength * ray_color;
-            ray_color *= mat.mAlbedo;
             
             inRay.mOrigin = (inRay.mOrigin + inRay.mDirection * info.mT) + info.mNormal * cRayPosNormalNudge;
-            inRay.mDirection = normalize(info.mNormal + RandomDirection(inRngState));
+            
+            // Determine if we are going to do a specular or diffuse reflection
+            bool do_specular_reflection = RandomValue(inRngState) <= mat.mSpecularProbability;
+            
+            float3 diffuse_dir = normalize(info.mNormal + RandomDirection(inRngState));
+            float3 specular_dir = reflect(inRay.mDirection, info.mNormal);
+            specular_dir = normalize(lerp(specular_dir, diffuse_dir, mat.mRoughness * mat.mRoughness));
+            inRay.mDirection = lerp(diffuse_dir, specular_dir, do_specular_reflection);
+            
+            incoming_light += mat.mEmissive * mat.mEmissiveStrength * ray_color;
+            ray_color *= lerp(mat.mAlbedo, mat.mSpecularColor, do_specular_reflection);
         }
         else
         {
