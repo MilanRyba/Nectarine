@@ -1,6 +1,7 @@
 #include "Nectarine/Pch.h"
 #include "RayTracerApp.h"
 
+#include "Nectarine/Core/EntryPoint.h"
 #include "Nectarine/Core/Timer.h"
 
 #include <imgui.h>
@@ -333,3 +334,5 @@ void RayTracerApp::MakeScreenshot(Texture* inSource, const wchar_t* inFileName)
 	NCR_DX12(DirectX::SaveToWICFile(image.GetImages(), image.GetImageCount(), DirectX::WIC_FLAGS_NONE, 
 		DirectX::GetWICCodec(DirectX::WIC_CODEC_PNG), inFileName));
 }
+
+ENTRY_POINT(RayTracerApp)
