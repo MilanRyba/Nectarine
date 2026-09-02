@@ -96,6 +96,9 @@ private:
 
 	GraphicsCapabilities mGraphicsCapabilities;
 
+	Ref<Fence> mFrameFence;                       ///< Fence object used to signal the end of a frame
+	uint64_t mFrameFenceValues[cFrameCount] = {}; ///< Values that were used to signal completion of one of the two (or three) frames
+
 	Ref<CommandQueue> mGraphicsQueue;
 	Ref<CommandQueue> mComputeQueue;
 	Ref<CommandQueue> mUploadQueue;
@@ -132,9 +135,6 @@ private:
 		std::queue<ObjectForDeferredRelease> mReleaseQueue;
 	};
 	DeferredReleaseQueue mDeferredReleaseQueue;
-
-	Ref<Fence> mFrameFence; // Fence object used to signal the end of a frame
-	uint64_t mFrameFenceValues[cFrameCount] = {}; // Values that were used to signal completion of one of the two (or three) frames
 
 	std::unique_ptr<ShaderCompiler> mShaderCompiler;
 
