@@ -31,7 +31,6 @@ function runtimeDependency(source, destination)
 end
 
 function addFiles(projectName)
-    printf("Adding files into %s", projectName)
     files {
         (ROOT .. projectName .. "/**.cpp"),
         (ROOT .. projectName .. "/**.c"),
@@ -188,7 +187,7 @@ solution (SOLUTION_NAME)
             ("{COPY} ../../ThirdParty/DXC/Bin/dxcompiler.dll %{cfg.buildcfg}/")
         }
 
-        debugdir (ROOT .. "Nectarine Renderer/")
+        debugdir (ROOT)
 
     --=============================================
     -- Ray Tracer

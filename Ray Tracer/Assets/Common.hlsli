@@ -1,7 +1,9 @@
 #pragma once
 #include "SharedWithShaders.h"
-#include "Random.hlsli"
-#include "GT7.hlsli"
+#include "Nectarine/Shaders/Random.hlsli"
+#include "Nectarine/Shaders/GT7.hlsli"
+#include "Nectarine/Shaders/Samplers.hlsli"
+#include "Nectarine/Shaders/Common.hlsli"
 
 struct ComputeShaderInput
 {
@@ -10,55 +12,6 @@ struct ComputeShaderInput
     uint3 DispatchThreadID : SV_DispatchThreadID;
     uint GroupIndex : SV_GroupIndex;
 };
-
-// Returns [0, 1] UV coordinates.
-// inTexel - Integer pixel coordinate.
-// inTexelSize - (1 / number of pixels) in each dimension.
-float2 TexelToUV(uint2 inTexel, float2 inTexelSize)
-{
-    return ((float2) inTexel + 0.5f) * inTexelSize;
-}
-
-// Standard static samplers that are part of every root signature (see RootSignature::Bake())
-SamplerState LinearWrap : register(s0, space0);
-SamplerState LinearClamp : register(s1, space0);
-SamplerState LinearBorder : register(s2, space0);
-
-SamplerState PointWrap : register(s3, space0);
-SamplerState PointClamp : register(s4, space0);
-SamplerState PointBorder : register(s5, space0);
-
-SamplerState AnisotropicWrap : register(s6, space0);
-SamplerState AnisotropicClamp : register(s7, space0);
-SamplerState AnisotropicBorder : register(s8, space0);
-
-
-float3 LinearToSRGB(float3 inColor)
-{
-    // if (ConstantsCB.FastSRGB)
-    //     return max(1.055 * pow(inColor, 0.416666667) - 0.055, 0);
-    
-    float3 sRGBLo = inColor * 12.92;
-    float3 sRGBHi = 1.055 * pow(inColor, 1.0 / 2.4) - 0.055;
-    float3 sRGB = float3(inColor.r > 0.0031308 ? sRGBHi.r : sRGBLo.r,
-                         inColor.g > 0.0031308 ? sRGBHi.g : sRGBLo.g,
-                         inColor.b > 0.0031308 ? sRGBHi.b : sRGBLo.b);
-    return sRGB;
-}
-
-// TONEMAPPING ===========================
-
-// ACES tone mapping curve fit to go from HDR to LDR
-// https://knarkowicz.wordpress.com/2016/01/06/aces-filmic-tone-mapping-curve/
-float3 ACESFilm(float3 inColor)
-{
-    float a = 2.51;
-    float b = 0.03;
-    float c = 2.43;
-    float d = 0.59;
-    float e = 0.14;
-    return saturate((inColor * (a * inColor + b)) / (inColor * (c * inColor + d) + e));
-}
 
 struct Ray
 {

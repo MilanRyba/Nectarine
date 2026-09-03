@@ -3,7 +3,7 @@
 #include "CommandQueue.h"
 
 Fence::Fence(ID3D12Device* inDevice, const char* inName, uint64_t inInitialValue)
-	: mNextFenceValue(inInitialValue + 1), mLastCompletedFenceValue(inInitialValue)
+	: mNextFenceValue(inInitialValue + 1), mLastSignaledFenceValue(0), mLastCompletedFenceValue(inInitialValue)
 {
 	NCR_DX12(inDevice->CreateFence(mLastCompletedFenceValue, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&mFence)));
 	NCR_DX12(mFence->SetName(TO_WSTRING(inName)));

@@ -109,8 +109,10 @@ ComPtr<ID3DBlob> ShaderCompiler::CompileFromFile(const char* inShaderPath, const
     arguments.AddArgument("-Qembed_debug");
 #endif
 
+    // Include directories are relative to the current working directory
     arguments.AddArgument("-I", "Assets/Shaders");
     arguments.AddArgument("-I", "Assets");
+    arguments.AddArgument("-I", "../");
 
     ComPtr<IDxcResult> compile_result;
     NCR_DX12(sDxcCompiler->Compile(&source_buffer, arguments.GetArguments(), (uint32_t)arguments.GetNumArguments(),

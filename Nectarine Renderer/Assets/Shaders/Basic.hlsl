@@ -59,16 +59,6 @@ VertexOut BasicVS(VertexIn inVertex)
 	return vout;
 }
 
-float Square(float inV)
-{
-    return inV * inV;
-}
-
-float Pow4(float inV)
-{
-    return (inV * inV) * (inV * inV);
-}
-
 // https://blog.selfshadow.com/publications/s2013-shading-course/karis/s2013_pbs_epic_notes_v2.pdf
 float RadialAttenuation(float3 inL, float inRadius)
 {

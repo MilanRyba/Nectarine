@@ -93,9 +93,9 @@ float3 TraceRay(Ray inRay, inout uint inRngState)
             inRay.mOrigin = (inRay.mOrigin + inRay.mDirection * info.mT) + info.mNormal * cRayPosNormalNudge;
             
             // Determine if we are going to do a specular or diffuse reflection
-            bool do_specular_reflection = RandomValue(inRngState) <= mat.mSpecularProbability;
+            bool do_specular_reflection = RandomValue01(inRngState) <= mat.mSpecularProbability;
             
-            float3 diffuse_dir = normalize(info.mNormal + RandomDirection(inRngState));
+            float3 diffuse_dir = normalize(info.mNormal + RandomUnitVector(inRngState));
             float3 specular_dir = reflect(inRay.mDirection, info.mNormal);
             specular_dir = normalize(lerp(specular_dir, diffuse_dir, mat.mRoughness * mat.mRoughness));
             inRay.mDirection = lerp(diffuse_dir, specular_dir, do_specular_reflection);
@@ -148,7 +148,7 @@ void CSMain(ComputeShaderInput inInput)
     
     //======
     float3 target = ray_target;
-    float2 offset = RandomPointInCircle(rng_state);
+    float2 offset = RandomPointInsideUnitCircle(rng_state);
         
     target.xy += offset * FrameCB.ResolutionInv;
         

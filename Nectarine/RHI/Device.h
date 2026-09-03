@@ -84,6 +84,8 @@ public:
 	ShaderVisibleDescriptorHeap* GetResourceHeap() const { return mResourceHeap; }
 
 private:
+	void SyncFrame();
+
 	uint32_t ConvertCommandListTypeToIndex(D3D12_COMMAND_LIST_TYPE inType);
 
 	uint32_t mCurrentBackBufferIdx = 0;

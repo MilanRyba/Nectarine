@@ -125,26 +125,19 @@ void Device::EndFrame()
     PROFILE_CPU_SCOPE();
 
     mSwapChain->Present();
-
-    mDeferredReleaseQueue.CollectGarbage();
-
-    // Signal on the graphics queue the end of a frame
-    uint64_t fence_value = mFrameFence->Signal(mGraphicsQueue);
-
-    // Store the fence value for this frame
-    mFrameFenceValues[mFrameIndex] = fence_value;
-
-    // Update the frame index
-    mFrameIndex = (mFrameIndex + 1) % cFrameCount;
-
-    // If the next frame is not finished yet, wait until it is ready
-    mFrameFence->CPUWait(mFrameFenceValues[mFrameIndex]);
+    SyncFrame();
 }
 
 void Device::WaitForGPU()
 {
-    // For now we only use graphics queue
+    SyncFrame();
+
+    // Wait until all the work for the most recent frame is finished
+    mFrameFence->CPUWait(mFrameFence->GetLastSignaledFenceValue());
+
     mGraphicsQueue->WaitForIdle();
+    mComputeQueue->WaitForIdle();
+    mUploadQueue->WaitForIdle();
 }
 
 void Device::OnWindowResized(uint32_t inWidth, uint32_t inHeight)
@@ -639,6 +632,23 @@ void Device::DeferRelease(ID3D12Object* inObject)
     }
 
     mDeferredReleaseQueue.EnqueueObject(inObject, mFrameFence);
+}
+
+void Device::SyncFrame()
+{
+    mDeferredReleaseQueue.CollectGarbage();
+
+    // Signal on the graphics queue
+    uint64_t fence_value = mFrameFence->Signal(mGraphicsQueue);
+
+    // Store the fence value for this frame
+    mFrameFenceValues[mFrameIndex] = fence_value;
+
+    // Update the frame index
+    mFrameIndex = (mFrameIndex + 1) % cFrameCount;
+
+    // If the next frame is not finished yet, wait until it is ready
+    mFrameFence->CPUWait(mFrameFenceValues[mFrameIndex]);
 }
 
 uint32_t Device::ConvertCommandListTypeToIndex(D3D12_COMMAND_LIST_TYPE inType)
