@@ -12,14 +12,14 @@ void Keyboard::UpdateKey(uint32_t inKeyCode, bool inIsDown)
 	mCurrentKeyStates.set(inKeyCode, inIsDown);
 }
 
-bool Keyboard::IsKeyDown(EKey inKey)
+bool Keyboard::IsKeyDown(EKey inKey) const
 {
 	uint32_t key_idx = FromKey(inKey);
 	NCR_ASSERT(key_idx < mPersistentKeyStates.size());
 	return mPersistentKeyStates[key_idx];
 }
 
-bool Keyboard::IsKeyPressed(EKey inKey)
+bool Keyboard::IsKeyPressed(EKey inKey) const
 {
 	uint32_t key_idx = FromKey(inKey);
 	NCR_ASSERT(key_idx < mPersistentKeyStates.size());

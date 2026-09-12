@@ -33,11 +33,11 @@ public:
 	
 	/// Checks if a key is held down or not.
 	/// @param inKey Key code to check.
-	bool IsKeyDown(EKey inKey);
+	bool IsKeyDown(EKey inKey) const;
 
 	/// Checks if a key was pressed this frame or not.
 	/// @param inKey Key code to check.
-	bool IsKeyPressed(EKey inKey);
+	bool IsKeyPressed(EKey inKey) const;
 
 private:
 	/// Helper function to convert EKey enum to Windows virtual key codes.

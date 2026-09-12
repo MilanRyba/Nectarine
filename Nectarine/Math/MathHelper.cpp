@@ -42,6 +42,14 @@ namespace Math {
         return R;
     }
 
+    Matrix CreatePerspectiveOffCenterMatrix(float inLeft, float inRight, float inBottom, float inTop, float inNearPlane, float inFarPlane)
+    {
+        using namespace DirectX;
+        Matrix R;
+        XMStoreFloat4x4(&R, XMMatrixPerspectiveOffCenterLH(inLeft, inRight, inBottom, inTop, inNearPlane, inFarPlane));
+        return R;
+    }
+
     Matrix CreateOrthographicMatrix(float inWidth, float inHeight, float inNearPlane, float inFarPlane)
     {
         using namespace DirectX;
@@ -80,7 +88,7 @@ namespace Math {
         return R;
     }
 
-    Matrix InversedTranslationRotation(const Matrix& inMat)
+    Matrix InverseRigidTransform(const Matrix& inMat)
     {
         // TODO: For now, since this will work
         return inMat.Invert();

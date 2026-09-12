@@ -62,6 +62,7 @@ namespace Math {
 	Int3 NumberOfThreadGroups(const Int3& inNumThreads, const Int3& inThreadGroupSize);
 
 	Matrix CreatePerspectiveMatrix(float inFOV, float inAspectRatio, float inNearPlane, float inFarPlane);
+	Matrix CreatePerspectiveOffCenterMatrix(float inLeft, float inRight, float inBottom, float inTop, float inNearPlane, float inFarPlane);
 	Matrix CreateOrthographicMatrix(float inWidth, float inHeight, float inNearPlane, float inFarPlane);
 	Matrix CreateOrthographicOffCenterMatrix(float inLeft, float inRight, float inBottom, float inTop, float inNearPlane, float inFarPlane);
 
@@ -71,7 +72,7 @@ namespace Math {
 	/// Inverse 4x4 matrix that only contains translation and rotation
 	/// @param inMat The matrix to be inversed
 	/// @return The inversed matrix
-	Matrix InversedTranslationRotation(const Matrix& inMat);
+	Matrix InverseRigidTransform(const Matrix& inMat);
 
 	/// Convert angle in radians to the range [-PI, PI]
 	inline float ModAngle(float inAngle)
