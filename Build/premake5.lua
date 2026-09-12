@@ -68,6 +68,9 @@ solution (SOLUTION_NAME)
     multiprocessorcompile "On"
     rtti "Off"
     warnings "Extra"
+    disablewarnings { 
+        "4201" -- nonstandard extension used : nameless struct/union
+    }
     defines { "_CRT_SECURE_NO_WARNINGS" }
     -- Compiled binaries go into folders based on build configurations
     targetdir (TARGET_DIR .. "%{cfg.buildcfg}")
