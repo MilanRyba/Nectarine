@@ -134,29 +134,36 @@ void CSMain(ComputeShaderInput inInput)
     
     // Create ray
     Ray ray;
-    ray.mOrigin = FrameCB.CameraPosition;
-    
-    float distance_to_camera = 1.0 / tan(radians(FrameCB.FOV * 0.5));
-    
-    // We are shooting rays through an imaginary plane that is distance_to_camera units away from the ray origin.
-    // Each ray passes through one pixel on this plane given by the [-1, 1] uvs.
-    float3 ray_target = float3(uv, distance_to_camera);
-    
-    // Correct for aspect ratio
-    float aspect_ratio = FrameCB.Resolution.x / FrameCB.Resolution.y;
-    ray_target.y /= aspect_ratio;
-    
-    //======
-    float3 target = ray_target;
-    float2 offset = RandomPointInsideUnitCircle(rng_state);
+    if (FrameCB.UseMatrices)
+    {
+        float2 uv01 = TexelToUV(pixel_coord, FrameCB.ResolutionInv);
+        ray = GetCameraRay(uv01, FrameCB.CameraPosition, FrameCB.ClipToView, FrameCB.ViewToWorld);
+    }
+    else
+    {
+        ray.mOrigin = FrameCB.CameraPosition;
         
-    target.xy += offset * FrameCB.ResolutionInv;
-        
-    // Transform this target point from view space to world space
-    target = mul(FrameCB.ViewToWorld, float4(target, 1.0)).xyz;
+        float distance_to_camera = 1.0 / tan(radians(FrameCB.FOV * 0.5));
     
-    // Calculate normalized ray direction
-    ray.mDirection = normalize(target - ray.mOrigin);
+        // We are shooting rays through an imaginary plane that is distance_to_camera units away from the ray origin.
+        // Each ray passes through one pixel on this plane given by the [-1, 1] uvs.
+        float3 ray_target = float3(uv, distance_to_camera);
+    
+        // Correct for aspect ratio
+        float aspect_ratio = FrameCB.Resolution.x / FrameCB.Resolution.y;
+        ray_target.y /= aspect_ratio;
+    
+        // float3 target = ray_target;
+        // float2 offset = RandomPointInsideUnitCircle(rng_state);
+        
+        // target.xy += offset * FrameCB.ResolutionInv;
+        
+        // Transform this target point from view space to world space
+        ray_target = mul(FrameCB.ViewToWorld, float4(ray_target, 1.0)).xyz;
+    
+        // Calculate normalized ray direction
+        ray.mDirection = normalize(ray_target - ray.mOrigin);
+    }
     
     RWTexture2D<float4> output = ResourceDescriptorHeap[FrameCB.OutputUAV];
     float3 lastFrameColor = output[inInput.DispatchThreadID.xy].rgb;

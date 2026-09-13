@@ -1,5 +1,8 @@
 #include "SharedWithShaders.h"
-#include "Samplers.hlsli"
+#include "Nectarine/Shaders/Random.hlsli"
+#include "Nectarine/Shaders/GT7.hlsli"
+#include "Nectarine/Shaders/Samplers.hlsli"
+#include "Nectarine/Shaders/Common.hlsli"
 
 struct VertexIn
 {
@@ -120,7 +123,7 @@ float3 CalculateLighting(float3 inDiffuseColor, float3 inWorldPosition, float3 i
 float4 BasicPS(VertexOut inVertex) : SV_Target
 {
     Texture2D texture = ResourceDescriptorHeap[gPassConstants.GridTextureSRV];
-    float4 color = texture.Sample(AnisotropicWrap, inVertex.UV);
+    float4 color = texture.Sample(SamplerAnisotropicWrap, inVertex.UV);
     
     float3 V = normalize(gPassConstants.CameraPosition - inVertex.PositionWS);
     float3 N = normalize(inVertex.Normal);

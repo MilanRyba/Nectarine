@@ -55,6 +55,7 @@ private:
 	ComPtr<ID3D12PipelineState> mCompositePSO;
 
 	uint32_t mNumAccumulatedFrames = 1;
+	bool mUseMatrices = false;
 
 
 	const DXGI_FORMAT cRTFormat = DXGI_FORMAT_R32G32B32A32_FLOAT;

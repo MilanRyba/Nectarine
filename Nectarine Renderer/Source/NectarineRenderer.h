@@ -45,11 +45,11 @@ struct RenderItem
 	SubmeshGeometry Submesh;
 };
 
-class FirstTriangleApp : public Application
+class NectarineRenderer : public Application
 {
 public:
-	FirstTriangleApp();
-	~FirstTriangleApp();
+	NectarineRenderer();
+	~NectarineRenderer();
 
 private:
 	void Initialize() override;
@@ -60,13 +60,17 @@ private:
 
 	void AfterResize() override;
 
-	void CreateRenderTargets();
+	void CreateRenderTargets(uint32_t inWidth, uint32_t inHeight);
 
 	void CreateShapeGeometry();
 	void CreateRenderItems();
 
+	void DrawViewport();
+	void ViewportResized(uint32_t inWidth, uint32_t inHeight);
+
 	PerspectiveCamera mCamera;
 	Ref<Texture> mTexture;
+	Ref<Texture> mViewportTexture;     ///< Texture that gets shown in the viewport
 
 	// Vertex and index buffer containing mesh geometries
 	Ref<Buffer> mVertexBuffer;

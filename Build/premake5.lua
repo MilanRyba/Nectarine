@@ -190,7 +190,7 @@ solution (SOLUTION_NAME)
             ("{COPY} ../../ThirdParty/DXC/Bin/dxcompiler.dll %{cfg.buildcfg}/")
         }
 
-        debugdir (ROOT)
+        debugdir (ROOT .. NCR_RENDERER_NAME .. "/")
 
     --=============================================
     -- Ray Tracer

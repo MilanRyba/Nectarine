@@ -361,6 +361,6 @@ D3D12_CPU_DESCRIPTOR_HANDLE CommandContext::CreateRTV(uint32_t inSlot, const Tex
 D3D12_CPU_DESCRIPTOR_HANDLE CommandContext::CreateDSV(const Texture* inTexture)
 {
 	D3D12_CPU_DESCRIPTOR_HANDLE dsv = mDsvHeap->GetCPUDescriptorHandleForHeapStart();
-	GetD3D12Device()->CreateRenderTargetView(inTexture->GetResource(), nullptr, dsv);
+	GetD3D12Device()->CreateDepthStencilView(inTexture->GetResource(), nullptr, dsv);
 	return dsv;
 }

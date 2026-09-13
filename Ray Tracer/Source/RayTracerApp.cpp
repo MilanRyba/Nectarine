@@ -177,11 +177,12 @@ void RayTracerApp::Update()
 
 	if (ImGui::CollapsingHeader("Ray Tracing Settings", ImGuiTreeNodeFlags_DefaultOpen))
 	{
+		ImGui::Checkbox("Use Matrices", &mUseMatrices);
 		ImGui::Checkbox("New Camera", &mUseNewCamera);
 		ImGui::Checkbox("Accumulate", &mAccumulate);
 		if (ImGui::SliderFloat("Focal Length [mm]", &mFocalLength, 18.0f, 135.0f, "%.2f"))
 		{
-			mMainCamera->SetLensProjection(mFocalLength, (float)mWindow.GetWidth() / mWindow.GetHeight(), 0.1f, 1000.0f);
+			mMainCamera->SetLensProjection(mFocalLength, (float)mViewportTexture->GetWidth()  / mViewportTexture->GetHeight(), 0.1f, 1000.0f);
 		}
 		ImGui::Text("Vertical Field of View: %.2f", mMainCamera->GetFieldOfViewInDegrees(Camera::EFov::Vertical));
 
@@ -239,35 +240,6 @@ void RayTracerApp::Render()
 	if (mAccumulate == false)
 		ResetAccumulation();
 
-	// Matrix newM = mMainCamera->GetWorldMatrix();
-	// Matrix oldM = mCamera.GetWorldMatrix();
-	// 
-	// NCR_INFO("New Matrix");
-	// for (int x = 0; x < 4; x++)
-	// {
-	// 	NCR_INFO("{}. Column: {}, {}, {}, {}", x, newM.m[x][0], newM.m[x][1], newM.m[x][2], newM.m[x][3]);
-	// }
-	// 
-	// NCR_INFO("Old Matrix");
-	// for (int x = 0; x < 4; x++)
-	// {
-	// 	NCR_INFO("{}. Column: {}, {}, {}, {}", x, oldM.m[x][0], oldM.m[x][1], oldM.m[x][2], oldM.m[x][3]);
-	// }
-	// 
-	// for (int x = 0; x < 4; x++)
-	// {
-	// 	for (int y = 0; y < 4; y++)
-	// 	{
-	// 		float n = newM.m[x][y];
-	// 		float o = oldM.m[x][y];
-	// 		float diff = std::abs(n - o);
-	// 		if (diff > 0.001f)
-	// 		{
-	// 			NCR_ASSERT(false);
-	// 		}
-	// 	}
-	// }
-
 	//====== Ray tracing ============================================================
 	{
 		mNumAccumulatedFrames++;
@@ -300,6 +272,7 @@ void RayTracerApp::Render()
 		frame.NumBounces = mNumBounces;
 		frame.NumSpheres = mSpheres.size();
 		frame.NumTriangles = mTriangles.size();
+		frame.UseMatrices = mUseMatrices;
 
 		frame.EnvironmentEnabled = mEnvironment.Enabled;
 		frame.HorizonColor = mEnvironment.HorizonColor;

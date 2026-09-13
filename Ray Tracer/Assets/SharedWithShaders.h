@@ -39,6 +39,7 @@ namespace SWS {
 
 		uint NumSpheres;
 		uint NumTriangles;
+		bool UseMatrices;
 	};
 
 	struct CompositeConstants

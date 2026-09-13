@@ -1,5 +1,6 @@
 #include "Nectarine/Pch.h"
-#include "FirstTriangle.h"
+#include "Nectarine/Core/EntryPoint.h"
+#include "NectarineRenderer.h"
 
 #include "Nectarine/Core/Timer.h"
 #include "Nectarine/Core/Profiler.h"
@@ -10,16 +11,17 @@
 #include "DirectXColors.h"
 
 #include <imgui.h>
+#include <imgui_internal.h>
 
-FirstTriangleApp::FirstTriangleApp()
+NectarineRenderer::NectarineRenderer()
 {
 }
 
-FirstTriangleApp::~FirstTriangleApp()
+NectarineRenderer::~NectarineRenderer()
 {
 }
 
-void FirstTriangleApp::Initialize()
+void NectarineRenderer::Initialize()
 {
 	using namespace DirectX;
 	auto device = mDevice->GetDevice();
@@ -95,8 +97,6 @@ void FirstTriangleApp::Initialize()
 		NCR_DX12(mCompositePSO->SetName(L"Composite PSO"));
 	}
 
-	CreateRenderTargets();
-
 	mTexture = mDevice->CreateTextureFromFile("Assets/Textures/Grid.png", "Grid Texture", true);
 
 	mPassConstants.AmbientLight = Vector3(0.2f);
@@ -109,15 +109,15 @@ void FirstTriangleApp::Initialize()
 	mPassConstants.GridTexureSRV = mTexture->GetSRV();
 }
 
-void FirstTriangleApp::Shutdown()
+void NectarineRenderer::Shutdown()
 {
 }
 
-void FirstTriangleApp::Update()
+void NectarineRenderer::Update()
 {
 	PROFILE_CPU_SCOPE("Update");
 
-	mCamera.Update(mKeyboard, mMouse, Time::DeltaTime());
+	DrawViewport();
 
 	ImGui::Begin("Settings");
 
@@ -135,6 +135,8 @@ void FirstTriangleApp::Update()
 	ImGui::ColorEdit3("Tint", &mTintColor.x);
 	ImGui::Checkbox("Fast SRGB", &mFastSRGB);
 
+	ImGui::Text("Camera's Aspect Ratio: %.3f", mCamera.GetAspectRatio());
+
 	ImGui::End();
 
 	using namespace DirectX;
@@ -149,7 +151,7 @@ void FirstTriangleApp::Update()
 	}
 }
 
-void FirstTriangleApp::Render()
+void NectarineRenderer::Render()
 {
 	PROFILE_CPU_SCOPE("Render");
 
@@ -189,7 +191,7 @@ void FirstTriangleApp::Render()
 	//====== Compositing ============================================================
 
 	context->AddBarrier(mRenderTarget, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-	context->AddBarrier(mCompositeTarget, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+	context->AddBarrier(mViewportTexture, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
 	context->SetPipelineState(mCompositePSO.Get());
 	context->SetComputeRootSignature(mCompositeRS);
@@ -204,59 +206,41 @@ void FirstTriangleApp::Render()
 	} constants;
 	constants.TintColor = mTintColor;
 	constants.InputSRV = mRenderTarget->GetSRV();
-	constants.OutputUAV = mCompositeTarget->GetUAV();
+	constants.OutputUAV = mViewportTexture->GetUAV();
 	constants.FastSRGB = mFastSRGB;
 	context->SetRootCBV(0, constants);
 
-	const uint32_t num_thread_groups = 16;
-	uint32_t num_threads_x = (mCompositeTarget->GetWidth() + num_thread_groups - 1) / (num_thread_groups);
-	uint32_t num_threads_y = (mCompositeTarget->GetHeight() + num_thread_groups - 1) / (num_thread_groups);
-	context->Dispatch(num_threads_x, num_threads_y);
-
-	//====== Copying into back buffer ============================================================
-
-	Texture* back_buffer = mDevice->GetSwapChain()->GetCurrentBackBuffer();
-
-	context->AddBarrier(mCompositeTarget, D3D12_RESOURCE_STATE_COPY_SOURCE);
-	context->AddBarrier(back_buffer, D3D12_RESOURCE_STATE_COPY_DEST);
-
-	context->CopyResource(back_buffer, mCompositeTarget);
-
-	context->AddBarrier(back_buffer, D3D12_RESOURCE_STATE_PRESENT);
-	context->FlushBarriers();
+	context->Dispatch(Math::NumberOfThreadGroups(mViewportTexture->GetWidth(), 16, mViewportTexture->GetHeight(), 16));
 
 	// Submit the context on the appropriate queue
 	mDevice->SubmitContextWork(context);
 }
 
-void FirstTriangleApp::AfterResize()
+void NectarineRenderer::AfterResize()
 {
 	float width = mWindow.GetWidth();
 	float height = mWindow.GetHeight();
 
 	mCamera.SetAspectRatio(width / height);
-	CreateRenderTargets();
+	CreateRenderTargets(width, height);
 }
 
-void FirstTriangleApp::CreateRenderTargets()
+void NectarineRenderer::CreateRenderTargets(uint32_t inWidth, uint32_t inHeight)
 {
-	int width = mWindow.GetWidth();
-	int height = mWindow.GetHeight();
-
 	DXGI_FORMAT format = mDevice->GetSwapChain()->cBackBufferFormat;
 	mRenderTarget = mDevice->CreateTexture(
-		TextureSettings::Create2D(width, height, format, 1, ETextureFlags::RenderTarget | ETextureFlags::ShaderResource, 
+		TextureSettings::Create2D(inWidth, inHeight, format, 1, ETextureFlags::RenderTarget | ETextureFlags::ShaderResource,
 			Color(0.0075f, 0.0086f, 0.4179f)), "Main Target");
 
 	mDepthBuffer = mDevice->CreateTexture(
-		TextureSettings::Create2D(width, height, DXGI_FORMAT_D32_FLOAT, 1, ETextureFlags::DepthStencil, TextureClearValue(1.0f, 0)), 
+		TextureSettings::Create2D(inWidth, inHeight, DXGI_FORMAT_D32_FLOAT, 1, ETextureFlags::DepthStencil, TextureClearValue(1.0f, 0)),
 		"Main Depth Buffer");
 
 	mCompositeTarget = mDevice->CreateTexture(
-		TextureSettings::Create2D(width, height, format, 1, ETextureFlags::UnorderedAccess), "Composite Target");
+		TextureSettings::Create2D(inWidth, inHeight, format, 1, ETextureFlags::UnorderedAccess), "Composite Target");
 }
 
-void FirstTriangleApp::CreateShapeGeometry()
+void NectarineRenderer::CreateShapeGeometry()
 {
 	// Generate box and cylinder mesh data
 	PrimitiveMeshData cube = PrimitiveMeshGenerator::CreateCube(2.0f, 1.0f, 2.0f, 1);
@@ -286,7 +270,7 @@ void FirstTriangleApp::CreateShapeGeometry()
 	mIndexBuffer = mDevice->CreateBuffer(idx_buffer_settings, "Index Buffer", composite_mesh.Indices.data());
 }
 
-void FirstTriangleApp::CreateRenderItems()
+void NectarineRenderer::CreateRenderItems()
 {
 	auto cube_ri = std::make_unique<RenderItem>();
 	cube_ri->Submesh = mSubmeshes["Cube"];
@@ -324,3 +308,48 @@ void FirstTriangleApp::CreateRenderItems()
 	for (auto& e : mAllRenderItems)
 		mOpaqueRenderItems.push_back(e.get());
 }
+
+void NectarineRenderer::DrawViewport()
+{
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+	ImGui::Begin("Viewport", nullptr, ImGuiWindowFlags_NoScrollbar);
+	{
+		ImVec2 cursor_pos = ImGui::GetCursorScreenPos();
+		ImVec2 image_size = ImMax(ImGui::GetContentRegionAvail(), ImVec2(16, 16));
+		if (mViewportTexture == nullptr || mViewportTexture->GetWidth() != image_size.x || mViewportTexture->GetHeight() != image_size.y)
+		{
+			TextureSettings settings = TextureSettings::Create2D(image_size.x, image_size.y, DXGI_FORMAT_R8G8B8A8_UNORM, 1,
+				ETextureFlags::ShaderResource | ETextureFlags::UnorderedAccess);
+			mViewportTexture = mDevice->CreateTexture(settings, "Viewport");
+
+			ViewportResized(mViewportTexture->GetWidth(), mViewportTexture->GetHeight());
+		}
+
+		Descriptor descriptor = mDevice->GetResourceDescriptor(mViewportTexture->GetSRV());
+		ImGui::Image(descriptor.GPUHandle.ptr, image_size);
+
+		if (ImGui::IsWindowHovered() && mMouse.IsButtonDown(EMouseButton::Right))
+		{
+			Vector2 anchor = Vector2(cursor_pos.x + (image_size.x / 2.0f), cursor_pos.y + (image_size.y / 2.0f));
+			mMouse.CaptureCursor(anchor);
+			mCamera.Update(mKeyboard, mMouse, Time::DeltaTime());
+			// mCameraManipulator->Update(mKeyboard, mMouse, Time::DeltaTime());
+		}
+		else
+		{
+			mMouse.ReleaseCursor();
+		}
+	}
+	ImGui::End();
+	ImGui::PopStyleVar();
+}
+
+void NectarineRenderer::ViewportResized(uint32_t inWidth, uint32_t inHeight)
+{
+	float aspect = (float)inWidth / inHeight;
+	mCamera.SetAspectRatio(aspect);
+	// mMainCamera->SetProjection(45, aspect, 0.1f, 1000.0f);
+	CreateRenderTargets(inWidth, inHeight);
+}
+
+ENTRY_POINT(NectarineRenderer)
