@@ -16,6 +16,12 @@
 // 	mView = Math::InverseRigidTransform(mWorld);
 // }
 
+void Camera::SetWorldMatrix(const Matrix& inMatrix)
+{
+	mWorld = inMatrix;
+	mView = Math::InverseRigidTransform(mWorld);
+}
+
 Matrix Camera::Projection(float inFocalLengthInMillimeters, float inAspect, float inNear, float inFar)
 {
 	const float height = (0.5f * inNear) * (SENSOR_SIZE / inFocalLengthInMillimeters);
@@ -117,107 +123,108 @@ void Camera::SetProjection_Internal(const Matrix& inProjection, float inNear, fl
 
 
 
-
-
-void Camera2::Initialize(float inNearZ, float inFarZ)
-{
-	mNearZ = inNearZ;
-	mFarZ = inFarZ;
-}
-
-void Camera2::SetPosition(const Vector3& inPosition)
-{
-	mPosition = inPosition;
-	mWorld.Translation(mPosition);
-	WorldMatrixChanged();
-}
-
-void Camera2::SetOrientation(const Quaternion& inOrientation)
-{
-	mOrientation = inOrientation;
-	mWorld = Matrix::CreateFromQuaternion(inOrientation);
-	mWorld.Translation(mPosition);
-	WorldMatrixChanged();
-}
-
-void Camera2::WorldMatrixChanged()
-{
-	mView = Math::InverseRigidTransform(mWorld);
-	mViewProjection = mView * mProjection;
-}
-
-void PerspectiveCamera::Initialize(float inAspect, float inFOV, float inNearZ, float inFarZ)
-{
-	Camera2::Initialize(inNearZ, inFarZ);
-	mAspect = inAspect;
-	mFOV = inFOV;
-	mView = Math::CreateLookToMatrix(mPosition, Forward(), Vector3::Up);
-	CalculateProjection();
-}
-
-void PerspectiveCamera::Update(Keyboard& inKeyboard, Mouse& inMouse, float inDelta)
-{
-	float cam_move_speed = 10.0f * inDelta;
-	const float cam_rot_speed = 0.001f;
-
-	// Move the camera with keyboard input
-	if (inKeyboard.IsKeyDown(EKey::Shift)) // Left shift
-		cam_move_speed *= 5.0f;
-
-	Vector3 position = mPosition;
-	if (inKeyboard.IsKeyDown(EKey::W))
-		position += Forward() * cam_move_speed;
-	else if (inKeyboard.IsKeyDown(EKey::S))
-		position += Backward() * cam_move_speed;
-	if (inKeyboard.IsKeyDown(EKey::A))
-		position += Left() * cam_move_speed;
-	else if (inKeyboard.IsKeyDown(EKey::D))
-		position += Right() * cam_move_speed;
-	if (inKeyboard.IsKeyDown(EKey::E))
-		position += Vector3(0, 1, 0) * cam_move_speed;
-	else if (inKeyboard.IsKeyDown(EKey::Q))
-		position += Vector3(0, -1, 0) * cam_move_speed;
-	SetPosition(position);
-
-	// Rotate the camera with the mouse
-	if (inMouse.IsButtonDown(EMouseButton::Right) /* && mouseState.IsOverWindow */)
-	{
-		Int2 delta = inMouse.GetMouseDelta();
-		mPitch += delta.y * cam_rot_speed;
-		mYaw += delta.x * cam_rot_speed;
-		SetOrientation(Quaternion::CreateFromYawPitchRoll(mYaw, mPitch, 0.0f));
-	}
-}
-
-void PerspectiveCamera::SetAspectRatio(float inAspect)
-{
-	mAspect = inAspect;
-	CalculateProjection();
-}
-
-void PerspectiveCamera::SetFieldOfView(float inFOV)
-{
-	mFOV = inFOV;
-	CalculateProjection();
-}
-
-void PerspectiveCamera::SetPitch(float inPitch)
-{
-	mPitch = Math::Clamp(inPitch, -Math::PI_Div_2, Math::PI_Div_2);
-	SetOrientation(Quaternion::CreateFromYawPitchRoll(mYaw, mPitch, 0.0f));
-}
-
-void PerspectiveCamera::SetYaw(float inYaw)
-{
-	mYaw = Math::ModAngle(inYaw);
-	SetOrientation(Quaternion::CreateFromYawPitchRoll(mYaw, mPitch, 0.0f));
-}
-
-void PerspectiveCamera::CalculateProjection()
-{
-	mProjection = Math::CreatePerspectiveMatrix(DirectX::XMConvertToRadians(mFOV), mAspect, mNearZ, mFarZ);
-	mViewProjection = mView * mProjection;
-}
+// void Camera2::Initialize(float inNearZ, float inFarZ)
+// {
+// 	mNearZ = inNearZ;
+// 	mFarZ = inFarZ;
+// }
+// 
+// void Camera2::SetPosition(const Vector3& inPosition)
+// {
+// 	mPosition = inPosition;
+// 	mWorld.Translation(mPosition);
+// 	WorldMatrixChanged();
+// }
+// 
+// void Camera2::SetOrientation(const Quaternion& inOrientation)
+// {
+// 	mOrientation = inOrientation;
+// 	mWorld = Matrix::CreateFromQuaternion(inOrientation);
+// 	mWorld.Translation(mPosition);
+// 	WorldMatrixChanged();
+// }
+// 
+// void Camera2::WorldMatrixChanged()
+// {
+// 	mView = Math::InverseRigidTransform(mWorld);
+// 	mViewProjection = mView * mProjection;
+// }
+// 
+// void PerspectiveCamera::Initialize(float inAspect, float inFOV, float inNearZ, float inFarZ)
+// {
+// 	Camera2::Initialize(inNearZ, inFarZ);
+// 	mAspect = inAspect;
+// 	mFOV = inFOV;
+// 	mView = Math::CreateLookToMatrix(mPosition, Forward(), Vector3::Up);
+// 	CalculateProjection();
+// }
+// 
+// void PerspectiveCamera::Update(Keyboard& inKeyboard, Mouse& inMouse, float inDelta)
+// {
+// 	if (!inMouse.IsButtonDown(EMouseButton::Right))
+// 		return;
+// 
+// 	float cam_move_speed = 10.0f * inDelta;
+// 	const float cam_rot_speed = 0.001f;
+// 
+// 	// Move the camera with keyboard input
+// 	if (inKeyboard.IsKeyDown(EKey::Shift)) // Left shift
+// 		cam_move_speed *= 5.0f;
+// 
+// 	Vector3 position = mPosition;
+// 	if (inKeyboard.IsKeyDown(EKey::W))
+// 		position += Forward() * cam_move_speed;
+// 	else if (inKeyboard.IsKeyDown(EKey::S))
+// 		position += Backward() * cam_move_speed;
+// 	if (inKeyboard.IsKeyDown(EKey::A))
+// 		position += Left() * cam_move_speed;
+// 	else if (inKeyboard.IsKeyDown(EKey::D))
+// 		position += Right() * cam_move_speed;
+// 	if (inKeyboard.IsKeyDown(EKey::E))
+// 		position += Vector3(0, 1, 0) * cam_move_speed;
+// 	else if (inKeyboard.IsKeyDown(EKey::Q))
+// 		position += Vector3(0, -1, 0) * cam_move_speed;
+// 	SetPosition(position);
+// 
+// 	// Rotate the camera with the mouse
+// 	if (inMouse.IsButtonDown(EMouseButton::Right) && mouseState.IsOverWindow)
+// 	{
+// 		Int2 delta = inMouse.GetMouseDelta();
+// 		mPitch += delta.y * cam_rot_speed;
+// 		mYaw += delta.x * cam_rot_speed;
+// 		SetOrientation(Quaternion::CreateFromYawPitchRoll(mYaw, mPitch, 0.0f));
+// 	}
+// }
+// 
+// void PerspectiveCamera::SetAspectRatio(float inAspect)
+// {
+// 	mAspect = inAspect;
+// 	CalculateProjection();
+// }
+// 
+// void PerspectiveCamera::SetFieldOfView(float inFOV)
+// {
+// 	mFOV = inFOV;
+// 	CalculateProjection();
+// }
+// 
+// void PerspectiveCamera::SetPitch(float inPitch)
+// {
+// 	mPitch = Math::Clamp(inPitch, -Math::PI_Div_2, Math::PI_Div_2);
+// 	SetOrientation(Quaternion::CreateFromYawPitchRoll(mYaw, mPitch, 0.0f));
+// }
+// 
+// void PerspectiveCamera::SetYaw(float inYaw)
+// {
+// 	mYaw = Math::ModAngle(inYaw);
+// 	SetOrientation(Quaternion::CreateFromYawPitchRoll(mYaw, mPitch, 0.0f));
+// }
+// 
+// void PerspectiveCamera::CalculateProjection()
+// {
+// 	mProjection = Math::CreatePerspectiveMatrix(DirectX::XMConvertToRadians(mFOV), mAspect, mNearZ, mFarZ);
+// 	mViewProjection = mView * mProjection;
+// }
 
 
 
@@ -243,6 +250,9 @@ void FreeFlightManipulator::UpdateOrientation()
 
 void FreeFlightManipulator::Update(const Keyboard& inKeyboard, const Mouse& inMouse, float inDeltaTime)
 {
+	if (!inMouse.IsButtonDown(EMouseButton::Right))
+		return;
+
 	PanAndTilt(inMouse.GetMouseDelta());
 	Scroll(inMouse.GetWheelDelta());
 
@@ -316,6 +326,7 @@ void FreeFlightManipulator::RenderUI()
 	ImGui::Begin("Free Flight");
 
 	ImGui::Text("Position: %.2f, %.2f, %.2f", mPosition.x, mPosition.y, mPosition.z);
+	ImGui::Text("Forward: %.2f, %.2f, %.2f", mWorld.Backward().x, mWorld.Backward().y, mWorld.Backward().z);
 
 	ImGui::Text("Move Speed: %.3f (Max. %.1f)", mMoveSpeed, mMaxSpeed);
 	ImGui::Text("Speed Step: %.1f (Max. %.1f)", mScrollWheel, mSpeedSteps / 2.0f);

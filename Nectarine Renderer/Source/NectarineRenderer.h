@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Nectarine/Core/Application.h"
+#include "Nectarine/Core/Delegates.h"
+
 #include "Nectarine/RHI/Buffer.h"
 #include "Nectarine/RHI/Texture.h"
 #include "Nectarine/RHI/RootSignature.h"
@@ -45,6 +47,24 @@ struct RenderItem
 	SubmeshGeometry Submesh;
 };
 
+class ViewportPanel
+{
+public:
+	void Initialize(Device* inDevice);
+	void DrawUI();
+
+	Texture* GetViewportTexture() const { return mViewportTexture; }
+	FloatRect GetViewport() const { return mViewport; }
+
+	MulticastDelegate<uint32_t, uint32_t> OnResized;
+	MulticastDelegate<> OnHovered;
+
+private:
+	Device* mDevice;
+	Ref<Texture> mViewportTexture;
+	FloatRect mViewport;
+};
+
 class NectarineRenderer : public Application
 {
 public:
@@ -65,10 +85,11 @@ private:
 	void CreateShapeGeometry();
 	void CreateRenderItems();
 
-	void DrawViewport();
 	void ViewportResized(uint32_t inWidth, uint32_t inHeight);
 
-	PerspectiveCamera mCamera;
+	Camera* mCamera;
+	FreeFlightManipulator* mFreeFlightMan;
+
 	Ref<Texture> mTexture;
 	Ref<Texture> mViewportTexture;     ///< Texture that gets shown in the viewport
 
@@ -109,4 +130,6 @@ private:
 	float mSunAzimuth = 0.0f;
 	float mSunElevation = 45.0f;
 	bool mFastSRGB = false;
+
+	ViewportPanel mViewportPanel;
 };

@@ -100,3 +100,31 @@ using Int4 = TVector4<int32_t>;
 using Uint2 = TVector2<uint32_t>;
 using Uint3 = TVector3<uint32_t>;
 using Uint4 = TVector4<uint32_t>;
+
+template<typename T>
+struct TRect
+{
+	T Left;
+	T Top;
+	T Right;
+	T Bottom;
+
+	TRect() : Left(T()), Top(T()), Right(T()), Bottom(T()) {}
+	TRect(T inLeft, T inTop, T inRight, T inBottom) : Left(inLeft), Top(inTop), Right(inRight), Bottom(inBottom) {}
+
+	T GetWidth() const { return Right - Left; }
+	T GetHeight() const { return Bottom - Top; }
+	T GetAspect() const { return GetWidth() / GetHeight(); }
+
+	Int2 GetCenter() const { return Int2(Left + (GetWidth() / 2), Top + (GetHeight() / 2)); }
+
+	bool operator == (const TRect& inRHS) const
+	{
+		return Left == inRHS.Left && Top == inRHS.Top && Right == inRHS.Right && Bottom == inRHS.Bottom;
+	}
+
+	bool operator != (const TRect& inRHS) const { return !operator==(inRHS); }
+};
+
+using FloatRect = TRect<float>;
+using IntRect = TRect<int32_t>;

@@ -72,6 +72,11 @@ void Mouse::CaptureCursor(const Int2& inAnchorScreenCoords)
 	CaptureCursor_Internal(inAnchorScreenCoords);
 }
 
+void Mouse::CaptureCursor(const FloatRect& inScreenCoordsViewport)
+{
+	CaptureCursor_Internal(inScreenCoordsViewport.GetCenter());
+}
+
 void Mouse::ReleaseCursor()
 {
 	if (mIsCaptured == false)
@@ -97,7 +102,7 @@ void Mouse::CaptureCursor_Internal(const Int2& inAnchorScreenCoords)
 	mIsCaptured = true;
 
 	// Hide cursor image
-	ShowCursor(false);
+	// ShowCursor(false);
 
 	// When the cursor is captured, mMousePosition and mRestorePosition are in screen coordinates
 

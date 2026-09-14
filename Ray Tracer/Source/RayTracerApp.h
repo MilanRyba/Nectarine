@@ -30,9 +30,6 @@ private:
 
 	void MakeScreenshot(Texture* inSource, const wchar_t* inFileName);
 
-	bool mUseNewCamera = true;
-	PerspectiveCamera mCamera;
-
 	Camera* mMainCamera;
 	FreeFlightManipulator* mCameraManipulator;
 	float mFocalLength = 35.0f; // in millimeters

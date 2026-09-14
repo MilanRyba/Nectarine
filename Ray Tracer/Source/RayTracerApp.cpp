@@ -32,9 +32,6 @@ void RayTracerApp::Initialize()
 	man.Position = Vector3(0.0f, 3.7f, -24.0f);
 	mCameraManipulator = new FreeFlightManipulator(man);
 
-	mCamera.Initialize(aspect, 45, 0.1f, 1000.0f);
-	mCamera.SetPosition(Vector3(0.0f, 3.7f, -24.0f));
-
 	mUniversalRS = new RootSignature(mDevice);
 	mUniversalRS->AddRootCBV(0, 0);
 	mUniversalRS->Bake("Universal RS");
@@ -162,7 +159,6 @@ void RayTracerApp::Update()
 		{
 			Vector2 anchor = Vector2(cursor_pos.x + (image_size.x / 2.0f), cursor_pos.y + (image_size.y / 2.0f));
 			mMouse.CaptureCursor(anchor);
-			mCamera.Update(mKeyboard, mMouse, Time::DeltaTime());
 			mCameraManipulator->Update(mKeyboard, mMouse, Time::DeltaTime());
 		}
 		else
@@ -178,7 +174,6 @@ void RayTracerApp::Update()
 	if (ImGui::CollapsingHeader("Ray Tracing Settings", ImGuiTreeNodeFlags_DefaultOpen))
 	{
 		ImGui::Checkbox("Use Matrices", &mUseMatrices);
-		ImGui::Checkbox("New Camera", &mUseNewCamera);
 		ImGui::Checkbox("Accumulate", &mAccumulate);
 		if (ImGui::SliderFloat("Focal Length [mm]", &mFocalLength, 18.0f, 135.0f, "%.2f"))
 		{
@@ -208,15 +203,6 @@ void RayTracerApp::Update()
 			ImGui::ColorEdit3("Horizon color", &mEnvironment.HorizonColor.x);
 			ImGui::ColorEdit3("Zenith color", &mEnvironment.ZenithColor.x);
 			ImGui::ColorEdit3("Ground color", &mEnvironment.GroundColor.x);
-		}
-	}
-
-	if (ImGui::CollapsingHeader("Camera"))
-	{
-		float fov = mCamera.GetFieldOfView();
-		if (ImGui::SliderFloat("FOV", &fov, 30.0f, 120.0f))
-		{
-			mCamera.SetFieldOfView(fov);
 		}
 	}
 
@@ -250,20 +236,10 @@ void RayTracerApp::Render()
 		context->SetComputeRootSignature(mUniversalRS);
 	
 		SWS::FrameConstants frame;
-		if (mUseNewCamera)
-		{
-			frame.ClipToView = mMainCamera->GetProjectionMatrix().Invert();
-			frame.ViewToWorld = mMainCamera->GetWorldMatrix();
-			frame.CameraPosition = mMainCamera->GetPosition();
-			frame.FOV = mMainCamera->GetFieldOfViewInDegrees(Camera::EFov::Vertical);
-		}
-		else
-		{
-			frame.ClipToView = mCamera.GetProjectionMatrix().Invert();
-			frame.ViewToWorld = mCamera.GetWorldMatrix();
-			frame.CameraPosition = mCamera.GetPosition();
-			frame.FOV = mCamera.GetFieldOfView();
-		}
+		frame.ClipToView = mMainCamera->GetProjectionMatrix().Invert();
+		frame.ViewToWorld = mMainCamera->GetWorldMatrix();
+		frame.CameraPosition = mMainCamera->GetPosition();
+		frame.FOV = mMainCamera->GetFieldOfViewInDegrees(Camera::EFov::Vertical);
 
 		frame.Resolution = Vector2(mRTOutputTexture->GetWidth(), mRTOutputTexture->GetHeight());
 		frame.ResolutionInv = 1.0 / frame.Resolution;
@@ -328,7 +304,6 @@ void RayTracerApp::AfterResize()
 void RayTracerApp::ViewportResized(uint32_t inWidth, uint32_t inHeight)
 {
 	float aspect = (float)inWidth / inHeight;
-	mCamera.SetAspectRatio(aspect);
 	mMainCamera->SetProjection(45, aspect, 0.1f, 1000.0f);
 
 	TextureSettings settings = TextureSettings::Create2D(inWidth, inHeight, cRTFormat, 1, ETextureFlags::UnorderedAccess | ETextureFlags::ShaderResource);

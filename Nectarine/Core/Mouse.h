@@ -62,6 +62,8 @@ public:
 	/// Used when ImGui docking is enabled.
 	void CaptureCursor(const Int2& inAnchorScreenCoords);
 
+	void CaptureCursor(const FloatRect& inScreenCoordsViewport);
+
 	/// Releases previously captured cursor by showing it and restoring it to its original position.
 	void ReleaseCursor();
 

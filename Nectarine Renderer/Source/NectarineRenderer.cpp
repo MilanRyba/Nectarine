@@ -28,9 +28,16 @@ void NectarineRenderer::Initialize()
 
 	int width = mWindow.GetWidth();
 	int height = mWindow.GetHeight();
-	float aspect_ratio = (float)width / height;
-	mCamera.Initialize(aspect_ratio, 45.0f, 0.1f, 1000.0f);
-	mCamera.SetPosition(Vector3(0.0f, 1.25f, -10.0f));
+	float aspect = (float)width / height;
+
+	mCamera = new Camera;
+	// mCamera->SetLensProjection(35, aspect, 0.1f, 1000.0f);
+	mCamera->SetProjection(45, aspect, 0.1f, 1000.0f);
+
+	ManipulatorSettings man;
+	man.Position = Vector3(0.0f, 1.25f, -10.0f);
+	mFreeFlightMan = new FreeFlightManipulator(man);
+	mFreeFlightMan->MakeCameraLookAt(mCamera);
 
 	CreateShapeGeometry();
 	CreateRenderItems();
@@ -107,17 +114,34 @@ void NectarineRenderer::Initialize()
 	mPassConstants.Lights[0].Color = Colors::Lavender;
 	mPassConstants.Lights[0].Intensity = 1.0f;
 	mPassConstants.GridTexureSRV = mTexture->GetSRV();
+
+	mViewportPanel.Initialize(mDevice);
+	mViewportPanel.OnResized.AddRaw(this, &NectarineRenderer::ViewportResized);
+
+	mViewportPanel.OnHovered.AddLambda([this]()
+		{
+			if (mMouse.IsButtonDown(EMouseButton::Right))
+				mMouse.CaptureCursor(mViewportPanel.GetViewport());
+			else
+				mMouse.ReleaseCursor();
+
+			mFreeFlightMan->Update(mKeyboard, mMouse, Time::DeltaTime());
+			mFreeFlightMan->MakeCameraLookAt(mCamera);
+		});
 }
 
 void NectarineRenderer::Shutdown()
 {
+	delete mCamera;
+	delete mFreeFlightMan;
 }
 
 void NectarineRenderer::Update()
 {
 	PROFILE_CPU_SCOPE("Update");
 
-	DrawViewport();
+	mViewportPanel.DrawUI();
+	mFreeFlightMan->RenderUI();
 
 	ImGui::Begin("Settings");
 
@@ -135,8 +159,6 @@ void NectarineRenderer::Update()
 	ImGui::ColorEdit3("Tint", &mTintColor.x);
 	ImGui::Checkbox("Fast SRGB", &mFastSRGB);
 
-	ImGui::Text("Camera's Aspect Ratio: %.3f", mCamera.GetAspectRatio());
-
 	ImGui::End();
 
 	using namespace DirectX;
@@ -145,8 +167,8 @@ void NectarineRenderer::Update()
 		PROFILE_CPU_SCOPE("Update pass constants");
 
 		// Update pass constants for this frame
-		mPassConstants.ViewProj = mCamera.GetViewProjectionMatrix();
-		mPassConstants.CameraPosition = mCamera.GetPosition();
+		mPassConstants.ViewProj = mCamera->GetViewMatrix() * mCamera->GetProjectionMatrix();
+		mPassConstants.CameraPosition = mCamera->GetPosition();
 		mPassConstants.Lights[0].Direction = Math::SphericalToCartesian(XMConvertToRadians(mSunAzimuth), XMConvertToRadians(mSunElevation));
 	}
 }
@@ -191,7 +213,7 @@ void NectarineRenderer::Render()
 	//====== Compositing ============================================================
 
 	context->AddBarrier(mRenderTarget, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-	context->AddBarrier(mViewportTexture, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+	context->AddBarrier(mViewportPanel.GetViewportTexture(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
 	context->SetPipelineState(mCompositePSO.Get());
 	context->SetComputeRootSignature(mCompositeRS);
@@ -206,11 +228,12 @@ void NectarineRenderer::Render()
 	} constants;
 	constants.TintColor = mTintColor;
 	constants.InputSRV = mRenderTarget->GetSRV();
-	constants.OutputUAV = mViewportTexture->GetUAV();
+	constants.OutputUAV = mViewportPanel.GetViewportTexture()->GetUAV();
 	constants.FastSRGB = mFastSRGB;
 	context->SetRootCBV(0, constants);
 
-	context->Dispatch(Math::NumberOfThreadGroups(mViewportTexture->GetWidth(), 16, mViewportTexture->GetHeight(), 16));
+	context->Dispatch(Math::NumberOfThreadGroups(mViewportPanel.GetViewportTexture()->GetWidth(), 16, 
+		mViewportPanel.GetViewportTexture()->GetHeight(), 16));
 
 	// Submit the context on the appropriate queue
 	mDevice->SubmitContextWork(context);
@@ -221,7 +244,8 @@ void NectarineRenderer::AfterResize()
 	float width = mWindow.GetWidth();
 	float height = mWindow.GetHeight();
 
-	mCamera.SetAspectRatio(width / height);
+	// mCamera->SetLensProjection(35, width / height, 0.1f, 1000.0f);
+	mCamera->SetProjection(45, width / height, 0.1f, 1000.0f);
 	CreateRenderTargets(width, height);
 }
 
@@ -309,47 +333,49 @@ void NectarineRenderer::CreateRenderItems()
 		mOpaqueRenderItems.push_back(e.get());
 }
 
-void NectarineRenderer::DrawViewport()
+void NectarineRenderer::ViewportResized(uint32_t inWidth, uint32_t inHeight)
+{
+	float aspect = (float)inWidth / inHeight;
+	// mCamera->SetLensProjection(35, aspect, 0.1f, 1000.0f);
+	mCamera->SetProjection(45, aspect, 0.1f, 1000.0f);
+	CreateRenderTargets(inWidth, inHeight);
+}
+
+ENTRY_POINT(NectarineRenderer)
+
+void ViewportPanel::Initialize(Device* inDevice)
+{
+	mDevice = inDevice;
+}
+
+void ViewportPanel::DrawUI()
 {
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 	ImGui::Begin("Viewport", nullptr, ImGuiWindowFlags_NoScrollbar);
 	{
 		ImVec2 cursor_pos = ImGui::GetCursorScreenPos();
 		ImVec2 image_size = ImMax(ImGui::GetContentRegionAvail(), ImVec2(16, 16));
+
 		if (mViewportTexture == nullptr || mViewportTexture->GetWidth() != image_size.x || mViewportTexture->GetHeight() != image_size.y)
 		{
 			TextureSettings settings = TextureSettings::Create2D(image_size.x, image_size.y, DXGI_FORMAT_R8G8B8A8_UNORM, 1,
 				ETextureFlags::ShaderResource | ETextureFlags::UnorderedAccess);
 			mViewportTexture = mDevice->CreateTexture(settings, "Viewport");
 
-			ViewportResized(mViewportTexture->GetWidth(), mViewportTexture->GetHeight());
+			mViewport = FloatRect(cursor_pos.x, cursor_pos.y, cursor_pos.x + image_size.x, cursor_pos.y + image_size.y);
+
+			OnResized.Broadcast(mViewportTexture->GetWidth(), mViewportTexture->GetHeight());
 		}
 
+		// Show the texture
+		// TODO: Improve this once we write our ImGui renderer
 		Descriptor descriptor = mDevice->GetResourceDescriptor(mViewportTexture->GetSRV());
 		ImGui::Image(descriptor.GPUHandle.ptr, image_size);
 
-		if (ImGui::IsWindowHovered() && mMouse.IsButtonDown(EMouseButton::Right))
-		{
-			Vector2 anchor = Vector2(cursor_pos.x + (image_size.x / 2.0f), cursor_pos.y + (image_size.y / 2.0f));
-			mMouse.CaptureCursor(anchor);
-			mCamera.Update(mKeyboard, mMouse, Time::DeltaTime());
-			// mCameraManipulator->Update(mKeyboard, mMouse, Time::DeltaTime());
-		}
-		else
-		{
-			mMouse.ReleaseCursor();
-		}
+		// Broadcast hover event
+		if (ImGui::IsWindowHovered())
+			OnHovered.Broadcast();
 	}
 	ImGui::End();
 	ImGui::PopStyleVar();
 }
-
-void NectarineRenderer::ViewportResized(uint32_t inWidth, uint32_t inHeight)
-{
-	float aspect = (float)inWidth / inHeight;
-	mCamera.SetAspectRatio(aspect);
-	// mMainCamera->SetProjection(45, aspect, 0.1f, 1000.0f);
-	CreateRenderTargets(inWidth, inHeight);
-}
-
-ENTRY_POINT(NectarineRenderer)
