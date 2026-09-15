@@ -3,28 +3,9 @@
 
 #include "imgui.h"
 
-// void Camera::LookAt(const Vector3& inPosition, const Vector3& inTarget, const Vector3& inWorldUp)
-// {
-// 	mWorld = Math::CreateLookAtMatrix(inPosition, inTarget, inWorldUp);
-// 	mWorld.Translation(inPosition);
-// 	mView = Math::InverseRigidTransform(mWorld);
-// }
-// 
-// void Camera::LookTo(const Vector3& inPosition, const Vector3& inDirection, const Vector3& inWorldUp)
-// {
-// 	mWorld = Math::CreateLookToMatrix(inPosition, inDirection, inWorldUp);
-// 	mView = Math::InverseRigidTransform(mWorld);
-// }
-
-void Camera::SetWorldMatrix(const Matrix& inMatrix)
-{
-	mWorld = inMatrix;
-	mView = Math::InverseRigidTransform(mWorld);
-}
-
 Matrix Camera::Projection(float inFocalLengthInMillimeters, float inAspect, float inNear, float inFar)
 {
-	const float height = (0.5f * inNear) * (SENSOR_SIZE / inFocalLengthInMillimeters);
+	const float height = (0.5f * inNear) * (cSensorSize / inFocalLengthInMillimeters);
 	const float width = height * inAspect;
 	return Math::CreatePerspectiveOffCenterMatrix(-width, width, -height, height, inNear, inFar);
 }
@@ -52,16 +33,127 @@ void Camera::SetLensProjection(float inFocalLengthInMillimeters, float inAspect,
 {
 	NCR_ASSERT(inNear > 0.0f && inFar > inNear);
 
-	SetProjection_Internal(Projection(inFocalLengthInMillimeters, inAspect, inNear, inFar), inNear, inFar);
+	mCurrentProjection = EProjection::Perspective;
+	mFocalLengthInMillimeters = inFocalLengthInMillimeters;
+	mAspect = inAspect;
+	mNear = inNear;
+	mFar = inFar;
+
+	RecalculateLensProjection();
 }
 
 void Camera::SetProjection(float inFovInDegress, float inAspect, float inNear, float inFar, EFov inDirection)
 {
 	NCR_ASSERT(inNear > 0.0f && inFar > inNear);
-	SetProjection_Internal(Projection(inDirection, inFovInDegress, inAspect, inNear, inFar), inNear, inFar);
+
+	mCurrentProjection = EProjection::Perspective;
+	mFovInDegrees = inFovInDegress;
+	mAspect = inAspect;
+	mCurrentFovDirection = inDirection;
+	mNear = inNear;
+	mFar = inFar;
+
+	RecalculateProjection();
 }
 
-float Camera::GetFieldOfViewInRadians(EFov inDirection) const
+void Camera::SetFieldOfView(float inFovInDegrees)
+{
+	mFovInDegrees = inFovInDegrees;
+	RecalculateProjection();
+}
+
+void Camera::SetFocalLength(float inFocalLengthInMillimeters)
+{
+	mFocalLengthInMillimeters = inFocalLengthInMillimeters;
+	RecalculateLensProjection();
+}
+
+void Camera::SetFovDirection(EFov inDirection)
+{
+	mCurrentFovDirection = inDirection;
+	RecalculateProjection();
+}
+
+void Camera::SetAspect(float inAspect)
+{
+	mAspect = inAspect;
+	RecalculateProjection();
+}
+
+void Camera::SetNear(float inNear)
+{
+	mNear = inNear;
+	RecalculateProjection();
+}
+
+void Camera::SetFar(float inFar)
+{
+	mFar = inFar;
+	RecalculateProjection();
+}
+
+void Camera::SetWorldMatrix(const Matrix& inMatrix)
+{
+	mWorld = inMatrix;
+	mView = Math::InverseRigidTransform(mWorld);
+}
+
+void Camera::RecalculateProjection()
+{
+	mProjection = Projection(mCurrentFovDirection, mFovInDegrees, mAspect, mNear, mFar);
+	mFocalLengthInMillimeters = CalculateFocalLength();
+}
+
+void Camera::RecalculateLensProjection()
+{
+	mProjection = Projection(mFocalLengthInMillimeters, mAspect, mNear, mFar);
+	mFovInDegrees = CalculateFieldOfViewInDegrees(mCurrentFovDirection);
+}
+
+// Helper to display a little (?) mark which shows a tooltip when hovered.
+// In your own code you may want to display an actual icon if you are using a merged icon fonts (see docs/FONTS.md)
+static void HelpMarker(const char* desc)
+{
+	ImGui::TextDisabled("(?)");
+	if (ImGui::BeginItemTooltip())
+	{
+		ImGui::PushTextWrapPos(ImGui::GetFontSize() * 35.0f);
+		ImGui::TextUnformatted(desc);
+		ImGui::PopTextWrapPos();
+		ImGui::EndTooltip();
+	}
+}
+
+void Camera::DrawUI()
+{
+	ImGui::Begin("Camera");
+
+	bool dirty = false;
+	bool dirty_lens = false;
+
+	dirty |= ImGui::SliderFloat("Near", &mNear, 0.01f, 1.0f);
+	dirty |= ImGui::SliderFloat("Far", &mFar, 10.0f, 1000.0f);
+
+	dirty |= ImGui::SliderFloat("Field Of View [deg]", &mFovInDegrees, 7.5f, 90.0f);
+
+	int fov_direction = (int)mCurrentFovDirection;
+	dirty |= ImGui::RadioButton("Vertical", &fov_direction, 0); ImGui::SameLine();
+	dirty |= ImGui::RadioButton("Horizontal", &fov_direction, 1);
+	mCurrentFovDirection = (EFov)fov_direction;
+
+	dirty_lens |= ImGui::SliderFloat("Focal Length [mm]", &mFocalLengthInMillimeters, 18.0f, 180.0f);
+	ImGui::SameLine(); HelpMarker("Focal length in millimeters [mm] for a 35mm camera.");
+
+	if (dirty)
+		RecalculateProjection();
+
+	if (dirty_lens)
+		RecalculateLensProjection();
+
+	ImGui::End();
+}
+
+float Camera::CalculateFieldOfViewInRadians(EFov inDirection) const
 {
 	switch (inDirection)
 	{
@@ -80,152 +172,16 @@ float Camera::GetFieldOfViewInRadians(EFov inDirection) const
 	return 0.0f;
 }
 
-float Camera::GetFieldOfViewInDegrees(EFov inDirection) const
+float Camera::CalculateFieldOfViewInDegrees(EFov inDirection) const
 {
-	return DirectX::XMConvertToDegrees(GetFieldOfViewInRadians(inDirection));
+	return DirectX::XMConvertToDegrees(CalculateFieldOfViewInRadians(inDirection));
 }
 
-float Camera::GetFocalLength() const
+float Camera::CalculateFocalLength() const
 {
 	const float TwoNearDivHeight = mProjection.m[1][1];
-	return TwoNearDivHeight * 0.5f * SENSOR_SIZE;
+	return TwoNearDivHeight * 0.5f * cSensorSize;
 }
-
-void Camera::SetProjection_Internal(const Matrix& inProjection, float inNear, float inFar)
-{
-	mProjection = inProjection;
-	mNear = inNear;
-	mFar = inFar;
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// void Camera2::Initialize(float inNearZ, float inFarZ)
-// {
-// 	mNearZ = inNearZ;
-// 	mFarZ = inFarZ;
-// }
-// 
-// void Camera2::SetPosition(const Vector3& inPosition)
-// {
-// 	mPosition = inPosition;
-// 	mWorld.Translation(mPosition);
-// 	WorldMatrixChanged();
-// }
-// 
-// void Camera2::SetOrientation(const Quaternion& inOrientation)
-// {
-// 	mOrientation = inOrientation;
-// 	mWorld = Matrix::CreateFromQuaternion(inOrientation);
-// 	mWorld.Translation(mPosition);
-// 	WorldMatrixChanged();
-// }
-// 
-// void Camera2::WorldMatrixChanged()
-// {
-// 	mView = Math::InverseRigidTransform(mWorld);
-// 	mViewProjection = mView * mProjection;
-// }
-// 
-// void PerspectiveCamera::Initialize(float inAspect, float inFOV, float inNearZ, float inFarZ)
-// {
-// 	Camera2::Initialize(inNearZ, inFarZ);
-// 	mAspect = inAspect;
-// 	mFOV = inFOV;
-// 	mView = Math::CreateLookToMatrix(mPosition, Forward(), Vector3::Up);
-// 	CalculateProjection();
-// }
-// 
-// void PerspectiveCamera::Update(Keyboard& inKeyboard, Mouse& inMouse, float inDelta)
-// {
-// 	if (!inMouse.IsButtonDown(EMouseButton::Right))
-// 		return;
-// 
-// 	float cam_move_speed = 10.0f * inDelta;
-// 	const float cam_rot_speed = 0.001f;
-// 
-// 	// Move the camera with keyboard input
-// 	if (inKeyboard.IsKeyDown(EKey::Shift)) // Left shift
-// 		cam_move_speed *= 5.0f;
-// 
-// 	Vector3 position = mPosition;
-// 	if (inKeyboard.IsKeyDown(EKey::W))
-// 		position += Forward() * cam_move_speed;
-// 	else if (inKeyboard.IsKeyDown(EKey::S))
-// 		position += Backward() * cam_move_speed;
-// 	if (inKeyboard.IsKeyDown(EKey::A))
-// 		position += Left() * cam_move_speed;
-// 	else if (inKeyboard.IsKeyDown(EKey::D))
-// 		position += Right() * cam_move_speed;
-// 	if (inKeyboard.IsKeyDown(EKey::E))
-// 		position += Vector3(0, 1, 0) * cam_move_speed;
-// 	else if (inKeyboard.IsKeyDown(EKey::Q))
-// 		position += Vector3(0, -1, 0) * cam_move_speed;
-// 	SetPosition(position);
-// 
-// 	// Rotate the camera with the mouse
-// 	if (inMouse.IsButtonDown(EMouseButton::Right) && mouseState.IsOverWindow)
-// 	{
-// 		Int2 delta = inMouse.GetMouseDelta();
-// 		mPitch += delta.y * cam_rot_speed;
-// 		mYaw += delta.x * cam_rot_speed;
-// 		SetOrientation(Quaternion::CreateFromYawPitchRoll(mYaw, mPitch, 0.0f));
-// 	}
-// }
-// 
-// void PerspectiveCamera::SetAspectRatio(float inAspect)
-// {
-// 	mAspect = inAspect;
-// 	CalculateProjection();
-// }
-// 
-// void PerspectiveCamera::SetFieldOfView(float inFOV)
-// {
-// 	mFOV = inFOV;
-// 	CalculateProjection();
-// }
-// 
-// void PerspectiveCamera::SetPitch(float inPitch)
-// {
-// 	mPitch = Math::Clamp(inPitch, -Math::PI_Div_2, Math::PI_Div_2);
-// 	SetOrientation(Quaternion::CreateFromYawPitchRoll(mYaw, mPitch, 0.0f));
-// }
-// 
-// void PerspectiveCamera::SetYaw(float inYaw)
-// {
-// 	mYaw = Math::ModAngle(inYaw);
-// 	SetOrientation(Quaternion::CreateFromYawPitchRoll(mYaw, mPitch, 0.0f));
-// }
-// 
-// void PerspectiveCamera::CalculateProjection()
-// {
-// 	mProjection = Math::CreatePerspectiveMatrix(DirectX::XMConvertToRadians(mFOV), mAspect, mNearZ, mFarZ);
-// 	mViewProjection = mView * mProjection;
-// }
-
 
 
 
@@ -272,6 +228,9 @@ void FreeFlightManipulator::Update(const Keyboard& inKeyboard, const Mouse& inMo
 		world_direction += Vector3::Up;
 	else if (inKeyboard.IsKeyDown(EKey::Q))
 		world_direction += Vector3::Down;
+
+	if (inKeyboard.IsKeyDown(EKey::Shift))
+		world_direction *= 5.0;
 	
 	// Dont call if world_direction is 0
 	if (world_direction != Vector3::Zero)
@@ -323,7 +282,7 @@ void FreeFlightManipulator::Scroll(float inScrollDelta)
 
 void FreeFlightManipulator::RenderUI()
 {
-	ImGui::Begin("Free Flight");
+	ImGui::Begin("Camera");
 
 	ImGui::Text("Position: %.2f, %.2f, %.2f", mPosition.x, mPosition.y, mPosition.z);
 	ImGui::Text("Forward: %.2f, %.2f, %.2f", mWorld.Backward().x, mWorld.Backward().y, mWorld.Backward().z);

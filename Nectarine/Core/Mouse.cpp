@@ -102,7 +102,7 @@ void Mouse::CaptureCursor_Internal(const Int2& inAnchorScreenCoords)
 	mIsCaptured = true;
 
 	// Hide cursor image
-	// ShowCursor(false);
+	ShowCursor(false);
 
 	// When the cursor is captured, mMousePosition and mRestorePosition are in screen coordinates
 

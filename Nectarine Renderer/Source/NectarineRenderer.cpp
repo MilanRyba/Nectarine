@@ -142,6 +142,7 @@ void NectarineRenderer::Update()
 
 	mViewportPanel.DrawUI();
 	mFreeFlightMan->RenderUI();
+	mCamera->DrawUI();
 
 	ImGui::Begin("Settings");
 
