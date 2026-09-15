@@ -90,35 +90,31 @@ namespace Math {
 
     Matrix InverseRigidTransform(const Matrix& inMat)
     {
-        // TODO: For now, since this will work
-        return inMat.Invert();
+        // | R T |^-1   | Rt -Rt*T |
+        // | 0 1 |    = |  0   1   |
 
-        // using namespace DirectX;
-        // Vector3 translation = inMat.Translation();
+        Matrix rotation = inMat;
+
+        rotation.Translation(Vector3::Zero);
+        rotation = rotation.Transpose();
+
+        Vector3 translation = Vector3::Transform(inMat.Translation(), rotation);
+        rotation.Translation(-translation);
+
+        return rotation;
+
+        // ...or, you can separate the rotation and translation into two (inversed) matrices and multiply them.
+        // | R T |^-1   | 0 -T |   | Rt  0 |
+        // | 0 1 |    = | 0  1 | * |  0  1 |
+
+        // Matrix negated_translation = Matrix::Identity;
+        // negated_translation.Translation(-inMat.Translation());
         // 
-        // // Store the input matrix as a 3x3 matrix
-        // XMMATRIX matrix = XMLoadFloat4x4(&inMat);
+        // Matrix transposed_rotation = inMat;
+        // transposed_rotation.Translation(Vector3::Zero);
+        // transposed_rotation = transposed_rotation.Transpose();
         // 
-        // XMFLOAT3X3 m;
-        // XMStoreFloat3x3(&m, matrix);
-        // 
-        // matrix = XMLoadFloat3x3(&m);
-        // XMMatrixTranspose(matrix);
-        // 
-        // XMVECTOR v = XMVector3Transform(translation, matrix);
-        // v = XMVectorNegate(v);
-        // 
-        // XMStoreFloat3(&translation, v);
-        // Matrix output = matrix;
-        // output.Translation(v);
-        // 
-        // glm::mat3 m = inMat;
-        // m = glm::transpose(m);
-        // glm::mat4 out_mat = m;
-        // 
-        // const glm::vec3& translatition = inMat[3];
-        // SetTranslation(out_mat, -(m * translatition));
-        // return out_mat;
+        // return negated_translation * transposed_rotation;
     }
 
 }

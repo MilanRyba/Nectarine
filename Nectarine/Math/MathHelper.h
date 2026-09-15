@@ -69,7 +69,7 @@ namespace Math {
 	Matrix CreateLookAtMatrix(const Vector3& inPosition, const Vector3& inTarget, const Vector3& inUp);
 	Matrix CreateLookToMatrix(const Vector3& inPosition, const Vector3& inDirection, const Vector3& inUp);
 
-	/// Inverse 4x4 matrix that only contains translation and rotation
+	/// Inverse a rigid transformation matrix (translation and rotation only)
 	/// @param inMat The matrix to be inversed
 	/// @return The inversed matrix
 	Matrix InverseRigidTransform(const Matrix& inMat);
