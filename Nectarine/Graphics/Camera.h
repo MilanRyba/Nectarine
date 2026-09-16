@@ -6,6 +6,13 @@
 
 class Camera;
 
+struct Bookmark
+{
+	float Pitch;
+	float Yaw;
+	Vector3 Position;
+};
+
 struct ManipulatorSettings
 {
 	Vector3 Position = Vector3(0, 0, -5);
@@ -29,7 +36,11 @@ public:
 	void Update(const Keyboard& inKeyboard, const Mouse& inMouse, float inDeltaTime);
 
 	void MakeCameraLookAt(Camera* inCamera);
-	void RenderUI();
+
+	void DrawUI();
+
+	Bookmark GetCurrentBookmark() const;
+	void JumpToBookmark(const Bookmark& inBookmark);
 
 private:
 	void UpdateOrientation();
@@ -104,12 +115,27 @@ public:
 	/// @param inDirection                Direction of the field of view parameter. Defaults to Vertical.
 	void SetProjection(float inFovInDegress, float inAspect, float inNear, float inFar, EFov inDirection = EFov::Vertical);
 
+	/// Set field of view and recalculate projection matrix.
+	/// @param inFovInDegrees             Field of view in degrees. 0 < fov < 180.
 	void SetFieldOfView(float inFovInDegrees);
+
+	/// Set focal length and recalculate projection matrix.
+	/// @param inFocalLengthInMillimeters Lens's focal length in millimeters. Focal length > 0.
 	void SetFocalLength(float inFocalLengthInMillimeters);
+
 	void SetFovDirection(EFov inDirection);
 	void SetAspect(float inAspect);
+
+	/// Set the frustum's near plane and recalculate projection matrix.
+	/// @param inNear                     Distance in world units from the camera to the near plane. Near > 0.
 	void SetNear(float inNear);
+
+	/// Set the frustum's far plane and recalculate projection matrix.
+	/// @param inFar                      Distance in world units from the camera to the far plane. Far > Near.
 	void SetFar(float inFar);
+
+	void LookAt(Vector3 inPosition, Vector3 inTarget, Vector3 inGlobalUp = Vector3::Up);
+	void LookTo(Vector3 inPosition, Vector3 inDirection, Vector3 inGlobalUp = Vector3::Up);
 
 	void SetWorldMatrix(const Matrix& inMatrix);
 
@@ -144,6 +170,8 @@ public:
 	void DrawUI();
 
 private:
+#pragma region CalculateMethods
+
 	void RecalculateProjection();
 	void RecalculateLensProjection();
 
@@ -155,6 +183,8 @@ private:
 
 	/// Calculate the focal length in millimeters [mm] for a 35mm camera.
 	float CalculateFocalLength() const;
+
+#pragma endregion
 
 	Matrix mWorld = Matrix::Identity;                  ///< Transformation of the camera (and inverse of the view matrix)
 	Matrix mView = Matrix::Identity;

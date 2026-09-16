@@ -92,6 +92,18 @@ void Camera::SetFar(float inFar)
 	RecalculateProjection();
 }
 
+void Camera::LookAt(Vector3 inPosition, Vector3 inTarget, Vector3 inGlobalUp)
+{
+	mView = Math::CreateLookAtMatrix(inPosition, inTarget, inGlobalUp);
+	mWorld = Math::InverseRigidTransform(mView);
+}
+
+void Camera::LookTo(Vector3 inPosition, Vector3 inDirection, Vector3 inGlobalUp)
+{
+	mView = Math::CreateLookToMatrix(inPosition, inDirection, inGlobalUp);
+	mWorld = Math::InverseRigidTransform(mView);
+}
+
 void Camera::SetWorldMatrix(const Matrix& inMatrix)
 {
 	mWorld = inMatrix;
@@ -149,6 +161,11 @@ void Camera::DrawUI()
 
 	if (dirty_lens)
 		RecalculateLensProjection();
+
+	ImGui::Separator();
+
+	Vector3 pos = GetPosition();
+	ImGui::Text("Position: %.2f, %.2f, %.2f", pos.x, pos.y, pos.z);
 
 	ImGui::End();
 }
@@ -280,7 +297,7 @@ void FreeFlightManipulator::Scroll(float inScrollDelta)
 	mMoveSpeed = std::pow(mMaxSpeed, mScrollPositionNormalized);
 }
 
-void FreeFlightManipulator::RenderUI()
+void FreeFlightManipulator::DrawUI()
 {
 	ImGui::Begin("Camera");
 
@@ -292,5 +309,35 @@ void FreeFlightManipulator::RenderUI()
 
 	ImGui::ProgressBar((mScrollPositionNormalized + 1.0f) / 2.0f);
 
+	static Bookmark bookmark;
+	if (ImGui::Button("Save Current Bookmark"))
+	{
+		bookmark = GetCurrentBookmark();
+	}
+
+	if (ImGui::Button("Jump To Saved Bookmark"))
+	{
+		JumpToBookmark(bookmark);
+	}
+
 	ImGui::End();
+}
+
+Bookmark FreeFlightManipulator::GetCurrentBookmark() const
+{
+	Bookmark bookmark;
+	bookmark.Pitch = mPitch;
+	bookmark.Yaw = mYaw;
+	bookmark.Position = mPosition;
+	return bookmark;
+}
+
+void FreeFlightManipulator::JumpToBookmark(const Bookmark& inBookmark)
+{
+	mPitch = inBookmark.Pitch;
+	mYaw = inBookmark.Yaw;
+	UpdateOrientation();
+
+	mPosition = inBookmark.Position;
+	mWorld.Translation(mPosition);
 }

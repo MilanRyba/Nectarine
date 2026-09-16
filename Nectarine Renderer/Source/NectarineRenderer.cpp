@@ -31,13 +31,11 @@ void NectarineRenderer::Initialize()
 	float aspect = (float)width / height;
 
 	mCamera = new Camera;
-	// mCamera->SetLensProjection(35, aspect, 0.1f, 1000.0f);
 	mCamera->SetProjection(45, aspect, 0.1f, 1000.0f);
 
 	ManipulatorSettings man;
 	man.Position = Vector3(0.0f, 1.25f, -10.0f);
 	mFreeFlightMan = new FreeFlightManipulator(man);
-	mFreeFlightMan->MakeCameraLookAt(mCamera);
 
 	CreateShapeGeometry();
 	CreateRenderItems();
@@ -126,7 +124,6 @@ void NectarineRenderer::Initialize()
 				mMouse.ReleaseCursor();
 
 			mFreeFlightMan->Update(mKeyboard, mMouse, Time::DeltaTime());
-			mFreeFlightMan->MakeCameraLookAt(mCamera);
 		});
 }
 
@@ -141,7 +138,7 @@ void NectarineRenderer::Update()
 	PROFILE_CPU_SCOPE("Update");
 
 	mViewportPanel.DrawUI();
-	mFreeFlightMan->RenderUI();
+	mFreeFlightMan->DrawUI();
 	mCamera->DrawUI();
 
 	ImGui::Begin("Settings");
@@ -163,6 +160,8 @@ void NectarineRenderer::Update()
 	ImGui::End();
 
 	using namespace DirectX;
+
+	mFreeFlightMan->MakeCameraLookAt(mCamera);
 
 	{
 		PROFILE_CPU_SCOPE("Update pass constants");
@@ -242,12 +241,12 @@ void NectarineRenderer::Render()
 
 void NectarineRenderer::AfterResize()
 {
-	float width = mWindow.GetWidth();
-	float height = mWindow.GetHeight();
+	// float width = mWindow.GetWidth();
+	// float height = mWindow.GetHeight();
 
 	// mCamera->SetLensProjection(35, width / height, 0.1f, 1000.0f);
-	mCamera->SetProjection(45, width / height, 0.1f, 1000.0f);
-	CreateRenderTargets(width, height);
+	// mCamera->SetProjection(45, width / height, 0.1f, 1000.0f);
+	// CreateRenderTargets(width, height);
 }
 
 void NectarineRenderer::CreateRenderTargets(uint32_t inWidth, uint32_t inHeight)
@@ -337,8 +336,7 @@ void NectarineRenderer::CreateRenderItems()
 void NectarineRenderer::ViewportResized(uint32_t inWidth, uint32_t inHeight)
 {
 	float aspect = (float)inWidth / inHeight;
-	// mCamera->SetLensProjection(35, aspect, 0.1f, 1000.0f);
-	mCamera->SetProjection(45, aspect, 0.1f, 1000.0f);
+	mCamera->SetAspect(aspect);
 	CreateRenderTargets(inWidth, inHeight);
 }
 

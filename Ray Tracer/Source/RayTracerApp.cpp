@@ -214,7 +214,7 @@ void RayTracerApp::Update()
 
 	ImGui::End();
 
-	mCameraManipulator->RenderUI();
+	mCameraManipulator->DrawUI();
 
 	mCameraManipulator->MakeCameraLookAt(mMainCamera);
 }
