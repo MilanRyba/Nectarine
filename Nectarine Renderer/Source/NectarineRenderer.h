@@ -7,7 +7,9 @@
 #include "Nectarine/RHI/Texture.h"
 #include "Nectarine/RHI/RootSignature.h"
 
-#include "Nectarine/Graphics/Camera.h"
+#include "Nectarine/Graphics/Camera/Camera.h"
+#include "Nectarine/Graphics/Camera/FreeFlightManipulator.h"
+#include "Nectarine/Graphics/Camera/OrbitManipulator.h"
 #include "Nectarine/Graphics/PrimitiveGenerator.h"
 
 #include "Assets/Shaders/SharedWithShaders.h"
@@ -89,6 +91,7 @@ private:
 
 	Camera* mCamera;
 	FreeFlightManipulator* mFreeFlightMan;
+	OrbitManipulator* mOrbitMan;
 
 	Ref<Texture> mTexture;
 	Ref<Texture> mViewportTexture;     ///< Texture that gets shown in the viewport

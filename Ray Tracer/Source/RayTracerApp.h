@@ -5,7 +5,8 @@
 #include "Nectarine/RHI/Texture.h"
 #include "Nectarine/RHI/RootSignature.h"
 
-#include "Nectarine/Graphics/Camera.h"
+#include "Nectarine/Graphics/Camera/Camera.h"
+#include "Nectarine/Graphics/Camera/FreeFlightManipulator.h"
 
 #include "Assets/SharedWithShaders.h"
 

@@ -37,6 +37,12 @@ void NectarineRenderer::Initialize()
 	man.Position = Vector3(0.0f, 1.25f, -10.0f);
 	mFreeFlightMan = new FreeFlightManipulator(man);
 
+	OrbitSettings orbit;
+	orbit.Position = Vector3(0.0f, 1.25f, -10.0f);
+	orbit.TargetPosition = Vector3::Zero;
+	orbit.OrbitSpeed = Vector2(0.01f);
+	mOrbitMan = new OrbitManipulator(orbit);
+
 	CreateShapeGeometry();
 	CreateRenderItems();
 
@@ -118,12 +124,13 @@ void NectarineRenderer::Initialize()
 
 	mViewportPanel.OnHovered.AddLambda([this]()
 		{
-			if (mMouse.IsButtonDown(EMouseButton::Right))
+			// bool updated = mFreeFlightMan->Update(mKeyboard, mMouse, Time::DeltaTime());
+			bool updated = mOrbitMan->Update(mKeyboard, mMouse, Time::DeltaTime());
+
+			if (updated)
 				mMouse.CaptureCursor(mViewportPanel.GetViewport());
 			else
 				mMouse.ReleaseCursor();
-
-			mFreeFlightMan->Update(mKeyboard, mMouse, Time::DeltaTime());
 		});
 }
 
@@ -131,6 +138,7 @@ void NectarineRenderer::Shutdown()
 {
 	delete mCamera;
 	delete mFreeFlightMan;
+	delete mOrbitMan;
 }
 
 void NectarineRenderer::Update()
@@ -138,7 +146,8 @@ void NectarineRenderer::Update()
 	PROFILE_CPU_SCOPE("Update");
 
 	mViewportPanel.DrawUI();
-	mFreeFlightMan->DrawUI();
+	// mFreeFlightMan->DrawUI();
+	mOrbitMan->DrawUI();
 	mCamera->DrawUI();
 
 	ImGui::Begin("Settings");
@@ -161,7 +170,8 @@ void NectarineRenderer::Update()
 
 	using namespace DirectX;
 
-	mFreeFlightMan->MakeCameraLookAt(mCamera);
+	// mFreeFlightMan->MakeCameraLookAt(mCamera);
+	mOrbitMan->MakeCameraLookAt(mCamera);
 
 	{
 		PROFILE_CPU_SCOPE("Update pass constants");

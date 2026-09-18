@@ -179,7 +179,7 @@ void RayTracerApp::Update()
 		{
 			mMainCamera->SetLensProjection(mFocalLength, (float)mViewportTexture->GetWidth()  / mViewportTexture->GetHeight(), 0.1f, 1000.0f);
 		}
-		ImGui::Text("Vertical Field of View: %.2f", mMainCamera->GetFieldOfViewInDegrees(Camera::EFov::Vertical));
+		ImGui::Text("Vertical Field of View: %.2f", mMainCamera->GetFieldOfViewInDegrees());
 
 		if (ImGui::Button("Reset"))
 		{
@@ -239,7 +239,7 @@ void RayTracerApp::Render()
 		frame.ClipToView = mMainCamera->GetProjectionMatrix().Invert();
 		frame.ViewToWorld = mMainCamera->GetWorldMatrix();
 		frame.CameraPosition = mMainCamera->GetPosition();
-		frame.FOV = mMainCamera->GetFieldOfViewInDegrees(Camera::EFov::Vertical);
+		frame.FOV = mMainCamera->GetFieldOfViewInDegrees();
 
 		frame.Resolution = Vector2(mRTOutputTexture->GetWidth(), mRTOutputTexture->GetHeight());
 		frame.ResolutionInv = 1.0 / frame.Resolution;
