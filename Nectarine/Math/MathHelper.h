@@ -69,6 +69,8 @@ namespace Math {
 	Matrix CreateLookAtMatrix(const Vector3& inPosition, const Vector3& inTarget, const Vector3& inUp);
 	Matrix CreateLookToMatrix(const Vector3& inPosition, const Vector3& inDirection, const Vector3& inUp);
 
+	Matrix CreateWorldLookAtMatrix(const Vector3& inPosition, const Vector3& inTarget, const Vector3& inUp);
+
 	/// Inverse a rigid transformation matrix (translation and rotation only)
 	/// @param inMat The matrix to be inversed
 	/// @return The inversed matrix

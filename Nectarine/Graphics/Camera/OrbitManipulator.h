@@ -30,8 +30,9 @@ public:
 	void JumpToBookmark(const OrbitBookmark& inBookmark);
 
 private:
-	void UpdateOrientation();
+	void UpdateWorldMatrix();
 
+	/// Orbit around pivot.
 	void Orbit(Int2 inMouseDelta);
 
 	void Pan(Int2 inMouseDelta);

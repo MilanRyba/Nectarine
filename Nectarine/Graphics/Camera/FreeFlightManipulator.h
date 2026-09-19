@@ -36,7 +36,7 @@ public:
 	void JumpToBookmark(const FreeFlightBookmark& inBookmark);
 
 private:
-	void UpdateOrientation();
+	void UpdateWorldMatrix();
 
 	void Move(const Vector3& inWorldDirection, float inDeltaTime);
 	void PanAndTilt(Int2 inMouseDelta);

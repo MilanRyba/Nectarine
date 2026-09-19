@@ -9,7 +9,7 @@ FreeFlightManipulator::FreeFlightManipulator(const ManipulatorSettings& inSettin
 {
 	mPitch = inSettings.StartPitch;
 	mYaw = inSettings.StartYaw;
-	UpdateOrientation();
+	UpdateWorldMatrix();
 }
 
 void FreeFlightManipulator::MakeCameraLookAt(Camera* inCamera)
@@ -17,7 +17,7 @@ void FreeFlightManipulator::MakeCameraLookAt(Camera* inCamera)
 	inCamera->SetWorldMatrix(mWorld);
 }
 
-void FreeFlightManipulator::UpdateOrientation()
+void FreeFlightManipulator::UpdateWorldMatrix()
 {
 	mWorld = Matrix::CreateFromQuaternion(Quaternion::CreateFromYawPitchRoll(mYaw, mPitch, 0.0f));
 	mWorld.Translation(mPosition);
@@ -87,7 +87,7 @@ void FreeFlightManipulator::PanAndTilt(Int2 inMouseDelta)
 	mPitch = Math::Clamp(mPitch + inMouseDelta.y * mPanSpeed.y, MinPitch, MaxPitch);
 	mYaw = Math::ModAngle(mYaw + inMouseDelta.x * mPanSpeed.x);
 
-	UpdateOrientation();
+	UpdateWorldMatrix();
 }
 
 void FreeFlightManipulator::Scroll(float inScrollDelta)
@@ -140,7 +140,7 @@ void FreeFlightManipulator::JumpToBookmark(const FreeFlightBookmark& inBookmark)
 {
 	mPitch = inBookmark.Pitch;
 	mYaw = inBookmark.Yaw;
-	UpdateOrientation();
+	UpdateWorldMatrix();
 
 	mPosition = inBookmark.Position;
 	mWorld.Translation(mPosition);

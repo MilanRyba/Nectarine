@@ -88,6 +88,24 @@ namespace Math {
         return R;
     }
 
+    Matrix CreateWorldLookAtMatrix(const Vector3& inPosition, const Vector3& inTarget, const Vector3& inUp)
+    {
+        Vector3 forward = inTarget - inPosition;
+        forward.Normalize();
+
+        Vector3 right = inUp.Cross(forward);
+        right.Normalize();
+
+        Vector3 up = forward.Cross(right);
+
+        Matrix m;
+        m.Right(right);
+        m.Up(up);
+        m.Backward(forward);
+        m.Translation(inPosition);
+        return m;
+    }
+
     Matrix InverseRigidTransform(const Matrix& inMat)
     {
         // | R T |^-1   | Rt -Rt*T |

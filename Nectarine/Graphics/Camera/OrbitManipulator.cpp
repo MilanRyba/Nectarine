@@ -16,14 +16,12 @@ OrbitManipulator::OrbitManipulator(const OrbitSettings& inSettings)
 
 	mOrbitSpeed = inSettings.OrbitSpeed;
 
-	UpdateOrientation();
+	UpdateWorldMatrix();
 }
 
-void OrbitManipulator::UpdateOrientation()
+void OrbitManipulator::UpdateWorldMatrix()
 {
-	// TODO: Calculate LookAt as a world matrix
-	mWorld = Math::CreateLookAtMatrix(CalculatePosition(), mPivot, Vector3::Up);
-	mWorld = Math::InverseRigidTransform(mWorld);
+	mWorld = Math::CreateWorldLookAtMatrix(CalculatePosition(), mPivot, Vector3::Up);
 }
 
 void OrbitManipulator::MakeCameraLookAt(Camera* inCamera)
@@ -63,7 +61,7 @@ void OrbitManipulator::Orbit(Int2 inMouseDelta)
 	mPhi -= inMouseDelta.x * mOrbitSpeed.x;
 	mTheta = Math::Clamp(mTheta + inMouseDelta.y * mOrbitSpeed.y, -MaxTheta, MaxTheta);
 
-	UpdateOrientation();
+	UpdateWorldMatrix();
 }
 
 void OrbitManipulator::Pan(Int2 inMouseDelta)
@@ -72,7 +70,7 @@ void OrbitManipulator::Pan(Int2 inMouseDelta)
 	mPivot -= mWorld.Right() * inMouseDelta.x * mDistance * PanSpeed;
 	mPivot += mWorld.Up() * inMouseDelta.y * mDistance * PanSpeed;
 
-	UpdateOrientation();
+	UpdateWorldMatrix();
 }
 
 void OrbitManipulator::Dolly(Int2 inMouseDelta)
@@ -84,7 +82,7 @@ void OrbitManipulator::Dolly(Int2 inMouseDelta)
 		mDistance = 1.0f;
 	}
 
-	UpdateOrientation();
+	UpdateWorldMatrix();
 }
 
 void OrbitManipulator::Scroll(float inScrollDelta)
