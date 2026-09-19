@@ -99,7 +99,7 @@ PrimitiveMeshData PrimitiveMeshGenerator::CreateCylinder(
         float ring_height = -0.5f * inHeight + ring_idx * subdivision_height;
         float ring_radius = inBottomRadius + ring_idx * radius_delta;
 
-        float vertex_angle_delta = 2.0f * Math::PI / inNumSubdivisionsAxis;
+        float vertex_angle_delta = 2.0f * Math::Pi / inNumSubdivisionsAxis;
         for (uint32_t vertex_idx = 0; vertex_idx <= inNumSubdivisionsAxis; vertex_idx++)
         {
             PrimitiveMeshVertex v;
@@ -222,7 +222,7 @@ void PrimitiveMeshGenerator::BuildCylinderCap(bool inTopCap, float inRadius, flo
     uint32_t base_idx = (uint32_t)outMeshData.Vertices.size();
 
     float y = 0.5f * inHeight * (inTopCap ? 1.0f : -1.0f);
-    float vertex_angle_delta = 2.0f * Math::PI / inNumSubdivisionsAxis;
+    float vertex_angle_delta = 2.0f * Math::Pi / inNumSubdivisionsAxis;
 
     // Duplicate cap ring vertices
     for (uint32_t vertex_idx = 0; vertex_idx <= inNumSubdivisionsAxis; vertex_idx++)

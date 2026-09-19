@@ -8,9 +8,9 @@ using namespace DirectX::SimpleMath;
 
 namespace Math {
 
-	constexpr float PI = 3.14159265358979323846f;
+	constexpr float Pi = 3.14159265358979323846f;
 	constexpr float PiDiv2 = 1.57079632679489661923f;
-	constexpr float PI2 = 6.28318530717958647692f;
+	constexpr float Pi2 = 6.28318530717958647692f;
 
 	template<typename T>
 	constexpr T Max(const T& inA, const T& inB)
@@ -78,13 +78,13 @@ namespace Math {
 	inline float ModAngle(float inAngle)
 	{
 		// Normalize the range from 0.0 to (PI * 2)
-		inAngle += PI;
+		inAngle += Pi;
 
 		float temp = std::fabs(inAngle);
-		temp = temp - (PI2 * static_cast<float>(static_cast<int32_t>(temp / PI2)));
+		temp = temp - (Pi2 * static_cast<float>(static_cast<int32_t>(temp / Pi2)));
 
 		// Restore the number to the range of -PI to PI
-		temp -= PI;
+		temp -= Pi;
 
 		if (inAngle < 0.0f)
 			temp = -temp;
@@ -98,7 +98,7 @@ namespace Math {
 
 		float azimuth = Vector2(DirectX::XMVectorATan2(Vector2(inXYZ.z), Vector2(inXYZ.x))).x;
 		if (azimuth < 0.0f)
-			azimuth = PI2 + azimuth;
+			azimuth = Pi2 + azimuth;
 
 		return Vector2(azimuth, elevation);
 	}

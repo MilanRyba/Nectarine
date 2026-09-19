@@ -8,21 +8,22 @@ OrbitManipulator::OrbitManipulator(const OrbitSettings& inSettings)
 	mPivot = inSettings.TargetPosition;
 	mDistance = Vector3::Distance(inSettings.Position, mPivot);
 
-	// Math::CartesianToSpherical()
-
-	Vector3 pivot_to_pos = inSettings.Position - mPivot;
-	Vector3 pos = Vector3(pivot_to_pos.x / mDistance, pivot_to_pos.z / mDistance, pivot_to_pos.z / mDistance);
-	mPhi = atan2f(pos.x, pos.z);
-	mTheta = asinf(pos.y);
+	Vector3 normalized_position;
+	inSettings.Position.Normalize(normalized_position);
+	Vector2 phi_theta = Math::CartesianToSpherical(normalized_position);
+	mPhi = phi_theta.x;
+	mTheta = phi_theta.y;
 
 	mOrbitSpeed = inSettings.OrbitSpeed;
+
+	UpdateOrientation();
 }
 
 void OrbitManipulator::UpdateOrientation()
 {
-	mWorld = Matrix::CreateFromQuaternion(Quaternion::CreateFromYawPitchRoll(mPhi, mTheta, 0.0f));
-	mPosition = mPivot - mWorld.Backward() * mDistance;
-	mWorld.Translation(mPosition);
+	// TODO: Calculate LookAt as a world matrix
+	mWorld = Math::CreateLookAtMatrix(CalculatePosition(), mPivot, Vector3::Up);
+	mWorld = Math::InverseRigidTransform(mWorld);
 }
 
 void OrbitManipulator::MakeCameraLookAt(Camera* inCamera)
@@ -37,17 +38,10 @@ bool OrbitManipulator::Update(const Keyboard& inKeyboard, const Mouse& inMouse, 
 
 	Scroll(inMouse.GetWheelDelta());
 
-	// TODO: Scrolling
-	// Scrolling up moves forward
-	// Scrolling down moves backward
-
 	Int2 mouse_delta = inMouse.GetMouseDelta();
 
 	if (inMouse.IsButtonDown(EMouseButton::Left))
 	{
-		if (!mOrbiting)
-			EnterOrbiting();
-
 		Orbit(mouse_delta);
 	}
 	else if (inMouse.IsButtonDown(EMouseButton::Middle))
@@ -59,17 +53,15 @@ bool OrbitManipulator::Update(const Keyboard& inKeyboard, const Mouse& inMouse, 
 		Dolly(mouse_delta);
 	}
 
-	// If only we had some OnMouseButtonBegin or whatever
-	if (mOrbiting && !inMouse.IsButtonDown(EMouseButton::Left))
-		StopOrbiting();
-
 	return true;
 }
 
 void OrbitManipulator::Orbit(Int2 inMouseDelta)
 {
-	mPhi += mPhiDirection * inMouseDelta.x * mOrbitSpeed.x;
-	mTheta += inMouseDelta.y * mOrbitSpeed.y;
+	const float MaxTheta = Math::PiDiv2 - 0.001f;
+
+	mPhi -= inMouseDelta.x * mOrbitSpeed.x;
+	mTheta = Math::Clamp(mTheta + inMouseDelta.y * mOrbitSpeed.y, -MaxTheta, MaxTheta);
 
 	UpdateOrientation();
 }
@@ -100,15 +92,9 @@ void OrbitManipulator::Scroll(float inScrollDelta)
 	Dolly(Int2(inScrollDelta * 25.0f, 0.0f));
 }
 
-void OrbitManipulator::EnterOrbiting()
+Vector3 OrbitManipulator::CalculatePosition() const
 {
-	mPhiDirection = mWorld.Up().y < 0.0f ? -1.0f : 1.0f;
-	mOrbiting = true;
-}
-
-void OrbitManipulator::StopOrbiting()
-{
-	mOrbiting = false;
+	return mPivot + mDistance * Math::SphericalToCartesian(mPhi, mTheta);
 }
 
 OrbitBookmark OrbitManipulator::GetCurrentBookmark() const
@@ -130,16 +116,18 @@ void OrbitManipulator::DrawUI()
 {
 	ImGui::Begin("Orbit");
 
-	Vector3 position = mWorld.Translation();
-	PrintVec3("Position", position);
+	PrintVec3("Position", mWorld.Translation());
+	PrintVec3("Right", mWorld.Right());
+	PrintVec3("Up", mWorld.Up());
+	PrintVec3("Forward", mWorld.Backward());
 
-	Vector3 pos = Math::SphericalToCartesian(mPhi, mTheta);
-	PrintVec3("Spherical Position", pos);
+	PrintVec3("Spherical Position", Math::SphericalToCartesian(mPhi, mTheta));
+	PrintVec3("Spherical Position (Mod)", CalculatePosition());
 
 	PrintVec3("Pivot", mPivot);
-	ImGui::Text("Phi: %.2f, Theta: %.2f", mPhi, mTheta);
-
-	ImGui::Text("Phi Direction: %.1f", mPhiDirection);
+	ImGui::Text("Phi: %.2f", mPhi);
+	ImGui::Text("Theta: %.2f", mTheta);
+	ImGui::Text("Distance: %.2f", mDistance);
 
 	ImGui::End();
 }

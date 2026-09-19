@@ -41,22 +41,35 @@ private:
 	void Dolly(Int2 inMouseDelta);
 
 	void Scroll(float inScrollDelta);
+	
+	/// Calculate camera's world space position from spherical coordinates and pivot.
+	Vector3 CalculatePosition() const;
 
-	void EnterOrbiting();
-	void StopOrbiting();
-
-	Vector3 mPosition;    ///< Position of the camera in world space
-	Vector3 mPivot;
+	/// Camera's world space matrix.
 	Matrix mWorld = Matrix::Identity;
 
+	/// The point around which the camera is orbiting.
+	Vector3 mPivot;
+
+	/// Angle of rotation around the Y axis.
+	///    Phi=Pi/2 ... +Z
+	///                  |
+	/// Phi=Pi ... -X ---|--- +X ... Phi=0
+	///                  |
+	///   Phi=3Pi/2 ... -Z
 	float mPhi = 0.0f;
+
+	/// The angle measured from the XZ plane.
+	///   +Y ... Theta=Pi/2
+	///    |
+	/// ---|--- XZ plane ... Theta=0
+	///    |
+	///   -Y ... Theta=-Pi/2
 	float mTheta = 0.0f;
+
+	/// Distance from camera's position to the pivot.
 	float mDistance = 5.0f;
 
 	Vector2 mOrbitSpeed;
 	float mZoomSpeed = 0.01f;
-	float mPhiDirection = 1.0f;
-	bool mOrbiting = false;
-	// float mPitch = 0.0f;  ///< Rotation around the X axis
-	// float mYaw = 0.0f;    ///< Rotation around the Y axis
 };
