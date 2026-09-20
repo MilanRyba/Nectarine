@@ -20,7 +20,7 @@ class OrbitManipulator
 public:
 	OrbitManipulator(const OrbitSettings& inSettings);
 
-	bool Update(const Keyboard& inKeyboard, const Mouse& inMouse, float inDeltaTime);
+	bool Update(const Keyboard& inKeyboard, const Mouse& inMouse, [[maybe_unused]] float inDeltaTime);
 
 	void MakeCameraLookAt(Camera* inCamera);
 
@@ -41,10 +41,12 @@ private:
 	/// Moving the mouse up or left dollies backward whilst moving down and right dollies forward.
 	void Dolly(Int2 inMouseDelta);
 
-	void Scroll(float inScrollDelta);
+	void Scroll(int inScrollDelta);
 	
 	/// Calculate camera's world space position from spherical coordinates and pivot.
 	Vector3 CalculatePosition() const;
+
+	float CalculateDollySpeed() const;
 
 	/// Camera's world space matrix.
 	Matrix mWorld = Matrix::Identity;
@@ -72,5 +74,6 @@ private:
 	float mDistance = 5.0f;
 
 	Vector2 mOrbitSpeed;
-	float mZoomSpeed = 0.01f;
+
+	const float cDollySpeed = 0.005f;
 };

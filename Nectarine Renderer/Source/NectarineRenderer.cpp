@@ -127,10 +127,10 @@ void NectarineRenderer::Initialize()
 			// bool updated = mFreeFlightMan->Update(mKeyboard, mMouse, Time::DeltaTime());
 			bool updated = mOrbitMan->Update(mKeyboard, mMouse, Time::DeltaTime());
 
-			// if (updated)
-			// 	mMouse.CaptureCursor(mViewportPanel.GetViewport());
-			// else
-			// 	mMouse.ReleaseCursor();
+			if (updated)
+				mMouse.CaptureCursor(mViewportPanel.GetViewport());
+			else
+				mMouse.ReleaseCursor();
 		});
 }
 

@@ -29,12 +29,12 @@ void OrbitManipulator::MakeCameraLookAt(Camera* inCamera)
 	inCamera->SetWorldMatrix(mWorld);
 }
 
-bool OrbitManipulator::Update(const Keyboard& inKeyboard, const Mouse& inMouse, float inDeltaTime)
+bool OrbitManipulator::Update(const Keyboard& inKeyboard, const Mouse& inMouse, [[maybe_unused]] float inDeltaTime)
 {
 	if (!inKeyboard.IsKeyDown(EKey::Alt))
 		return false;
 
-	Scroll(inMouse.GetWheelDelta());
+	Scroll((int)inMouse.GetWheelDelta());
 
 	Int2 mouse_delta = inMouse.GetMouseDelta();
 
@@ -67,16 +67,18 @@ void OrbitManipulator::Orbit(Int2 inMouseDelta)
 void OrbitManipulator::Pan(Int2 inMouseDelta)
 {
 	const float PanSpeed = 0.001f;
-	mPivot -= mWorld.Right() * inMouseDelta.x * mDistance * PanSpeed;
-	mPivot += mWorld.Up() * inMouseDelta.y * mDistance * PanSpeed;
+	mPivot -= mWorld.Right() * (float)inMouseDelta.x * mDistance * PanSpeed;
+	mPivot += mWorld.Up() * (float)inMouseDelta.y * mDistance * PanSpeed;
 
 	UpdateWorldMatrix();
 }
 
 void OrbitManipulator::Dolly(Int2 inMouseDelta)
 {
-	mDistance -= inMouseDelta.x * mZoomSpeed;
-	mDistance -= inMouseDelta.y * mZoomSpeed;
+	float speed = CalculateDollySpeed();
+
+	mDistance -= inMouseDelta.x * speed;
+	mDistance -= inMouseDelta.y * speed;
 	if (mDistance < 1.0f)
 	{
 		mDistance = 1.0f;
@@ -85,14 +87,22 @@ void OrbitManipulator::Dolly(Int2 inMouseDelta)
 	UpdateWorldMatrix();
 }
 
-void OrbitManipulator::Scroll(float inScrollDelta)
+void OrbitManipulator::Scroll(int inScrollDelta)
 {
-	Dolly(Int2(inScrollDelta * 25.0f, 0.0f));
+	Dolly(Int2(inScrollDelta * 40, 0));
 }
 
 Vector3 OrbitManipulator::CalculatePosition() const
 {
 	return mPivot + mDistance * Math::SphericalToCartesian(mPhi, mTheta);
+}
+
+float OrbitManipulator::CalculateDollySpeed() const
+{
+	float distance = mDistance * 0.3f;
+	distance = Math::Max(distance, 0.0f);
+	float speed = std::pow(distance, 0.9f);
+	return speed * cDollySpeed;
 }
 
 OrbitBookmark OrbitManipulator::GetCurrentBookmark() const
