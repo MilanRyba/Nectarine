@@ -101,7 +101,7 @@ float OrbitManipulator::CalculateDollySpeed() const
 {
 	float distance = mDistance * 0.3f;
 	distance = Math::Max(distance, 0.0f);
-	float speed = std::pow(distance, 0.9f);
+	float speed = std::pow(distance, 0.87f);
 	return speed * cDollySpeed;
 }
 

@@ -126,11 +126,6 @@ void NectarineRenderer::Initialize()
 		{
 			// bool updated = mFreeFlightMan->Update(mKeyboard, mMouse, Time::DeltaTime());
 			bool updated = mOrbitMan->Update(mKeyboard, mMouse, Time::DeltaTime());
-
-			if (updated)
-				mMouse.CaptureCursor(mViewportPanel.GetViewport());
-			else
-				mMouse.ReleaseCursor();
 		});
 }
 
@@ -168,12 +163,11 @@ void NectarineRenderer::Update()
 
 	ImGui::End();
 
-	using namespace DirectX;
-
 	// mFreeFlightMan->MakeCameraLookAt(mCamera);
 	mOrbitMan->MakeCameraLookAt(mCamera);
 
 	{
+		using namespace DirectX;
 		PROFILE_CPU_SCOPE("Update pass constants");
 
 		// Update pass constants for this frame

@@ -2,7 +2,6 @@
 #include "FreeFlightManipulator.h"
 
 #include "imgui.h"
-#include "OrbitManipulator.h"
 
 FreeFlightManipulator::FreeFlightManipulator(const ManipulatorSettings& inSettings)
 	: mPosition(inSettings.Position)
