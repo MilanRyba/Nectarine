@@ -98,11 +98,21 @@ Vector3 OrbitManipulator::CalculatePosition() const
 OrbitBookmark OrbitManipulator::GetCurrentBookmark() const
 {
 	OrbitBookmark bookmark;
+	bookmark.Phi = mPhi;
+	bookmark.Theta = mTheta;
+	bookmark.Distance = mDistance;
+	bookmark.Pivot = mPivot;
 	return bookmark;
 }
 
 void OrbitManipulator::JumpToBookmark(const OrbitBookmark& inBookmark)
 {
+	mPhi = inBookmark.Phi;
+	mTheta = inBookmark.Theta;
+	mDistance = inBookmark.Distance;
+	mPivot = inBookmark.Pivot;
+
+	UpdateWorldMatrix();
 }
 
 static void PrintVec3(const char* inMessage, const Vector3& inV)
@@ -126,6 +136,17 @@ void OrbitManipulator::DrawUI()
 	ImGui::Text("Phi: %.2f", mPhi);
 	ImGui::Text("Theta: %.2f", mTheta);
 	ImGui::Text("Distance: %.2f", mDistance);
+
+	static OrbitBookmark bookmark;
+	if (ImGui::Button("Save Current Bookmark"))
+	{
+		bookmark = GetCurrentBookmark();
+	}
+
+	if (ImGui::Button("Jump To Saved Bookmark"))
+	{
+		JumpToBookmark(bookmark);
+	}
 
 	ImGui::End();
 }
