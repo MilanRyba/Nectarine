@@ -62,7 +62,7 @@ bool Window::PollMessages()
     POINT p;
     ::GetCursorPos(&p);
     ::ScreenToClient(mhWnd, &p);
-    OnMouseMove(Int2(p.x, p.y));
+    OnMouseMove.Broadcast(Int2(p.x, p.y));
 
     return true;
 }
@@ -170,7 +170,7 @@ LRESULT Window::WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 
         if (should_resize && resized)
         {
-            OnWindowResized(new_width, new_height);
+            OnWindowResized.Broadcast(new_width, new_height);
         }
 
         break;
@@ -183,7 +183,7 @@ LRESULT Window::WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
     case WM_EXITSIZEMOVE: // Sent when the user releases the resize bars
     {
         mResizing = false;
-        OnWindowResized(mWidth, mHeight);
+        OnWindowResized.Broadcast(mWidth, mHeight);
         break;
     }
     case WM_KEYDOWN:
@@ -193,42 +193,42 @@ LRESULT Window::WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         // if (io.WantCaptureKeyboard)
         //     break;
 
-        OnKeyInput((uint32_t)wParam, true);
+        OnKeyInput.Broadcast((uint32_t)wParam, true);
         break;
     }
     case WM_KEYUP:
-        OnKeyInput((uint32_t)wParam, false);
+        OnKeyInput.Broadcast((uint32_t)wParam, false);
         break;
     case WM_SYSKEYDOWN:
-        OnKeyInput((uint32_t)wParam, true);
+        OnKeyInput.Broadcast((uint32_t)wParam, true);
         // MSDN says: 
         // "If you intercept the WM_SYSKEYDOWN message, call DefWindowProc afterward. 
         // Otherwise, you will block the operating system from handling the command."
         return DefWindowProc(hWnd, message, wParam, lParam);
     case WM_SYSKEYUP:
-        OnKeyInput((uint32_t)wParam, false);
+        OnKeyInput.Broadcast((uint32_t)wParam, false);
         break;
 
     case WM_LBUTTONDOWN:
-        OnMouseInput(VK_LBUTTON, true);
+        OnMouseInput.Broadcast(VK_LBUTTON, true);
         break;
     case WM_RBUTTONDOWN:
-        OnMouseInput(VK_RBUTTON, true);
+        OnMouseInput.Broadcast(VK_RBUTTON, true);
         break;
     case WM_MBUTTONDOWN:
-        OnMouseInput(VK_MBUTTON, true);
+        OnMouseInput.Broadcast(VK_MBUTTON, true);
         break;
     case WM_LBUTTONUP:
-        OnMouseInput(VK_LBUTTON, false);
+        OnMouseInput.Broadcast(VK_LBUTTON, false);
         break;
     case WM_RBUTTONUP:
-        OnMouseInput(VK_RBUTTON, false);
+        OnMouseInput.Broadcast(VK_RBUTTON, false);
         break;
     case WM_MBUTTONUP:
-        OnMouseInput(VK_MBUTTON, false);
+        OnMouseInput.Broadcast(VK_MBUTTON, false);
         break;
     case WM_MOUSEWHEEL:
-        OnMouseScroll((float)GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA);
+        OnMouseScroll.Broadcast((float)GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA);
         break;
 
     case WM_DESTROY:

@@ -41,11 +41,12 @@ void Application::Initialize_Internal()
 {
     // Initialize Application
     mWindow.Initialize("Nectarine Application");
-    mWindow.OnKeyInput = [this](uint32_t inKeyCode, bool inIsDown) { mKeyboard.UpdateKey(inKeyCode, inIsDown); };
-    mWindow.OnMouseInput = [this](uint32_t inButton, bool inIsDown) { mMouse.UpdateMouseButton(inButton, inIsDown); };
-    mWindow.OnMouseMove = [this](Int2 inNewMousePosition) { mMouse.UpdateMousePosition(inNewMousePosition); };
-    mWindow.OnMouseScroll = [this](float inWheel) { mMouse.UpdateMouseWheel(inWheel); };
-    mWindow.OnWindowResized = [this](uint32_t inWidth, uint32_t inHeight) { OnWindowResized(inWidth, inHeight); };
+
+    mWindow.OnKeyInput.AddRaw(&mKeyboard, &Keyboard::UpdateKey);
+    mWindow.OnMouseInput.AddRaw(&mMouse, &Mouse::UpdateMouseButton);
+    mWindow.OnMouseMove.AddRaw(&mMouse, &Mouse::UpdateMousePosition);
+    mWindow.OnMouseScroll.AddRaw(&mMouse, &Mouse::UpdateMouseWheel);
+    mWindow.OnWindowResized.AddRaw(this, &Application::OnWindowResized);
 
     mMouse.Initialize(&mWindow);
 

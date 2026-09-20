@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Delegates.h"
+
 class Window
 {
 public:
@@ -25,12 +27,11 @@ public:
 	Int2 ClientToScreen(Int2 inClientCoords) const;
 	Int2 ScreenToClient(Int2 inScreenCoords) const;
 
-	// TODO: Temporary. Use delegates.
-	std::function<void(uint32_t, uint32_t)> OnWindowResized;
-	std::function<void(uint32_t, bool)> OnKeyInput;
-	std::function<void(uint32_t, bool)> OnMouseInput;
-	std::function<void(Int2)> OnMouseMove;
-	std::function<void(float)> OnMouseScroll;
+	MulticastDelegate<uint32_t, uint32_t> OnWindowResized;
+	MulticastDelegate<uint32_t, bool> OnKeyInput;
+	MulticastDelegate<uint32_t, bool> OnMouseInput;
+	MulticastDelegate<Int2> OnMouseMove;
+	MulticastDelegate<float> OnMouseScroll;
 
 private:
 	static LRESULT CALLBACK WndProcStatic(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
