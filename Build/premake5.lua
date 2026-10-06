@@ -122,6 +122,7 @@ solution (SOLUTION_NAME)
         addThirdPartyLibrary("DXC")
         addThirdPartyLibrary("ImGui")
         addThirdPartyLibrary("SimpleMath")
+        addThirdPartyLibrary("TinyOBJ")
 
         includedirs {
             (THIRD_PARTY_DIR .. "D3D12/Include/"),
@@ -130,6 +131,7 @@ solution (SOLUTION_NAME)
             (THIRD_PARTY_DIR .. "DXC/Include/"),
             (THIRD_PARTY_DIR .. "ImGui/"),
             (THIRD_PARTY_DIR .. "SimpleMath/"),
+            (THIRD_PARTY_DIR .. "TinyOBJ/"),
         }
 
         links {
@@ -172,6 +174,7 @@ solution (SOLUTION_NAME)
             (THIRD_PARTY_DIR .. "DXC/Include/"),
             (THIRD_PARTY_DIR .. "ImGui/"),
             (THIRD_PARTY_DIR .. "SimpleMath/"),
+            (THIRD_PARTY_DIR .. "TinyOBJ/"),
         }
 
         addFiles("%{prj.name}")

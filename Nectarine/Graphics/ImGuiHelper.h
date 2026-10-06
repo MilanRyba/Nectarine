@@ -11,4 +11,8 @@ namespace ImGuiHelper {
 	void BeginFrame();
 	void Render(CommandContext* inContext);
 
+	// Helper to display a little (?) mark which shows a tooltip when hovered.
+	// From ImGui code.
+	void HelpMarker(const char* inDesc);
+
 }

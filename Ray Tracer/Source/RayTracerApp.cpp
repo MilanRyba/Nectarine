@@ -216,7 +216,7 @@ void RayTracerApp::Update()
 
 	mCameraManipulator->DrawUI();
 
-	mCameraManipulator->MakeCameraLookAt(mMainCamera);
+	mCameraManipulator->SetCameraWorldMatrix(mMainCamera);
 }
 
 void RayTracerApp::Render()

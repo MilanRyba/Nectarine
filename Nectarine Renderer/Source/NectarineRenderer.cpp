@@ -13,6 +13,8 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 
+#include "tiny_obj_loader.h"
+
 NectarineRenderer::NectarineRenderer()
 {
 }
@@ -23,6 +25,17 @@ NectarineRenderer::~NectarineRenderer()
 
 void NectarineRenderer::Initialize()
 {
+	tinyobj::ObjReader reader;
+
+	// if (!reader.ParseFromFile("Masemeno Nasaku"))
+	// {
+	// 	if (!reader.Error().empty())
+	// 	{
+	// 		NCR_ERROR("TinyObjReader: {}", reader.Error());
+	// 	}
+	// 	exit(1);
+	// }
+
 	using namespace DirectX;
 	auto device = mDevice->GetDevice();
 
@@ -39,8 +52,6 @@ void NectarineRenderer::Initialize()
 
 	OrbitSettings orbit;
 	orbit.Position = Vector3(0.0f, 1.25f, -10.0f);
-	orbit.TargetPosition = Vector3::Zero;
-	orbit.OrbitSpeed = Vector2(0.01f);
 	mOrbitMan = new OrbitManipulator(orbit);
 
 	CreateShapeGeometry();
@@ -164,7 +175,7 @@ void NectarineRenderer::Update()
 	ImGui::End();
 
 	// mFreeFlightMan->MakeCameraLookAt(mCamera);
-	mOrbitMan->MakeCameraLookAt(mCamera);
+	mOrbitMan->SetCameraWorldMatrix(mCamera);
 
 	{
 		using namespace DirectX;

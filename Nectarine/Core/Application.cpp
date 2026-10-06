@@ -19,6 +19,8 @@ void Application::Run()
 
     while (mWindow.PollMessages())
     {
+        gProfiler.Tick();
+
         // If window is not minimized
         Update_Internal();
         Render_Internal();
@@ -56,6 +58,8 @@ void Application::Initialize_Internal()
 
     ImGuiHelper::Initialize(mWindow.GetWindowHandle(), mDevice);
 
+    gProfiler.Initialize();
+
     Initialize();
 }
 
@@ -64,6 +68,8 @@ void Application::Shutdown_Internal()
     mDevice->WaitForGPU();
 
     ImGuiHelper::Shutdown();
+
+    gProfiler.Shutdown();
 
     Shutdown();
 }
@@ -74,8 +80,7 @@ void Application::Update_Internal()
     Time::Tick();
 
     ImGuiHelper::BeginFrame();
-
-    gCPUProfiler.DrawProfilerEvents();
+    gProfiler.DrawUI();
 
     Update();
 

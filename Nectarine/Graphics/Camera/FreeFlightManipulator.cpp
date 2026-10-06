@@ -11,7 +11,7 @@ FreeFlightManipulator::FreeFlightManipulator(const ManipulatorSettings& inSettin
 	UpdateWorldMatrix();
 }
 
-void FreeFlightManipulator::MakeCameraLookAt(Camera* inCamera)
+void FreeFlightManipulator::SetCameraWorldMatrix(Camera* inCamera)
 {
 	inCamera->SetWorldMatrix(mWorld);
 }

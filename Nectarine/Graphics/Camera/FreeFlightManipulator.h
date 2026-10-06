@@ -10,8 +10,6 @@ struct ManipulatorSettings
 {
 	Vector3 Position = Vector3(0, 0, -5);
 	Vector3 TargetPosition = Vector3::Zero;
-	Vector3 UpVector = Vector3::Up;
-	// float ZoomSpeed;
 
 	float StartPitch = 0.0f;
 	float StartYaw = 0.0f;
@@ -24,15 +22,30 @@ struct ManipulatorSettings
 class FreeFlightManipulator
 {
 public:
+	/// Constructor.
 	FreeFlightManipulator(const ManipulatorSettings& inSettings);
 
+	/// Process input.
+	/// Use keyboard to translate the camera:
+	///   W and S dolly the camera forwards and backwards.
+	///   A and D strafe the camera left and right.
+	///   E and Q boom the camera upwards and downwards (along the global up direction (0, 1, 0)).
+	/// Use mouse to pan and tilt the camera.
+	/// @param inDeltaTime The amount of time, in seconds, passed since the previous update.
+	/// @return True if camera's position or orientation has changed. False otherwise.
 	bool Update(const Keyboard& inKeyboard, const Mouse& inMouse, float inDeltaTime);
 
-	void MakeCameraLookAt(Camera* inCamera);
+	/// Set the current world matrix on a camera.
+	/// @param inCamera The camera that will inherit the manipulator's world matrix.
+	void SetCameraWorldMatrix(Camera* inCamera);
 
+	/// Display UI widgets to control manipulator's attributes.
 	void DrawUI();
 
+	/// Get an object that can be used to reset the manipulator back to its current position.
 	FreeFlightBookmark GetCurrentBookmark() const;
+
+	/// Set the manipulators position and orientation back to a stashed state.
 	void JumpToBookmark(const FreeFlightBookmark& inBookmark);
 
 private:

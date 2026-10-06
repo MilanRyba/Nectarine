@@ -1,6 +1,8 @@
 #include "Pch.h"
 #include "Camera.h"
 
+#include "Graphics/ImGuiHelper.h"
+
 #include "imgui.h"
 
 Matrix Camera::Projection(float inFocalLengthInMillimeters, float inAspect, float inNear, float inFar)
@@ -122,20 +124,6 @@ void Camera::RecalculateLensProjection()
 	mFovInDegrees = CalculateFieldOfViewInDegrees(mCurrentFovDirection);
 }
 
-// Helper to display a little (?) mark which shows a tooltip when hovered.
-// In your own code you may want to display an actual icon if you are using a merged icon fonts (see docs/FONTS.md)
-static void HelpMarker(const char* desc)
-{
-	ImGui::TextDisabled("(?)");
-	if (ImGui::BeginItemTooltip())
-	{
-		ImGui::PushTextWrapPos(ImGui::GetFontSize() * 35.0f);
-		ImGui::TextUnformatted(desc);
-		ImGui::PopTextWrapPos();
-		ImGui::EndTooltip();
-	}
-}
-
 void Camera::DrawUI()
 {
 	ImGui::Begin("Camera");
@@ -154,7 +142,7 @@ void Camera::DrawUI()
 	mCurrentFovDirection = (EFov)fov_direction;
 
 	dirty_lens |= ImGui::SliderFloat("Focal Length [mm]", &mFocalLengthInMillimeters, 18.0f, 180.0f);
-	ImGui::SameLine(); HelpMarker("Focal length in millimeters [mm] for a 35mm camera.");
+	ImGui::SameLine(); ImGuiHelper::HelpMarker("Focal length in millimeters [mm] for a 35mm camera.");
 
 	if (dirty)
 		RecalculateProjection();

@@ -8,25 +8,32 @@
 
 struct OrbitSettings
 {
-	Vector3 Position = Vector3(0, 0, -5);
+	Vector3 Position = Vector3(0.0f, 1.0f, -5.0f);
 	Vector3 TargetPosition = Vector3::Zero;
-	Vector3 UpVector = Vector3::Up;
-	Vector2 OrbitSpeed;
-	float ZoomSpeed;
 };
 
 class OrbitManipulator
 {
 public:
+	/// Constructor.
 	OrbitManipulator(const OrbitSettings& inSettings);
 
+	/// Process input.
+	/// Use mouse to pan and tilt the camera.
+	/// @return True if camera's position or orientation has changed. False otherwise.
 	bool Update(const Keyboard& inKeyboard, const Mouse& inMouse, [[maybe_unused]] float inDeltaTime);
 
-	void MakeCameraLookAt(Camera* inCamera);
+	/// Set the current world matrix on a camera.
+	/// @param inCamera The camera that will inherit the manipulator's world matrix.
+	void SetCameraWorldMatrix(Camera* inCamera);
 
+	/// Display UI widgets to control manipulator's attributes.
 	void DrawUI();
 
+	/// Get an object that can be used to reset the manipulator back to its current position.
 	OrbitBookmark GetCurrentBookmark() const;
+
+	/// Set the manipulators position and orientation back to a stashed state.
 	void JumpToBookmark(const OrbitBookmark& inBookmark);
 
 private:
@@ -55,25 +62,22 @@ private:
 	Vector3 mPivot;
 
 	/// Angle of rotation around the Y axis.
-	///    Phi=Pi/2 ... +Z
-	///                  |
-	/// Phi=Pi ... -X ---|--- +X ... Phi=0
-	///                  |
-	///   Phi=3Pi/2 ... -Z
 	float mPhi = 0.0f;
 
 	/// The angle measured from the XZ plane.
-	///   +Y ... Theta=Pi/2
-	///    |
-	/// ---|--- XZ plane ... Theta=0
-	///    |
-	///   -Y ... Theta=-Pi/2
 	float mTheta = 0.0f;
+
+	///                 PHI                |            THETA
+	/// -----------------------------------|-------------------------------
+	///    Phi=Pi/2 ... +Z                 |   +Y ... Theta=Pi/2
+	///                  |                 |    |
+	/// Phi=Pi ... -X ---|--- +X ... Phi=0 | ---|--- XZ plane ... Theta=0
+	///                  |                 |    |
+	///   Phi=3Pi/2 ... -Z                 |   -Y ... Theta=-Pi/2
 
 	/// Distance from camera's position to the pivot.
 	float mDistance = 5.0f;
 
-	Vector2 mOrbitSpeed;
-
+	const Vector2 cOrbitSpeed = Vector2(0.01f);
 	const float cDollySpeed = 0.005f;
 };

@@ -14,8 +14,6 @@ OrbitManipulator::OrbitManipulator(const OrbitSettings& inSettings)
 	mPhi = phi_theta.x;
 	mTheta = phi_theta.y;
 
-	mOrbitSpeed = inSettings.OrbitSpeed;
-
 	UpdateWorldMatrix();
 }
 
@@ -24,7 +22,7 @@ void OrbitManipulator::UpdateWorldMatrix()
 	mWorld = Math::CreateWorldLookAtMatrix(CalculatePosition(), mPivot, Vector3::Up);
 }
 
-void OrbitManipulator::MakeCameraLookAt(Camera* inCamera)
+void OrbitManipulator::SetCameraWorldMatrix(Camera* inCamera)
 {
 	inCamera->SetWorldMatrix(mWorld);
 }
@@ -58,8 +56,8 @@ void OrbitManipulator::Orbit(Int2 inMouseDelta)
 {
 	const float MaxTheta = Math::PiDiv2 - 0.001f;
 
-	mPhi -= inMouseDelta.x * mOrbitSpeed.x;
-	mTheta = Math::Clamp(mTheta + inMouseDelta.y * mOrbitSpeed.y, -MaxTheta, MaxTheta);
+	mPhi -= inMouseDelta.x * cOrbitSpeed.x;
+	mTheta = Math::Clamp(mTheta + inMouseDelta.y * cOrbitSpeed.y, -MaxTheta, MaxTheta);
 
 	UpdateWorldMatrix();
 }
