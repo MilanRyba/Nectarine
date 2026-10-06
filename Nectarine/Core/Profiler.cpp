@@ -1,6 +1,5 @@
 #include "Pch.h"
 #include "Profiler.h"
-#include "FileSystem.h"
 
 #include "Nectarine/RHI/Device.h"
 
@@ -56,7 +55,7 @@ void Profiler::Shutdown()
 	mCPUEvents.clear();
 }
 
-void Profiler::BeginEvent(ID3D12GraphicsCommandList* inCommandList, const char* inName, const char* inFileName, uint32_t inLine)
+void Profiler::BeginEvent(ID3D12GraphicsCommandList* inCommandList, const char* inName)
 {
 }
 
@@ -64,7 +63,7 @@ void Profiler::EndEvent(ID3D12GraphicsCommandList* inCommandList)
 {
 }
 
-uint32_t Profiler::BeginCPUEvent(const char* inName, const char* inFileName, uint32_t inLine)
+uint32_t Profiler::BeginCPUEvent(const char* inName)
 {
 	NCR_ASSERT(inName != nullptr);
 
@@ -80,17 +79,17 @@ uint32_t Profiler::BeginCPUEvent(const char* inName, const char* inFileName, uin
 
 	if (event_idx == uint32_t(-1))
 	{
+		// Didn't find this event, register it if there is still room
 		NCR_ASSERT(mNumCPUEvents < MaxProfiles);
+
 		event_idx = mNumCPUEvents++;
 		mCPUEvents[event_idx].Name = inName;
-		mCPUEvents[event_idx].FileName = GetFileName(inFileName).data();
-		mCPUEvents[event_idx].Line = inLine;
+		mCPUEvents[event_idx].CPUEvent = true;
 	}
 
 	ProfilerEvent& event = mCPUEvents[event_idx];
 	NCR_ASSERT(event.EventStarted == false);
 	NCR_ASSERT(event.EventFinished == false);
-	event.CPUProfile = true;
 	event.Active = true;
 
 	QueryPerformanceCounter((LARGE_INTEGER*)(&event.StartTime));
@@ -114,7 +113,7 @@ void Profiler::EndCPUEvent(uint32_t inEventIdx)
 	event.EventStarted = false;
 }
 
-void Profiler::Tick()
+void Profiler::ResolvePreviousFrame()
 {
 	uint64_t frequency = 0;
 	QueryPerformanceFrequency((LARGE_INTEGER*)&frequency);
@@ -122,7 +121,7 @@ void Profiler::Tick()
 	
 	for (uint32_t i = 0; i < mNumCPUEvents; i++)
 	{
-		ProcessEvent(mCPUEvents[i], i, TicksToMs);
+		ResolveEvent(mCPUEvents[i], i, TicksToMs);
 	}
 }
 
@@ -144,7 +143,7 @@ void Profiler::DrawUI()
 	ImGui::End();
 }
 
-void Profiler::ProcessEvent(ProfilerEvent& inEvent, uint32_t inIdx, double inTicksToMs)
+void Profiler::ResolveEvent(ProfilerEvent& inEvent, uint32_t inIdx, double inTicksToMs)
 {
 	inEvent.EventFinished = false;
 
@@ -155,7 +154,7 @@ void Profiler::ProcessEvent(ProfilerEvent& inEvent, uint32_t inIdx, double inTic
 	}
 
 	double time = 0.0;
-	if (inEvent.CPUProfile)
+	if (inEvent.CPUEvent)
 	{
 		time = inTicksToMs * (double)(inEvent.EndTime - inEvent.StartTime);
 	}
@@ -185,14 +184,9 @@ void Profiler::ProcessEvent(ProfilerEvent& inEvent, uint32_t inIdx, double inTic
 	inEvent.DrawEventTiming = true;
 }
 
-CPUProfileScope::CPUProfileScope(const char* inFunctionName, const char* inFileName, uint32_t inLine)
+CPUProfileScope::CPUProfileScope(const char* inName)
 {
-	mIdx = gProfiler.BeginCPUEvent(inFunctionName, inFileName, inLine);
-}
-
-CPUProfileScope::CPUProfileScope(const char* inFunctionName, const char* inFileName, uint32_t inLine, const char* inName)
-{
-	mIdx = gProfiler.BeginCPUEvent(inName, inFileName, inLine);
+	mIdx = gProfiler.BeginCPUEvent(inName);
 }
 
 CPUProfileScope::~CPUProfileScope()

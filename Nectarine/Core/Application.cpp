@@ -19,7 +19,7 @@ void Application::Run()
 
     while (mWindow.PollMessages())
     {
-        gProfiler.Tick();
+        gProfiler.ResolvePreviousFrame();
 
         // If window is not minimized
         Update_Internal();

@@ -4,19 +4,17 @@
 
 extern class Profiler gProfiler;
 
-#define PROFILE_CPU_SCOPE(...) CPUProfileScope NCR_CONCAT(profiler, __COUNTER__)(__FUNCTION__, __FILE__, __LINE__, __VA_ARGS__)
+#define PROFILE_CPU_SCOPE(...) CPUProfileScope NCR_CONCAT(profiler, __COUNTER__)(__VA_ARGS__)
 
 struct ProfilerEvent
 {
-	const char* Name = nullptr; ///< Name of the event
-	const char* FileName = nullptr; ///< Name of the file where the event was started
-	uint32_t Line = 0; ///< Line number on which the event started
+	const char* Name = nullptr;   ///< Name of the event
 
-	bool EventStarted = false;
-	bool EventFinished = false;
-	bool CPUProfile = false;
-	bool Active = false;
-	bool DrawEventTiming = false;
+	bool EventStarted = false;    ///< Indicates if the event was begun with a call to BeginEvent/BeginCPUEvent.
+	bool EventFinished = false;   ///< Indicates if the event was ended with a call to EndEvent/EndCPUEvent, after it was begun.
+	bool CPUEvent = false;
+	bool Active = false;          ///< Internal flag telling the profiler if the event was recorded this frame.
+	bool DrawEventTiming = false; ///< Should the profiler draw timings of this event.
 
 	uint64_t StartTime = 0;
 	uint64_t EndTime = 0;
@@ -25,6 +23,7 @@ struct ProfilerEvent
 	double TimeSamples[HistorySize] = {};
 	uint64_t CurrentSample;
 
+	/// Average and max time over 64 frames.
 	double AverageTime = 0.0;
 	double MaxTime = 0.0;
 };
@@ -53,21 +52,20 @@ public:
 	void Initialize();
 	void Shutdown();
 
-	void BeginEvent(ID3D12GraphicsCommandList* inCommandList, const char* inName, const char* inFileName, uint32_t inLine);
+	void BeginEvent(ID3D12GraphicsCommandList* inCommandList, const char* inName);
 	void EndEvent(ID3D12GraphicsCommandList* inCommandList);
 
-	uint32_t BeginCPUEvent(const char* inName, const char* inFileName, uint32_t inLine);
+	uint32_t BeginCPUEvent(const char* inName);
 	void EndCPUEvent(uint32_t inEventIdx);
 
-	/// Process timings from previous frame and display profiler UI
-	void Tick();
+	/// Process timings from previous frame.
+	void ResolvePreviousFrame();
 
+	/// Display timings of events from previous frame.
 	void DrawUI();
 
 private:
-	void ProcessEvent(ProfilerEvent& inData, uint32_t inIdx, double inTicksToMs);
-
-	uint64_t mFrameIdx = 0;
+	void ResolveEvent(ProfilerEvent& inData, uint32_t inIdx, double inTicksToMs);
 
 	std::vector<ProfilerEvent> mEvents; ///< Every GPU event that was recorded during a frame
 	std::vector<ProfilerEvent> mCPUEvents; ///< Every CPU event that was recorded during a frame
@@ -78,8 +76,7 @@ private:
 
 struct CPUProfileScope
 {
-	CPUProfileScope(const char* inFunctionName, const char* inFileName, uint32_t inLine);
-	CPUProfileScope(const char* inFunctionName, const char* inFileName, uint32_t inLine, const char* inName);
+	CPUProfileScope(const char* inName);
 	~CPUProfileScope();
 
 private:
