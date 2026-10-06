@@ -128,32 +128,58 @@ void Camera::DrawUI()
 {
 	ImGui::Begin("Camera");
 
-	bool dirty = false;
-	bool dirty_lens = false;
+	ImGuiTabBarFlags tab_bar_flags = ImGuiTabBarFlags_Reorderable;
+	if (ImGui::BeginTabBar("Camera", tab_bar_flags))
+	{
+		if (ImGui::BeginTabItem("Camera"))
+		{
+			bool dirty = false;
+			bool dirty_lens = false;
 
-	dirty |= ImGui::SliderFloat("Near", &mNear, 0.01f, 1.0f);
-	dirty |= ImGui::SliderFloat("Far", &mFar, 10.0f, 1000.0f);
+			dirty |= ImGui::SliderFloat("Near", &mNear, 0.01f, 1.0f);
+			dirty |= ImGui::SliderFloat("Far", &mFar, 10.0f, 1000.0f);
 
-	dirty |= ImGui::SliderFloat("Field Of View [deg]", &mFovInDegrees, 7.5f, 90.0f);
+			dirty |= ImGui::SliderFloat("Field Of View [deg]", &mFovInDegrees, 7.5f, 90.0f);
 
-	int fov_direction = (int)mCurrentFovDirection;
-	dirty |= ImGui::RadioButton("Vertical", &fov_direction, 0); ImGui::SameLine();
-	dirty |= ImGui::RadioButton("Horizontal", &fov_direction, 1);
-	mCurrentFovDirection = (EFov)fov_direction;
+			int fov_direction = (int)mCurrentFovDirection;
+			dirty |= ImGui::RadioButton("Vertical", &fov_direction, 0); ImGui::SameLine();
+			dirty |= ImGui::RadioButton("Horizontal", &fov_direction, 1);
+			mCurrentFovDirection = (EFov)fov_direction;
 
-	dirty_lens |= ImGui::SliderFloat("Focal Length [mm]", &mFocalLengthInMillimeters, 18.0f, 180.0f);
-	ImGui::SameLine(); ImGuiHelper::HelpMarker("Focal length in millimeters [mm] for a 35mm camera.");
+			dirty_lens |= ImGui::SliderFloat("Focal Length [mm]", &mFocalLengthInMillimeters, 18.0f, 180.0f);
+			ImGui::SameLine(); ImGuiHelper::HelpMarker("Focal length in millimeters [mm] for a 35mm camera.");
 
-	if (dirty)
-		RecalculateProjection();
+			if (dirty)
+				RecalculateProjection();
 
-	if (dirty_lens)
-		RecalculateLensProjection();
+			if (dirty_lens)
+				RecalculateLensProjection();
 
-	ImGui::Separator();
+			ImGui::Separator();
 
-	Vector3 pos = GetPosition();
-	ImGui::Text("Position: %.2f, %.2f, %.2f", pos.x, pos.y, pos.z);
+
+
+			if (ImGui::TreeNode("Camera's State"))
+			{
+				Vector3 v = GetPosition();
+				ImGui::Text("Position: %.2f, %.2f, %.2f", v.x, v.y, v.z);
+
+				v = GetForwardVector();
+				ImGui::Text("Forward: %.2f, %.2f, %.2f", v.x, v.y, v.z);
+
+				v = GetRightVector();
+				ImGui::Text("Right: %.2f, %.2f, %.2f", v.x, v.y, v.z);
+
+				v = GetUpVector();
+				ImGui::Text("Up: %.2f, %.2f, %.2f", v.x, v.y, v.z);
+
+				ImGui::TreePop();
+			}
+
+			ImGui::EndTabItem();
+		}
+		ImGui::EndTabBar();
+	}
 
 	ImGui::End();
 }

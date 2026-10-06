@@ -143,8 +143,8 @@ void NectarineRenderer::Update()
 	PROFILE_CPU_SCOPE("Update");
 
 	// mFreeFlightMan->DrawUI();
-	mOrbitMan->DrawUI();
 	mCamera->DrawUI();
+	mOrbitMan->DrawUI();
 
 	ImGui::Begin("Settings");
 

@@ -130,30 +130,40 @@ static void PrintVec3(const char* inMessage, const Vector3& inV)
 
 void OrbitManipulator::DrawUI()
 {
-	ImGui::Begin("Orbit");
+	ImGui::Begin("Camera");
 
-	PrintVec3("Position", mWorld.Translation());
-	PrintVec3("Right", mWorld.Right());
-	PrintVec3("Up", mWorld.Up());
-	PrintVec3("Forward", mWorld.Backward());
-
-	PrintVec3("Spherical Position", Math::SphericalToCartesian(mPhi, mTheta));
-	PrintVec3("Spherical Position (Mod)", CalculatePosition());
-
-	PrintVec3("Pivot", mPivot);
-	ImGui::Text("Phi: %.2f", mPhi);
-	ImGui::Text("Theta: %.2f", mTheta);
-	ImGui::Text("Distance: %.2f", mDistance);
-
-	static OrbitBookmark bookmark;
-	if (ImGui::Button("Save Current Bookmark"))
+	ImGuiTabBarFlags tab_bar_flags = ImGuiTabBarFlags_Reorderable;
+	if (ImGui::BeginTabBar("Camera", tab_bar_flags))
 	{
-		bookmark = GetCurrentBookmark();
-	}
+		if (ImGui::BeginTabItem("Orbit Manipulator"))
+		{
+			PrintVec3("Position", mWorld.Translation());
+			PrintVec3("Right", mWorld.Right());
+			PrintVec3("Up", mWorld.Up());
+			PrintVec3("Forward", mWorld.Backward());
 
-	if (ImGui::Button("Jump To Saved Bookmark"))
-	{
-		JumpToBookmark(bookmark);
+			PrintVec3("Spherical Position", Math::SphericalToCartesian(mPhi, mTheta));
+			PrintVec3("Spherical Position (Mod)", CalculatePosition());
+
+			PrintVec3("Pivot", mPivot);
+			ImGui::Text("Phi: %.2f", mPhi);
+			ImGui::Text("Theta: %.2f", mTheta);
+			ImGui::Text("Distance: %.2f", mDistance);
+
+			static OrbitBookmark bookmark;
+			if (ImGui::Button("Save Current Bookmark"))
+			{
+				bookmark = GetCurrentBookmark();
+			}
+
+			if (ImGui::Button("Jump To Saved Bookmark"))
+			{
+				JumpToBookmark(bookmark);
+			}
+
+			ImGui::EndTabItem();
+		}
+		ImGui::EndTabBar();
 	}
 
 	ImGui::End();
