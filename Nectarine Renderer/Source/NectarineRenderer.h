@@ -49,24 +49,6 @@ struct RenderItem
 	SubmeshGeometry Submesh;
 };
 
-class ViewportPanel
-{
-public:
-	void Initialize(Device* inDevice);
-	void DrawUI();
-
-	Texture* GetViewportTexture() const { return mViewportTexture; }
-	FloatRect GetViewport() const { return mViewport; }
-
-	MulticastDelegate<uint32_t, uint32_t> OnResized;
-	MulticastDelegate<> OnHovered;
-
-private:
-	Device* mDevice;
-	Ref<Texture> mViewportTexture;
-	FloatRect mViewport;
-};
-
 class NectarineRenderer : public Application
 {
 public:
@@ -94,7 +76,6 @@ private:
 	OrbitManipulator* mOrbitMan;
 
 	Ref<Texture> mTexture;
-	Ref<Texture> mViewportTexture;     ///< Texture that gets shown in the viewport
 
 	// Vertex and index buffer containing mesh geometries
 	Ref<Buffer> mVertexBuffer;
@@ -133,6 +114,4 @@ private:
 	float mSunAzimuth = 0.0f;
 	float mSunElevation = 45.0f;
 	bool mFastSRGB = false;
-
-	ViewportPanel mViewportPanel;
 };

@@ -159,10 +159,10 @@ void CommandContext::Dispatch(const Int3& inGroupCounts)
 	Dispatch(inGroupCounts.x, inGroupCounts.y, inGroupCounts.z);
 }
 
-void CommandContext::CopyResource(const GraphicsResource* inDestination, const GraphicsResource* inSource)
+void CommandContext::CopyResource(const GraphicsResource* inSource, const GraphicsResource* inDestination)
 {
-	NCR_ASSERT(inDestination && inDestination->GetResource(), "Destination resource is invalid.");
 	NCR_ASSERT(inSource && inSource->GetResource(), "Source resource is invalid.");
+	NCR_ASSERT(inDestination && inDestination->GetResource(), "Destination resource is invalid.");
 
 	FlushBarriers();
 
@@ -172,8 +172,8 @@ void CommandContext::CopyResource(const GraphicsResource* inDestination, const G
 void CommandContext::CopyTexture(const Texture* inSource, const Buffer* inDestination, 
 	const Uint3& inSourceOffset, const Uint3& inSourceSize, uint32_t inSourceMip, uint32_t inArrayIndex, uint32_t inDestinationOffset)
 {
-	NCR_ASSERT(inDestination && inDestination->GetResource());
 	NCR_ASSERT(inSource && inSource->GetResource());
+	NCR_ASSERT(inDestination && inDestination->GetResource());
 
 	D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint = {
 		.Offset = 0,

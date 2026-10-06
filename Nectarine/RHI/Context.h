@@ -85,7 +85,7 @@ public:
 	void Dispatch(const Int3& inGroupCounts);
 
 	// TODO: Switch destination and source order (to source, destination)
-	void CopyResource(const GraphicsResource* inDestination, const GraphicsResource* inSource);
+	void CopyResource(const GraphicsResource* inSource, const GraphicsResource* inDestination);
 	void CopyTexture(const Texture* inSource, const Buffer* inDestination, const Uint3& inSourceOffset, const Uint3& inSourceSize, 
 		uint32_t inSourceMip = 0, uint32_t inArrayIndex = 0, uint32_t inDestinationOffset = 0);
 	void CopyBuffer(const Buffer* inDestination, uint64_t inDestinationOffset, const Buffer* inSource, uint64_t inSourceOffset, uint64_t inSize);

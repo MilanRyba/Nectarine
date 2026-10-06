@@ -129,15 +129,6 @@ void NectarineRenderer::Initialize()
 	mPassConstants.Lights[0].Color = Colors::Lavender;
 	mPassConstants.Lights[0].Intensity = 1.0f;
 	mPassConstants.GridTexureSRV = mTexture->GetSRV();
-
-	mViewportPanel.Initialize(mDevice);
-	mViewportPanel.OnResized.AddRaw(this, &NectarineRenderer::ViewportResized);
-
-	mViewportPanel.OnHovered.AddLambda([this]()
-		{
-			// bool updated = mFreeFlightMan->Update(mKeyboard, mMouse, Time::DeltaTime());
-			bool updated = mOrbitMan->Update(mKeyboard, mMouse, Time::DeltaTime());
-		});
 }
 
 void NectarineRenderer::Shutdown()
@@ -151,7 +142,6 @@ void NectarineRenderer::Update()
 {
 	PROFILE_CPU_SCOPE("Update");
 
-	mViewportPanel.DrawUI();
 	// mFreeFlightMan->DrawUI();
 	mOrbitMan->DrawUI();
 	mCamera->DrawUI();
@@ -175,11 +165,12 @@ void NectarineRenderer::Update()
 	ImGui::End();
 
 	// mFreeFlightMan->MakeCameraLookAt(mCamera);
+	if (mKeyboard.IsKeyDown(EKey::Alt))
+		mOrbitMan->Update(mKeyboard, mMouse, Time::DeltaTime());
 	mOrbitMan->SetCameraWorldMatrix(mCamera);
 
 	{
 		using namespace DirectX;
-		PROFILE_CPU_SCOPE("Update pass constants");
 
 		// Update pass constants for this frame
 		mPassConstants.ViewProj = mCamera->GetViewMatrix() * mCamera->GetProjectionMatrix();
@@ -226,29 +217,39 @@ void NectarineRenderer::Render()
 	context->EndRenderPass();
 
 	//====== Compositing ============================================================
-
-	context->AddBarrier(mRenderTarget, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-	context->AddBarrier(mViewportPanel.GetViewportTexture(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-
-	context->SetPipelineState(mCompositePSO.Get());
-	context->SetComputeRootSignature(mCompositeRS);
-
-	struct CompositeConstants
 	{
-		Vector4 TintColor;
+		context->AddBarrier(mRenderTarget, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+		context->AddBarrier(mCompositeTarget, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
-		uint32_t InputSRV;
-		uint32_t OutputUAV;
-		uint32_t FastSRGB;
-	} constants;
-	constants.TintColor = mTintColor;
-	constants.InputSRV = mRenderTarget->GetSRV();
-	constants.OutputUAV = mViewportPanel.GetViewportTexture()->GetUAV();
-	constants.FastSRGB = mFastSRGB;
-	context->SetRootCBV(0, constants);
+		context->SetPipelineState(mCompositePSO.Get());
+		context->SetComputeRootSignature(mCompositeRS);
 
-	context->Dispatch(Math::NumberOfThreadGroups(mViewportPanel.GetViewportTexture()->GetWidth(), 16, 
-		mViewportPanel.GetViewportTexture()->GetHeight(), 16));
+		struct CompositeConstants
+		{
+			Vector4 TintColor;
+
+			uint32_t InputSRV;
+			uint32_t OutputUAV;
+			uint32_t FastSRGB;
+		} constants;
+		constants.TintColor = mTintColor;
+		constants.InputSRV = mRenderTarget->GetSRV();
+		constants.OutputUAV = mCompositeTarget->GetUAV();
+		constants.FastSRGB = mFastSRGB;
+		context->SetRootCBV(0, constants);
+
+		context->Dispatch(Math::NumberOfThreadGroups(mCompositeTarget->GetWidth(), 16, mCompositeTarget->GetHeight(), 16));
+	}
+
+	//====== Copy into back buffer ============================================================
+	{
+		Texture* back_buffer = mDevice->GetSwapChain()->GetCurrentBackBuffer();
+
+		context->AddBarrier(mCompositeTarget, D3D12_RESOURCE_STATE_COPY_SOURCE);
+		context->AddBarrier(back_buffer, D3D12_RESOURCE_STATE_COPY_DEST);
+
+		context->CopyResource(mCompositeTarget, back_buffer);
+	}
 
 	// Submit the context on the appropriate queue
 	mDevice->SubmitContextWork(context);
@@ -256,12 +257,12 @@ void NectarineRenderer::Render()
 
 void NectarineRenderer::AfterResize()
 {
-	// float width = mWindow.GetWidth();
-	// float height = mWindow.GetHeight();
+	float width = mWindow.GetWidth();
+	float height = mWindow.GetHeight();
 
-	// mCamera->SetLensProjection(35, width / height, 0.1f, 1000.0f);
-	// mCamera->SetProjection(45, width / height, 0.1f, 1000.0f);
-	// CreateRenderTargets(width, height);
+	mCamera->SetAspect(width / height);
+
+	CreateRenderTargets(width, height);
 }
 
 void NectarineRenderer::CreateRenderTargets(uint32_t inWidth, uint32_t inHeight)
@@ -348,48 +349,4 @@ void NectarineRenderer::CreateRenderItems()
 		mOpaqueRenderItems.push_back(e.get());
 }
 
-void NectarineRenderer::ViewportResized(uint32_t inWidth, uint32_t inHeight)
-{
-	float aspect = (float)inWidth / inHeight;
-	mCamera->SetAspect(aspect);
-	CreateRenderTargets(inWidth, inHeight);
-}
-
 ENTRY_POINT(NectarineRenderer)
-
-void ViewportPanel::Initialize(Device* inDevice)
-{
-	mDevice = inDevice;
-}
-
-void ViewportPanel::DrawUI()
-{
-	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-	ImGui::Begin("Viewport", nullptr, ImGuiWindowFlags_NoScrollbar);
-	{
-		ImVec2 cursor_pos = ImGui::GetCursorScreenPos();
-		ImVec2 image_size = ImMax(ImGui::GetContentRegionAvail(), ImVec2(16, 16));
-
-		if (mViewportTexture == nullptr || mViewportTexture->GetWidth() != image_size.x || mViewportTexture->GetHeight() != image_size.y)
-		{
-			TextureSettings settings = TextureSettings::Create2D(image_size.x, image_size.y, DXGI_FORMAT_R8G8B8A8_UNORM, 1,
-				ETextureFlags::ShaderResource | ETextureFlags::UnorderedAccess);
-			mViewportTexture = mDevice->CreateTexture(settings, "Viewport");
-
-			mViewport = FloatRect(cursor_pos.x, cursor_pos.y, cursor_pos.x + image_size.x, cursor_pos.y + image_size.y);
-
-			OnResized.Broadcast(mViewportTexture->GetWidth(), mViewportTexture->GetHeight());
-		}
-
-		// Show the texture
-		// TODO: Improve this once we write our ImGui renderer
-		Descriptor descriptor = mDevice->GetResourceDescriptor(mViewportTexture->GetSRV());
-		ImGui::Image(descriptor.GPUHandle.ptr, image_size);
-
-		// Broadcast hover event
-		if (ImGui::IsWindowHovered())
-			OnHovered.Broadcast();
-	}
-	ImGui::End();
-	ImGui::PopStyleVar();
-}

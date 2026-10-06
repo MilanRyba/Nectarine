@@ -61,6 +61,9 @@ void Application::Initialize_Internal()
     gProfiler.Initialize();
 
     Initialize();
+
+    // Force a resize
+    AfterResize();
 }
 
 void Application::Shutdown_Internal()
@@ -90,16 +93,13 @@ void Application::Update_Internal()
 
 void Application::Render_Internal()
 {
-    PROFILE_CPU_SCOPE();
-
     // Prepare for rendering this frame
     mDevice->BeginFrame();
 
     Render();
 
+    // Render ImGui
     {
-        PROFILE_CPU_SCOPE("Render ImGui");
-
         CommandContext* imgui_context = mDevice->AllocateCommandContext(D3D12_COMMAND_LIST_TYPE_DIRECT);
         Texture* back_buffer = mDevice->GetSwapChain()->GetCurrentBackBuffer();
 

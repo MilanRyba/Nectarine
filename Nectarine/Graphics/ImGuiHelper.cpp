@@ -189,7 +189,7 @@ namespace ImGuiHelper {
 		io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;     // Enable Keyboard Controls
 		io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;      // Enable Gamepad Controls
 		io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;       // Enable Multi-Viewport / Platform Windows
-		io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;         // IF using Docking Branch
+		// io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;         // IF using Docking Branch
 
 		SetTheme(true);
 
@@ -243,15 +243,12 @@ namespace ImGuiHelper {
 		ImGui::NewFrame();
 
 		// Create a dockspace in main viewport.
-		ImGui::DockSpaceOverViewport();
+		// ImGui::DockSpaceOverViewport();
 	}
 
 	void Render(CommandContext* inContext)
 	{
-		{
-			PROFILE_CPU_SCOPE();
-			ImGui::Render();
-		}
+		ImGui::Render();
 
 		// TODO: We will render ImGui ourselves and not use their implementation
 		ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), inContext->GetCommandList());

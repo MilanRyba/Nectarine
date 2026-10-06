@@ -115,8 +115,6 @@ Device::~Device()
 
 void Device::BeginFrame()
 {
-    PROFILE_CPU_SCOPE();
-
     mUploadRingBuffer->WaitForAllUploads();
 }
 
