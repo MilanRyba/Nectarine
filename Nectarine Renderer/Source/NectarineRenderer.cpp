@@ -140,7 +140,7 @@ void NectarineRenderer::Shutdown()
 
 void NectarineRenderer::Update()
 {
-	PROFILE_CPU_SCOPE("Update");
+	NCR_PROFILE_SCOPE("Update");
 
 	// mFreeFlightMan->DrawUI();
 	mCamera->DrawUI();
@@ -181,7 +181,7 @@ void NectarineRenderer::Update()
 
 void NectarineRenderer::Render()
 {
-	PROFILE_CPU_SCOPE("Render");
+	NCR_PROFILE_SCOPE("Render");
 
 	// Get new command context, ready for recording commands
 	CommandContext* context = mDevice->AllocateCommandContext(D3D12_COMMAND_LIST_TYPE_DIRECT);
@@ -203,7 +203,7 @@ void NectarineRenderer::Render()
 	context->SetPipelineState(mWireframe ? mPSOWireframe.Get() : mPSOSolid.Get());
 
 	{
-		PROFILE_CPU_SCOPE("Render Opaque Render Items");
+		NCR_PROFILE_SCOPE("Render Opaque RI");
 
 		for (auto ri : mOpaqueRenderItems)
 		{
@@ -218,6 +218,8 @@ void NectarineRenderer::Render()
 
 	//====== Compositing ============================================================
 	{
+		NCR_PROFILE_SCOPE("Composite");
+
 		context->AddBarrier(mRenderTarget, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 		context->AddBarrier(mCompositeTarget, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
@@ -243,6 +245,8 @@ void NectarineRenderer::Render()
 
 	//====== Copy into back buffer ============================================================
 	{
+		NCR_PROFILE_SCOPE("Copy to back buffer");
+
 		Texture* back_buffer = mDevice->GetSwapChain()->GetCurrentBackBuffer();
 
 		context->AddBarrier(mCompositeTarget, D3D12_RESOURCE_STATE_COPY_SOURCE);

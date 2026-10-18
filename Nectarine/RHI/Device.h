@@ -75,6 +75,7 @@ public:
 	IDXGIFactoryX* GetFactory() const { return mDXGIFactory.Get(); }
 	SwapChain* GetSwapChain() const { return mSwapChain; }
 	uint32_t GetFrameIndex() const { return mFrameIndex; }
+	static uint32_t GetFrameIndexUnbound() { return sFrameIndexUnbound; }
 	uint32_t GetFrameCount() const { return cFrameCount; } // TODO: This value needs to be better distributed
 
 	CommandQueue* GetGraphicsQueue() const { return mGraphicsQueue; }
@@ -92,6 +93,7 @@ private:
 
 	static const uint32_t cFrameCount = 2;
 	uint32_t mFrameIndex = 0;
+	static inline uint32_t sFrameIndexUnbound = 0;
 
 	ComPtr<IDXGIFactoryX> mDXGIFactory;
 	ComPtr<ID3D12DeviceX> mDevice;

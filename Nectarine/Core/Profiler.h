@@ -1,10 +1,91 @@
 #pragma once
 
 #include <Nectarine/RHI/Buffer.h>
+#include <Nectarine/RHI/Context.h>
+
+class Profiling
+{
+public:
+	static void Update();
+
+	static void BeginBlock(std::string_view inName, CommandContext* inContext = nullptr);
+	static void EndBlock(CommandContext* inContext = nullptr);
+
+	static void DrawUI();
+};
+
+#define NCR_PROFILE_SCOPE(...) ProfileScope NCR_CONCAT(profiler, __COUNTER__)(__VA_ARGS__)
+
+class ProfileScope
+{
+public:
+	ProfileScope(const char* inName)
+		: mContext(nullptr)
+	{
+		Profiling::BeginBlock(inName);
+	}
+
+	ProfileScope(const char* inName, CommandContext& inContext)
+		: mContext(&inContext)
+	{
+		Profiling::BeginBlock(inName, mContext);
+	}
+
+	~ProfileScope()
+	{
+		Profiling::EndBlock(mContext);
+	}
+
+private:
+	CommandContext* mContext;
+};
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 extern class Profiler gProfiler;
 
-#define PROFILE_CPU_SCOPE(...) CPUProfileScope NCR_CONCAT(profiler, __COUNTER__)(__VA_ARGS__)
+// #define PROFILE_GPU_SCOPE(...) ProfileScope NCR_CONCAT(profiler, __COUNTER__)(__VA_ARGS__)
+//#define PROFILE_CPU_SCOPE(...) CPUProfileScope NCR_CONCAT(profiler, __COUNTER__)(__VA_ARGS__)
 
 struct ProfilerEvent
 {
@@ -28,32 +109,15 @@ struct ProfilerEvent
 	double MaxTime = 0.0;
 };
 
-/*
-class GPUProfiler
-{
-public:
-	void Initialize(Device* inDevice, uint32_t inMaxProfiles);
-
-	
-
-private:
-	ComPtr<ID3D12QueryHeap> mQueryHeap;
-	Ref<Buffer> mReadbackBuffers[2];
-	uint32_t mMaxProfiles = 0;
-
-	std::vector<ProfilerEvent> mEvents; ///< Every event that was recorded during a frame
-};
-*/
-
 class Profiler
 {
 public:
 	// TODO: Configure max number of samples we remember and the sample history
-	void Initialize();
+	void Initialize(Device* inDevice);
 	void Shutdown();
 
-	void BeginEvent(ID3D12GraphicsCommandList* inCommandList, const char* inName);
-	void EndEvent(ID3D12GraphicsCommandList* inCommandList);
+	uint32_t BeginEvent(ID3D12GraphicsCommandList* inCommandList, const char* inName);
+	void EndEvent(ID3D12GraphicsCommandList* inCommandList, uint32_t inEventIdx);
 
 	uint32_t BeginCPUEvent(const char* inName);
 	void EndCPUEvent(uint32_t inEventIdx);
@@ -65,7 +129,13 @@ public:
 	void DrawUI();
 
 private:
+	uint32_t GetEventIdx(const char* inName, bool inIsGPU);
+
 	void ResolveEvent(ProfilerEvent& inData, uint32_t inIdx, double inTicksToMs);
+
+	Device* mDevice = nullptr;
+	ComPtr<ID3D12QueryHeap> mQueryHeap;
+	Ref<Buffer> mReadbackBuffers[2];
 
 	std::vector<ProfilerEvent> mEvents; ///< Every GPU event that was recorded during a frame
 	std::vector<ProfilerEvent> mCPUEvents; ///< Every CPU event that was recorded during a frame
@@ -74,11 +144,21 @@ private:
 	uint32_t mNumCPUEvents;
 };
 
-struct CPUProfileScope
-{
-	CPUProfileScope(const char* inName);
-	~CPUProfileScope();
-
-private:
-	uint32_t mIdx = uint32_t(-1);
-};
+// struct ProfileScope
+// {
+// 	ProfileScope(ID3D12GraphicsCommandList* inCommandList, const char* inName);
+// 	~ProfileScope();
+// 
+// private:
+// 	ID3D12GraphicsCommandList* mCommandList = nullptr;
+// 	uint32_t mIdx = uint32_t(-1);
+// };
+// 
+// struct CPUProfileScope
+// {
+// 	CPUProfileScope(const char* inName);
+// 	~CPUProfileScope();
+// 
+// private:
+// 	uint32_t mIdx = uint32_t(-1);
+// };

@@ -4,6 +4,7 @@
 #include "Timer.h"
 #include "Nectarine/Graphics/ImGuiHelper.h"
 #include "Profiler.h"
+#include "SystemTime.h"
 
 Application::Application()
 {
@@ -19,7 +20,8 @@ void Application::Run()
 
     while (mWindow.PollMessages())
     {
-        gProfiler.ResolvePreviousFrame();
+        // gProfiler.ResolvePreviousFrame();
+        Profiling::Update();
 
         // If window is not minimized
         Update_Internal();
@@ -55,10 +57,11 @@ void Application::Initialize_Internal()
     mDevice = new Device(&mWindow);
 
     Time::Reset();
+    SystemTime::Initialize();
 
     ImGuiHelper::Initialize(mWindow.GetWindowHandle(), mDevice);
 
-    gProfiler.Initialize();
+    // gProfiler.Initialize();
 
     Initialize();
 
@@ -72,7 +75,7 @@ void Application::Shutdown_Internal()
 
     ImGuiHelper::Shutdown();
 
-    gProfiler.Shutdown();
+    // gProfiler.Shutdown();
 
     Shutdown();
 }
@@ -83,7 +86,8 @@ void Application::Update_Internal()
     Time::Tick();
 
     ImGuiHelper::BeginFrame();
-    gProfiler.DrawUI();
+    // gProfiler.DrawUI();
+    Profiling::DrawUI();
 
     Update();
 

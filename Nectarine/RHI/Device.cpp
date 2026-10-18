@@ -120,10 +120,12 @@ void Device::BeginFrame()
 
 void Device::EndFrame()
 {
-    PROFILE_CPU_SCOPE();
+    NCR_PROFILE_SCOPE("End Frame");
 
     mSwapChain->Present();
     SyncFrame();
+
+    sFrameIndexUnbound++;
 }
 
 void Device::WaitForGPU()
