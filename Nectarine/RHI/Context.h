@@ -120,6 +120,8 @@ public:
 		SetRootCBV(inRootParameterIndex, &inData, sizeof(T));
 	}
 
+	void RecordTimestamp(ID3D12QueryHeap* inHeap, uint32_t inQueryIndex);
+
 	ID3D12GraphicsCommandListX* GetCommandList() const { return mCommandList.Get(); }
 	D3D12_COMMAND_LIST_TYPE GetContextType() const { return mContextType; }
 

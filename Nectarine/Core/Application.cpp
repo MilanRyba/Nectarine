@@ -20,8 +20,7 @@ void Application::Run()
 
     while (mWindow.PollMessages())
     {
-        // gProfiler.ResolvePreviousFrame();
-        Profiling::Update();
+        NCR_UPDATE_PROFILERS();
 
         // If window is not minimized
         Update_Internal();
@@ -61,7 +60,8 @@ void Application::Initialize_Internal()
 
     ImGuiHelper::Initialize(mWindow.GetWindowHandle(), mDevice);
 
-    // gProfiler.Initialize();
+    gGPUProfiler.Initialize(mDevice);
+    gCPUProfiler.Initialize();
 
     Initialize();
 
@@ -86,8 +86,7 @@ void Application::Update_Internal()
     Time::Tick();
 
     ImGuiHelper::BeginFrame();
-    // gProfiler.DrawUI();
-    Profiling::DrawUI();
+    NCR_DRAW_PROFILERS();
 
     Update();
 

@@ -351,6 +351,11 @@ void CommandContext::SetRootCBV(uint32_t inRootParameterIndex, const void* inDat
 		mCommandList->SetComputeRootConstantBufferView(inRootParameterIndex, buffer.GPUAddress);
 }
 
+void CommandContext::RecordTimestamp(ID3D12QueryHeap* inHeap, uint32_t inQueryIndex)
+{
+	mCommandList->EndQuery(inHeap, D3D12_QUERY_TYPE_TIMESTAMP, inQueryIndex);
+}
+
 D3D12_CPU_DESCRIPTOR_HANDLE CommandContext::CreateRTV(uint32_t inSlot, const Texture* inTexture)
 {
 	D3D12_CPU_DESCRIPTOR_HANDLE rtv = CD3DX12_CPU_DESCRIPTOR_HANDLE(mRtvHeap->GetCPUDescriptorHandleForHeapStart(), inSlot, mRtvDescriptorSize);

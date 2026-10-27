@@ -32,22 +32,22 @@ public:
 
 	void Start()
 	{
-		if (mStartTick == 0)
-			mStartTick = SystemTime::GetCurrentTick();
+		if (mStart == 0)
+			mStart = SystemTime::GetCurrentTick();
 	}
 
 	void Stop()
 	{
-		if (mStartTick == 0)
+		if (mStart == 0)
 			return;
 
-		mElapsedTicks += SystemTime::GetCurrentTick() - mStartTick;
-		mStartTick = 0;
+		mElapsedTicks += SystemTime::GetCurrentTick() - mStart;
+		mStart = 0;
 	}
 
 	void Reset()
 	{
-		mStartTick = 0;
+		mStart = 0;
 		mElapsedTicks = 0;
 	}
 
@@ -58,6 +58,6 @@ public:
 	}
 
 private:
-	int64_t mStartTick;
+	int64_t mStart;
 	int64_t mElapsedTicks;
 };

@@ -5,13 +5,11 @@
 #include "Nectarine/Core/Timer.h"
 #include "Nectarine/Core/Profiler.h"
 #include "Nectarine/RHI/Context.h"
-#include "Nectarine/Graphics/ImGuiHelper.h"
 
 #include "DirectXMath.h"
 #include "DirectXColors.h"
 
 #include <imgui.h>
-#include <imgui_internal.h>
 
 #include "tiny_obj_loader.h"
 
@@ -140,7 +138,7 @@ void NectarineRenderer::Shutdown()
 
 void NectarineRenderer::Update()
 {
-	NCR_PROFILE_SCOPE("Update");
+	NCR_PROFILE_CPU_SCOPE("Update");
 
 	// mFreeFlightMan->DrawUI();
 	mCamera->DrawUI();
@@ -181,78 +179,82 @@ void NectarineRenderer::Update()
 
 void NectarineRenderer::Render()
 {
-	NCR_PROFILE_SCOPE("Render");
+	NCR_PROFILE_CPU_SCOPE("Render");
 
 	// Get new command context, ready for recording commands
 	CommandContext* context = mDevice->AllocateCommandContext(D3D12_COMMAND_LIST_TYPE_DIRECT);
 
-	// Render scene
-	context->AddBarrier(mRenderTarget, D3D12_RESOURCE_STATE_RENDER_TARGET);
-
-	RenderPassSettings render_pass(mRenderTarget, ERenderPassColorFlags::Clear, mDepthBuffer, ERenderPassDepthFlags::ClearDepth);
-	context->BeginRenderPass(render_pass);
-
-	context->SetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-	context->SetVertexBuffers(mVertexBuffer->GetVertexBufferView());
-	context->SetIndexBuffer(mIndexBuffer->GetIndexBufferView());
-
-	context->SetGraphicsRootSignature(mRootSignature);
-	context->SetRootCBV(MainPass_PassCBV, mPassConstants);
-
-	// Draw all opaque render items
-	context->SetPipelineState(mWireframe ? mPSOWireframe.Get() : mPSOSolid.Get());
-
 	{
-		NCR_PROFILE_SCOPE("Render Opaque RI");
+		NCR_PROFILE_GPU_SCOPE("GPU Frame", *context);
 
-		for (auto ri : mOpaqueRenderItems)
 		{
-			context->SetRootCBV(MainPass_ObjectCBV, ri->ObjectCB);
+			NCR_PROFILE_GPU_SCOPE("Render Opaque RI", *context);
 
-			SubmeshGeometry& submesh = ri->Submesh;
-			context->DrawIndexedInstanced(submesh.IndexCount, 1, submesh.StartIndexLocation, submesh.BaseVertexLocation, 0);
+			// Render scene
+			context->AddBarrier(mRenderTarget, D3D12_RESOURCE_STATE_RENDER_TARGET);
+
+			RenderPassSettings render_pass(mRenderTarget, ERenderPassColorFlags::Clear, mDepthBuffer, ERenderPassDepthFlags::ClearDepth);
+			context->BeginRenderPass(render_pass);
+
+			context->SetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+			context->SetVertexBuffers(mVertexBuffer->GetVertexBufferView());
+			context->SetIndexBuffer(mIndexBuffer->GetIndexBufferView());
+
+			context->SetGraphicsRootSignature(mRootSignature);
+			context->SetRootCBV(MainPass_PassCBV, mPassConstants);
+
+			// Draw all opaque render items
+			context->SetPipelineState(mWireframe ? mPSOWireframe.Get() : mPSOSolid.Get());
+
+			for (auto ri : mOpaqueRenderItems)
+			{
+				context->SetRootCBV(MainPass_ObjectCBV, ri->ObjectCB);
+
+				SubmeshGeometry& submesh = ri->Submesh;
+				context->DrawIndexedInstanced(submesh.IndexCount, 1, submesh.StartIndexLocation, submesh.BaseVertexLocation, 0);
+			}
 		}
-	}
 
-	context->EndRenderPass();
+		context->EndRenderPass();
 
-	//====== Compositing ============================================================
-	{
-		NCR_PROFILE_SCOPE("Composite");
-
-		context->AddBarrier(mRenderTarget, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-		context->AddBarrier(mCompositeTarget, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-
-		context->SetPipelineState(mCompositePSO.Get());
-		context->SetComputeRootSignature(mCompositeRS);
-
-		struct CompositeConstants
+		//====== Compositing ============================================================
 		{
-			Vector4 TintColor;
+			NCR_PROFILE_GPU_SCOPE("Composite", *context);
 
-			uint32_t InputSRV;
-			uint32_t OutputUAV;
-			uint32_t FastSRGB;
-		} constants;
-		constants.TintColor = mTintColor;
-		constants.InputSRV = mRenderTarget->GetSRV();
-		constants.OutputUAV = mCompositeTarget->GetUAV();
-		constants.FastSRGB = mFastSRGB;
-		context->SetRootCBV(0, constants);
+			context->AddBarrier(mRenderTarget, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+			context->AddBarrier(mCompositeTarget, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
-		context->Dispatch(Math::NumberOfThreadGroups(mCompositeTarget->GetWidth(), 16, mCompositeTarget->GetHeight(), 16));
-	}
+			context->SetPipelineState(mCompositePSO.Get());
+			context->SetComputeRootSignature(mCompositeRS);
 
-	//====== Copy into back buffer ============================================================
-	{
-		NCR_PROFILE_SCOPE("Copy to back buffer");
+			struct CompositeConstants
+			{
+				Vector4 TintColor;
 
-		Texture* back_buffer = mDevice->GetSwapChain()->GetCurrentBackBuffer();
+				uint32_t InputSRV;
+				uint32_t OutputUAV;
+				uint32_t FastSRGB;
+			} constants;
+			constants.TintColor = mTintColor;
+			constants.InputSRV = mRenderTarget->GetSRV();
+			constants.OutputUAV = mCompositeTarget->GetUAV();
+			constants.FastSRGB = mFastSRGB;
+			context->SetRootCBV(0, constants);
 
-		context->AddBarrier(mCompositeTarget, D3D12_RESOURCE_STATE_COPY_SOURCE);
-		context->AddBarrier(back_buffer, D3D12_RESOURCE_STATE_COPY_DEST);
+			context->Dispatch(Math::NumberOfThreadGroups(mCompositeTarget->GetWidth(), 16, mCompositeTarget->GetHeight(), 16));
+		}
 
-		context->CopyResource(mCompositeTarget, back_buffer);
+		//====== Copy into back buffer ============================================================
+		{
+			NCR_PROFILE_GPU_SCOPE("Copy to back buffer", *context);
+
+			Texture* back_buffer = mDevice->GetSwapChain()->GetCurrentBackBuffer();
+
+			context->AddBarrier(mCompositeTarget, D3D12_RESOURCE_STATE_COPY_SOURCE);
+			context->AddBarrier(back_buffer, D3D12_RESOURCE_STATE_COPY_DEST);
+
+			context->CopyResource(mCompositeTarget, back_buffer);
+		}
 	}
 
 	// Submit the context on the appropriate queue

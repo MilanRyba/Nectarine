@@ -6,6 +6,7 @@
 #include "DX12Helper.h"
 
 #include "Nectarine/Core/Logger.h"
+#include <span>
 
 CommandQueue::CommandQueue(ID3D12Device* inDevice, D3D12_COMMAND_LIST_TYPE inType)
 	: mType(inType)

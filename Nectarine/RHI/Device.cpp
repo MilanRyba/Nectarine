@@ -120,7 +120,7 @@ void Device::BeginFrame()
 
 void Device::EndFrame()
 {
-    NCR_PROFILE_SCOPE("End Frame");
+    NCR_PROFILE_CPU_SCOPE("End Frame");
 
     mSwapChain->Present();
     SyncFrame();
