@@ -3,7 +3,6 @@
 #include "SystemTime.h"
 
 #include "Nectarine/RHI/Device.h"
-#include "Nectarine/RHI/Fence.h"
 
 #include "Nectarine/Math/MathHelper.h"
 
@@ -28,6 +27,11 @@ void GPUProfiler::Initialize(Device* inDevice)
 	mNumEvents = 0;
 
 	mFrameIndex = 0;
+}
+
+void GPUProfiler::Shutdown()
+{
+	mQueryHeap.Shutdown();
 }
 
 uint32_t GPUProfiler::BeginEvent(std::string_view inName, CommandContext* inContext)
@@ -81,19 +85,62 @@ void GPUProfiler::Update()
 
 void GPUProfiler::DrawUI()
 {
-	ImGui::Begin("Profiler");
+	ImGui::Begin("GPU Profiler");
 
-	ImGui::Checkbox("Pause Profiler", &mIsPaused);
+	ImGui::Checkbox("Pause Profiling", &mIsPaused);
 
-	ImGui::Text("GPU Timing");
-	ImGui::Separator();
-
-	for (uint32_t i = 0; i < mNumEvents; i++)
+	if (ImGui::BeginTable("ProfilerTable", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders))
 	{
-		const EventData& event = mEvents[i];
-		ImGui::Text("%s: %.2f ms (%.2fms max)", event.mName.c_str(), event.mHistory.GetAverage(), event.mHistory.GetMaximum());
+		ImGui::TableSetupColumn("Event");
+		ImGui::TableSetupColumn("Last (ms)");
+		ImGui::TableSetupColumn("Avg64 (ms)");
+		ImGui::TableSetupColumn("Max64 (ms)");
+		ImGui::TableSetupColumn("Frame (%)");
+		ImGui::TableHeadersRow();
+
+		const EventData* gpu_frame = GetEvent("GPU Frame");
+		// float total_gpu_time = gpu_frame->mHistory.mHistory[mFrameIndex % 64];
+		float total_gpu_time = gpu_frame->mHistory.GetAverage();
+
+		for (uint32_t i = 0; i < mNumEvents; i++)
+		{
+			const EventData& event = mEvents[i];
+
+			ImGui::TableNextRow();
+
+			float last_time = event.mHistory.mHistory[mFrameIndex % 64];
+
+			ImGui::TableSetColumnIndex(0);
+			ImGui::TextUnformatted(event.mName.c_str());
+
+			ImGui::TableSetColumnIndex(1);
+			ImGui::Text("%.2f", last_time);
+
+			ImGui::TableSetColumnIndex(2);
+			ImGui::Text("%.2f", event.mHistory.GetAverage());
+
+			ImGui::TableSetColumnIndex(3);
+			ImGui::Text("%.2f", event.mHistory.GetMaximum());
+
+			ImGui::TableSetColumnIndex(4);
+			float percent = 100.0f * event.mHistory.GetAverage() / total_gpu_time;
+			ImGui::Text("%.1f%%", percent);
+		}
+
+		ImGui::EndTable();
 	}
 
+	// ImGui::Checkbox("Pause Profiler", &mIsPaused);
+	// 
+	// ImGui::Text("GPU Timing");
+	// ImGui::Separator();
+	// 
+	// for (uint32_t i = 0; i < mNumEvents; i++)
+	// {
+	// 	const EventData& event = mEvents[i];
+	// 	ImGui::Text("%s: %.2f ms (%.2f ms max)", event.mName.c_str(), event.mHistory.GetAverage(), event.mHistory.GetMaximum());
+	// }
+	
 	ImGui::End();
 }
 
@@ -142,16 +189,14 @@ void CPUProfiler::DrawUI()
 	{
 		ImGui::Begin("Profiler");
 
-
-		ImGui::Text("CPU Timing");
-		ImGui::SameLine();
 		ImGui::Checkbox("Pause", &mIsPaused);
+		ImGui::Text("CPU Timing");
 		ImGui::Separator();
 
 		for (uint32_t i = 0; i < mNumEvents; i++)
 		{
 			EventData& event = mEvents[i];
-			ImGui::Text("%s: %.2f ms (%.2fms max)", event.mName.c_str(), event.mHistory.GetAverage(), event.mHistory.GetMaximum());
+			ImGui::Text("%s: %.2f ms (%.2f ms max)", event.mName.c_str(), event.mHistory.GetAverage(), event.mHistory.GetMaximum());
 		}
 
 		ImGui::End();

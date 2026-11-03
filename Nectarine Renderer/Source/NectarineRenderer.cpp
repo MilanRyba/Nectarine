@@ -140,9 +140,51 @@ void NectarineRenderer::Update()
 {
 	NCR_PROFILE_CPU_SCOPE("Update");
 
-	// mFreeFlightMan->DrawUI();
-	mCamera->DrawUI();
-	mOrbitMan->DrawUI();
+	static bool sShowCameraSettings = false;
+	static bool sShowOrbitSettings = false;
+	static bool sShowFreeFlightSettings = false;
+
+	if (ImGui::BeginMainMenuBar())
+	{
+		if (ImGui::BeginMenu("File"))
+		{
+			if (ImGui::MenuItem("Profiler", "Ctrl+P")) {}
+			ImGui::EndMenu();
+		}
+		if (ImGui::BeginMenu("Edit"))
+		{
+			if (ImGui::MenuItem("Undo", "Ctrl+Z")) {}
+			if (ImGui::MenuItem("Redo", "Ctrl+Y", false, false)) {} // Disabled item
+			ImGui::Separator();
+			if (ImGui::MenuItem("Cut", "Ctrl+X")) {}
+			if (ImGui::MenuItem("Copy", "Ctrl+C")) {}
+			if (ImGui::MenuItem("Paste", "Ctrl+V")) {}
+			ImGui::EndMenu();
+		}
+
+		if (ImGui::BeginMenu("Camera"))
+		{
+			ImGui::MenuItem("Camera Settings", nullptr, &sShowCameraSettings);
+
+			ImGui::Separator();
+
+			ImGui::MenuItem("Orbit", nullptr, &sShowOrbitSettings);
+			ImGui::MenuItem("Free Flight", nullptr, &sShowFreeFlightSettings);
+
+			ImGui::EndMenu();
+		}
+
+		ImGui::EndMainMenuBar();
+	}
+
+	if (sShowCameraSettings)
+		mCamera->DrawUI();
+
+	if (sShowOrbitSettings)
+		mOrbitMan->DrawUI();
+
+	if (sShowFreeFlightSettings)
+		mFreeFlightMan->DrawUI();
 
 	ImGui::Begin("Settings");
 
@@ -162,7 +204,6 @@ void NectarineRenderer::Update()
 
 	ImGui::End();
 
-	// mFreeFlightMan->MakeCameraLookAt(mCamera);
 	if (mKeyboard.IsKeyDown(EKey::Alt))
 		mOrbitMan->Update(mKeyboard, mMouse, Time::DeltaTime());
 	mOrbitMan->SetCameraWorldMatrix(mCamera);

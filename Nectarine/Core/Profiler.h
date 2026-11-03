@@ -51,9 +51,9 @@ public:
 	float GetAverage() const { return mAverage; }
 	float GetMaximum() const { return mMaximum; }
 
-private:
 	static const uint32_t kHistorySize = 64;
 	float mHistory[kHistorySize];
+private:
 	float mAverage;
 	float mMaximum;
 };
@@ -74,6 +74,7 @@ class GPUProfiler
 {
 public:
 	void Initialize(Device* inDevice);
+	void Shutdown();
 
 	uint32_t BeginEvent(std::string_view inName, CommandContext* inContext);
 	void EndEvent(uint32_t inEventIdx, CommandContext* inContext);
@@ -105,7 +106,7 @@ private:
 	{
 	public:
 		void Initialize(Device* inDevice, CommandQueue* inQueue, uint32_t inMaxQueries, uint32_t inFrameLatency);
-		void Shutdown(); // TODO: CALL THIS FUNCTION FROM GPU PROFILER
+		void Shutdown();
 
 		uint32_t RecordQuery(CommandContext* inContext);
 		void Resolve(uint32_t inFrameIndex);
@@ -117,8 +118,6 @@ private:
 		std::span<const uint64_t> GetQueryData(uint32_t inFrameIndex) const
 		{
 			uint32_t offset = inFrameIndex % mFrameLatency;
-			const uint64_t* readback_data = (const uint64_t*)mReadbackBuffer->GetMappedData();
-			return std::span<const uint64_t>(readback_data + offset * sizeof(uint64_t), mMaxQueries);
 			return mReadbackData.subspan(offset * mMaxQueries, mMaxQueries);
 		}
 

@@ -73,11 +73,10 @@ void Application::Shutdown_Internal()
 {
     mDevice->WaitForGPU();
 
-    ImGuiHelper::Shutdown();
-
-    // gProfiler.Shutdown();
-
     Shutdown();
+
+    ImGuiHelper::Shutdown();
+    gGPUProfiler.Shutdown();
 }
 
 void Application::Update_Internal()
