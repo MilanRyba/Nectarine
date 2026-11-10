@@ -7,7 +7,7 @@ class SyncPoint;
 
 struct TempBuffer
 {
-	void* CPUAddress = nullptr;
+	void* MappedMemory = nullptr;
 	D3D12_GPU_VIRTUAL_ADDRESS GPUAddress = 0;
 };
 

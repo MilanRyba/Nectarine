@@ -55,9 +55,8 @@ public:
 
 	Ref<Buffer> CreateBuffer(const BufferSettings& inSettings, const char* inName, const void* inInitData = nullptr);
 
-
 	ResourceView CreateSRV(Texture* inTexture, TextureSRVSettings inSRVSettings);
-	ResourceView CreateSRV(Buffer* inBuffer);
+	ResourceView CreateSRV(Buffer* inBuffer, const BufferSRVSettings& inSettings);
 	ResourceView CreateUAV(Texture* inTexture, TextureUAVSettings inUAVSettings);
 	ResourceView CreateUAV(Buffer* inBuffer);
 
@@ -83,6 +82,8 @@ public:
 	CommandQueue* GetUploadQueue() const { return mUploadQueue; }
 
 	ShaderVisibleDescriptorHeap* GetResourceHeap() const { return mResourceHeap; }
+
+	UploadRingBuffer* GetUploadRingBuffer() const { return mUploadRingBuffer; }
 
 private:
 	void SyncFrame();

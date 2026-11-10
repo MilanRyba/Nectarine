@@ -262,7 +262,7 @@ Ref<Texture> Device::CreateTexture(const TextureSettings& inSettings, const char
             D3D12_PLACED_SUBRESOURCE_FOOTPRINT& dst_layout = layouts[subresource];
 
             D3D12_MEMCPY_DEST memcpy_dst = {
-                .pData = (uint8_t*)allocation.CPUAddress + dst_layout.Offset,
+                .pData = (uint8_t*)allocation.MappedMemory + dst_layout.Offset,
                 .RowPitch = dst_layout.Footprint.RowPitch,
                 .SlicePitch = (uint64_t)dst_layout.Footprint.RowPitch * num_rows[subresource]
             };
@@ -450,15 +450,16 @@ Ref<Buffer> Device::CreateBuffer(const BufferSettings& inSettings, const char* i
         {
             // Upload through upload queue
             RingBufferAllocation allocation = mUploadRingBuffer->Allocate(inSettings.Size);
-            memcpy(allocation.CPUAddress, inInitData, inSettings.Size);
+            memcpy(allocation.MappedMemory, inInitData, inSettings.Size);
             allocation.Context->CopyBuffer(buffer, 0, allocation.Resource, allocation.ResourceOffset, inSettings.Size);
             mUploadRingBuffer->SubmitUpload(allocation);
         }
     }
 
+    bool raw = EnumHasAllFlags(inSettings.Flags, EBufferFlags::Raw);
     if (EnumHasAllFlags(inSettings.Flags, EBufferFlags::ShaderResource))
     {
-        buffer->mSRV = CreateSRV(buffer);
+        buffer->mSRV = CreateSRV(buffer, BufferSRVSettings(inSettings.Format, raw));
     }
     if (EnumHasAllFlags(inSettings.Flags, EBufferFlags::UnorderedAccess))
     {
@@ -516,18 +517,36 @@ ResourceView Device::CreateSRV(Texture* inTexture, TextureSRVSettings inSRVSetti
     return ResourceView(descriptor);
 }
 
-ResourceView Device::CreateSRV(Buffer* inBuffer)
+ResourceView Device::CreateSRV(Buffer* inBuffer, const BufferSRVSettings& inSettings)
 {
-    const BufferSettings& settings = inBuffer->GetSettings();
+    NCR_ASSERT(inBuffer);
 
-    // TODO: This code has been tested with only structured buffers
+    const BufferSettings& BufferSettings = inBuffer->GetSettings();
+
     D3D12_SHADER_RESOURCE_VIEW_DESC srv_desc = {};
     srv_desc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
     srv_desc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
-    srv_desc.Format = settings.Format;
-    srv_desc.Buffer.FirstElement = 0;
-    srv_desc.Buffer.NumElements = settings.Size / settings.ElementSize;
-    srv_desc.Buffer.StructureByteStride = settings.ElementSize;
+
+    if (inSettings.Raw)
+    {
+        srv_desc.Format = DXGI_FORMAT_R32_TYPELESS;
+        srv_desc.Buffer.StructureByteStride = 0;
+
+        // Raw buffers can only be accessed through 4 (to 16) byte chunks
+        srv_desc.Buffer.FirstElement = inSettings.FirstElement / 4;
+        srv_desc.Buffer.NumElements = inSettings.NumElements > 0 ? inSettings.NumElements / 4 : uint32_t(BufferSettings.Size / 4);
+        srv_desc.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_RAW;
+    }
+    else
+    {
+        // TODO: This is really sus. I think that the format from inSettings cannot be anything else than
+        // what the resource was created with.
+        srv_desc.Format = inSettings.Format;
+        srv_desc.Buffer.StructureByteStride = inSettings.Format == DXGI_FORMAT_UNKNOWN ? BufferSettings.ElementSize : 0;
+        srv_desc.Buffer.FirstElement = inSettings.FirstElement;
+        srv_desc.Buffer.NumElements = inSettings.NumElements > 0 ? inSettings.NumElements : BufferSettings.NumElements();
+    }
+    
 
     Descriptor descriptor = mResourceHeap->Allocate();
     mDevice->CreateShaderResourceView(inBuffer->GetResource(), &srv_desc, descriptor.CPUOnlyHandle);

@@ -11,7 +11,7 @@ struct RingBufferAllocation
 {
 	CommandContext* Context = nullptr; // Upload context for recording copy commands
 	Ref<Buffer> Resource;              // GPU resource on the upload heap
-	void* CPUAddress = nullptr;        // CPU address of the upload resource
+	void* MappedMemory = nullptr;        // CPU address of the upload resource
 	uint64_t ResourceOffset = 0;       // Offset in the upload resource
 	uint64_t Size = 0;
 };

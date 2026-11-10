@@ -14,6 +14,8 @@
 
 #include "Assets/Shaders/SharedWithShaders.h"
 
+#include "World.h"
+
 enum MainPass_RootParameters
 {
 	MainPass_ObjectCBV = 0,
@@ -74,6 +76,8 @@ private:
 	Camera* mCamera;
 	FreeFlightManipulator* mFreeFlightMan;
 	OrbitManipulator* mOrbitMan;
+
+	World mWorld;
 
 	Ref<Texture> mTexture;
 

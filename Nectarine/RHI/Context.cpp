@@ -343,7 +343,7 @@ void CommandContext::SetRootCBV(uint32_t inRootParameterIndex, const void* inDat
 	NCR_ASSERT(mCurrentContextState != CommandContextState::None);
 
 	TempBuffer buffer =  mTempBufferAllocator.Allocate(inSize, D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
-	memcpy(buffer.CPUAddress, inData, inSize);
+	memcpy(buffer.MappedMemory, inData, inSize);
 
 	if (mCurrentContextState == CommandContextState::Graphics)
 		mCommandList->SetGraphicsRootConstantBufferView(inRootParameterIndex, buffer.GPUAddress);

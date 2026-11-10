@@ -1,5 +1,4 @@
 #include "Nectarine/Pch.h"
-#include "Nectarine/Core/EntryPoint.h"
 #include "NectarineRenderer.h"
 
 #include "Nectarine/Core/Timer.h"
@@ -9,9 +8,9 @@
 #include "DirectXMath.h"
 #include "DirectXColors.h"
 
-#include <imgui.h>
+#include "MeshLoader.h"
 
-#include "tiny_obj_loader.h"
+#include <imgui.h>
 
 NectarineRenderer::NectarineRenderer()
 {
@@ -23,17 +22,6 @@ NectarineRenderer::~NectarineRenderer()
 
 void NectarineRenderer::Initialize()
 {
-	tinyobj::ObjReader reader;
-
-	// if (!reader.ParseFromFile("Masemeno Nasaku"))
-	// {
-	// 	if (!reader.Error().empty())
-	// 	{
-	// 		NCR_ERROR("TinyObjReader: {}", reader.Error());
-	// 	}
-	// 	exit(1);
-	// }
-
 	using namespace DirectX;
 	auto device = mDevice->GetDevice();
 
@@ -52,8 +40,16 @@ void NectarineRenderer::Initialize()
 	orbit.Position = Vector3(0.0f, 1.25f, -10.0f);
 	mOrbitMan = new OrbitManipulator(orbit);
 
-	CreateShapeGeometry();
-	CreateRenderItems();
+	mWorld = {};
+	{
+		MeshLoader loader(mDevice, mWorld);
+		loader.Load("Assets/Models/cube/cube.obj");
+	}
+	mWorld.te
+	mTexture = mDevice->CreateTextureFromFile("Assets/Textures/Grid.png", "Grid Texture", true);
+
+	// CreateShapeGeometry();
+	// CreateRenderItems();
 
 	// Create root signature
 	{
@@ -116,8 +112,6 @@ void NectarineRenderer::Initialize()
 		NCR_DX12(device->CreateComputePipelineState(&compute_pso, IID_PPV_ARGS(&mCompositePSO)));
 		NCR_DX12(mCompositePSO->SetName(L"Composite PSO"));
 	}
-
-	mTexture = mDevice->CreateTextureFromFile("Assets/Textures/Grid.png", "Grid Texture", true);
 
 	mPassConstants.AmbientLight = Vector3(0.2f);
 	mPassConstants.NumLights = 1;

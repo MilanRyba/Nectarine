@@ -78,7 +78,7 @@ RingBufferAllocation UploadRingBuffer::Allocate(uint64_t inSize)
 	RingBufferAllocation allocation;
 	allocation.Context = mDevice->AllocateCommandContext(D3D12_COMMAND_LIST_TYPE_COPY);
 	allocation.Resource = mBuffer;
-	allocation.CPUAddress = mBuffer->GetMappedData() + offset;
+	allocation.MappedMemory = mBuffer->GetMappedData() + offset;
 	allocation.ResourceOffset = offset;
 	allocation.Size = inSize;
 	return allocation;
@@ -96,7 +96,7 @@ void UploadRingBuffer::SubmitUpload(RingBufferAllocation& inAllocation)
 
 	inAllocation.Context = nullptr;
 	inAllocation.Resource = nullptr;
-	inAllocation.CPUAddress = nullptr;
+	inAllocation.MappedMemory = nullptr;
 }
 
 void UploadRingBuffer::WaitForAllUploads()

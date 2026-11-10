@@ -49,3 +49,16 @@ std::string_view GetFileNameWithoutExtension(std::string_view inFilePath)
     // ("Include everything that precedes the dot, excluding the dot")
     return file_name.substr(0, dot_pos);
 }
+
+std::string_view GetExtension(std::string_view inFilePath)
+{
+    // Search for the first occurance of a dot from back
+    size_t dot_pos = inFilePath.rfind('.');
+
+    if (dot_pos == std::string_view::npos)
+        return "";
+
+    // Second parameter is the requested length, i.e. number of characters
+    // ("Include everything that precedes the dot, excluding the dot")
+    return inFilePath.substr(dot_pos + 1);
+}

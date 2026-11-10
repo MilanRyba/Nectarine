@@ -50,7 +50,7 @@ TempBuffer TempBufferAllocator::Allocate(uint64_t inSize, uint32_t inAlignment)
 			mUsedPages.push_back(mCurrentPage);
 		}
 
-		buffer.CPUAddress = mCurrentPage->GetMappedData() + mCurrentPageOffset;
+		buffer.MappedMemory = mCurrentPage->GetMappedData() + mCurrentPageOffset;
 		buffer.GPUAddress = mCurrentPage->GetGPUAddress() + mCurrentPageOffset;
 
 		mCurrentPageOffset += buffer_size;
