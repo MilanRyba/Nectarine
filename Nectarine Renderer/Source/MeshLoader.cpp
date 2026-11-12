@@ -84,6 +84,16 @@ static void UploadMesh(Device* inDevice, const MeshData& inMeshData, Mesh& outMe
         data_offset = Math::AlignUp(data_offset + inMeshData.UVsStream.size() * sizeof(VertexUVStream), BufferAlignment);
     }
 
+    {
+        outMesh.Indices = IndexBufferView(geometry_buffer->GetGPUAddress() + data_offset,
+            (uint32_t)inMeshData.Indices.size(), DXGI_FORMAT_R32_UINT, data_offset);
+        uint32_t* stream = (uint32_t*)(mapped_memory + data_offset);
+        for (uint32_t index : inMeshData.Indices)
+            *stream++ = index;
+
+        data_offset = Math::AlignUp(data_offset + inMeshData.Indices.size() * sizeof(uint32_t), BufferAlignment);
+    }
+
     outMesh.Buffer = geometry_buffer;
     allocation.Context->CopyBuffer(geometry_buffer, 0, allocation.Resource, allocation.ResourceOffset, buffer_size);
     inDevice->GetUploadRingBuffer()->SubmitUpload(allocation);

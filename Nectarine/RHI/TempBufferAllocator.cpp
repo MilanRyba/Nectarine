@@ -33,6 +33,7 @@ TempBuffer TempBufferAllocator::Allocate(uint64_t inSize, uint32_t inAlignment)
 {
 	uint64_t buffer_size = Math::AlignUp<uint64_t>(inSize, inAlignment);
 	TempBuffer buffer;
+	buffer.Size = inSize;
 
 	if (buffer_size > mManager->GetPageSize())
 	{
@@ -50,8 +51,10 @@ TempBuffer TempBufferAllocator::Allocate(uint64_t inSize, uint32_t inAlignment)
 			mUsedPages.push_back(mCurrentPage);
 		}
 
+		buffer.BackingResource = mCurrentPage;
 		buffer.MappedMemory = mCurrentPage->GetMappedData() + mCurrentPageOffset;
 		buffer.GPUAddress = mCurrentPage->GetGPUAddress() + mCurrentPageOffset;
+		buffer.Offset = mCurrentPageOffset;
 
 		mCurrentPageOffset += buffer_size;
 	}

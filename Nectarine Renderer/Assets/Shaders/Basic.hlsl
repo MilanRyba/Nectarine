@@ -4,14 +4,6 @@
 #include "Nectarine/Shaders/Samplers.hlsli"
 #include "Nectarine/Shaders/Common.hlsli"
 
-struct VertexIn
-{
-    float3 PositionL : POSITION;
-    float2 UV : UV;
-    float3 Normal : NORMAL;
-    float3 Tangent : TANGENT;
-};
-
 struct VertexOut
 {
     float4 PositionH : SV_POSITION;
@@ -20,44 +12,49 @@ struct VertexOut
     float3 Normal : NORMAL;
 };
 
-struct ObjectConstants
+struct InstanceConstants
 {
-    float4x4 World;
+    uint Idx;
 };
 
-#define MAX_NUMBER_OF_LIGHTS 16
+struct PassConstants
+{
+    uint GridTextureSRV;
+    float3 AmbientLight;
+    uint NumLights;
+};
+
 #define LIGHT_TYPE_DIRECTIONAL 0
 #define LIGHT_TYPE_POINT 1
 #define LIGHT_TYPE_SPOT 2
 
-struct PassConstants
-{
-    float4x4 ViewProj;
-    
-	float3 CameraPosition;
-    uint GridTextureSRV;
-    
-    float3 AmbientLight;
-    uint NumLights;
-
-    Light Lights[MAX_NUMBER_OF_LIGHTS];
-};
-
-ConstantBuffer<ObjectConstants> gObjConstants : register(b0);
+ConstantBuffer<InstanceConstants> gInstanceConstants : register(b0);
 ConstantBuffer<PassConstants> gPassConstants : register(b1);
+StructuredBuffer<ViewConstants> gViewBuffer : register(t2);
+static const ViewConstants gViewConstants = gViewBuffer[0];
 
-VertexOut BasicVS(VertexIn inVertex)
+VertexOut BasicVS(uint vertexId : SV_VertexID)
 {
+    StructuredBuffer<InstanceData> instances_buffer = ResourceDescriptorHeap[gViewConstants.InstancesBufferSRV];
+    StructuredBuffer<MeshData> meshes_buffer = ResourceDescriptorHeap[gViewConstants.MeshesBufferSRV];
+
+    InstanceData instance = instances_buffer[gInstanceConstants.Idx];
+    MeshData mesh = meshes_buffer[instance.MeshIdx];
+
+
+
+    ByteAddressBuffer vertex_buffer = ResourceDescriptorHeap[mesh.BufferSRV];
+
+    uint vertex_id = vertexId - 1;
+    float3 positionLS = vertex_buffer.Load<float3>(mesh.PositionsOffset + vertex_id * sizeof(float3));
+
     VertexOut vout;
-    
-    float4 positionWS = mul(gObjConstants.World, float4(inVertex.PositionL, 1.0));
+    float4 positionWS = mul(instance.LocalToWorld, float4(positionLS, 1.0));
     vout.PositionWS = positionWS.xyz;
-    vout.PositionH = mul(gPassConstants.ViewProj, positionWS);
+    vout.PositionH = mul(gViewConstants.WorldToClip, positionWS);
     
-    vout.UV = inVertex.UV;
-    
-    // TODO: Transform normal
-    vout.Normal = inVertex.Normal;
+    vout.UV = vertex_buffer.Load<float2>(mesh.UVsOffset + vertex_id * sizeof(float2));
+    vout.Normal = vertex_buffer.Load<float3>(mesh.NormalsOffset + vertex_id * sizeof(float3));
     
 	return vout;
 }
@@ -111,10 +108,12 @@ float3 CalculateLight(Light inLight, float3 inDiffuseColor, float3 inWorldPositi
 
 float3 CalculateLighting(float3 inDiffuseColor, float3 inWorldPosition, float3 inViewVector, float3 inNormal)
 {
+    StructuredBuffer<Light> lights_buffer = ResourceDescriptorHeap[gViewConstants.LightsBufferSRV];
+
     float3 result = 0.0;
     for (uint i = 0; i < gPassConstants.NumLights; i++)
     {
-        Light light = gPassConstants.Lights[i];
+        Light light = lights_buffer[i];
         result += CalculateLight(light, inDiffuseColor, inWorldPosition, inViewVector, inNormal);
     }
     return result;
@@ -125,7 +124,7 @@ float4 BasicPS(VertexOut inVertex) : SV_Target
     Texture2D texture = ResourceDescriptorHeap[gPassConstants.GridTextureSRV];
     float4 color = texture.Sample(SamplerAnisotropicWrap, inVertex.UV);
     
-    float3 V = normalize(gPassConstants.CameraPosition - inVertex.PositionWS);
+    float3 V = normalize(gViewConstants.CameraPosition - inVertex.PositionWS);
     float3 N = normalize(inVertex.Normal);
     
     float3 final_color = CalculateLighting(color.rgb, inVertex.PositionWS, V, N);

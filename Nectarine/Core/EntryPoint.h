@@ -13,7 +13,9 @@ int32_t APIENTRY WinMain(                     \
 	return 0;                                 \
 }                                             \
                                               \
-int __cdecl main(int inArgC, char** inArgV)   \
+int __cdecl main(                             \
+	[[maybe_unused]] int inArgC,              \
+	[[maybe_unused]]char** inArgV)            \
 {                                             \
 	AppName app;                              \
 	app.Run();                                \

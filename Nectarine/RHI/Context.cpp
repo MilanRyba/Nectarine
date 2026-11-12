@@ -338,17 +338,34 @@ void CommandContext::SetRootCBV(uint32_t inRootParameterIndex, D3D12_GPU_VIRTUAL
 		mCommandList->SetComputeRootConstantBufferView(inRootParameterIndex, inAddress);
 }
 
-void CommandContext::SetRootCBV(uint32_t inRootParameterIndex, const void* inData, size_t inSize)
+void CommandContext::SetRootSRV(uint32_t inRootParameterIndex, D3D12_GPU_VIRTUAL_ADDRESS inAddress)
 {
 	NCR_ASSERT(mCurrentContextState != CommandContextState::None);
 
-	TempBuffer buffer =  mTempBufferAllocator.Allocate(inSize, D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
-	memcpy(buffer.MappedMemory, inData, inSize);
-
 	if (mCurrentContextState == CommandContextState::Graphics)
-		mCommandList->SetGraphicsRootConstantBufferView(inRootParameterIndex, buffer.GPUAddress);
+		mCommandList->SetGraphicsRootShaderResourceView(inRootParameterIndex, inAddress);
 	else if (mCurrentContextState == CommandContextState::Compute)
-		mCommandList->SetComputeRootConstantBufferView(inRootParameterIndex, buffer.GPUAddress);
+		mCommandList->SetComputeRootShaderResourceView(inRootParameterIndex, inAddress);
+}
+
+void CommandContext::SetRootCBV(uint32_t inRootParameterIndex, const void* inData, size_t inSize)
+{
+	TempBuffer buffer = mTempBufferAllocator.Allocate(inSize, D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
+	memcpy(buffer.MappedMemory, inData, inSize);
+	SetRootCBV(inRootParameterIndex, buffer.GPUAddress);
+}
+
+void CommandContext::SetRootSRV(uint32_t inRootParameterIndex, const void* inData, size_t inSize)
+{
+	// TODO: Must this be 256? Try 4 alignment.
+	TempBuffer buffer = mTempBufferAllocator.Allocate(inSize, D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
+	memcpy(buffer.MappedMemory, inData, inSize);
+	SetRootSRV(inRootParameterIndex, buffer.GPUAddress);
+}
+
+TempBuffer CommandContext::AllocateTempBuffer(uint64_t inSize, uint64_t inAlignment)
+{
+	return mTempBufferAllocator.Allocate(inSize, inAlignment);
 }
 
 void CommandContext::RecordTimestamp(ID3D12QueryHeap* inHeap, uint32_t inQueryIndex)

@@ -22,9 +22,9 @@ void OrbitManipulator::UpdateWorldMatrix()
 	mWorld = Math::CreateWorldLookAtMatrix(CalculatePosition(), mPivot, Vector3::Up);
 }
 
-void OrbitManipulator::SetCameraWorldMatrix(Camera* inCamera)
+void OrbitManipulator::SetCameraWorldMatrix(Camera& inCamera)
 {
-	inCamera->SetWorldMatrix(mWorld);
+	inCamera.SetWorldMatrix(mWorld);
 }
 
 bool OrbitManipulator::Update(const Keyboard& inKeyboard, const Mouse& inMouse, [[maybe_unused]] float inDeltaTime)

@@ -18,37 +18,31 @@
 
 enum MainPass_RootParameters
 {
-	MainPass_ObjectCBV = 0,
-	MainPass_PassCBV,
+	MainPass_PerInstance = 0,
+	MainPass_PerPass,
+	MainPass_PerView,
 
 	NumMainPassRootParameters
 };
 
-struct ObjectConstants
+struct RenderView
 {
-	Matrix World = Matrix::Identity;
+	Camera Camera;
+	Uint2 ViewportDimensions;
+	Ref<Buffer> ViewBuffer; ///< GPU buffer that holds data for a view.
+
+	void Resize(uint32_t inWidth, uint32_t inHeight)
+	{
+		Camera.SetAspect((float)inWidth / inHeight);
+		ViewportDimensions = Uint2(inWidth, inHeight);
+	}
 };
 
 struct PassConstants
 {
-	Matrix ViewProj = Matrix::Identity;
-	Vector3 CameraPosition = Vector3::Zero;
 	uint32_t GridTexureSRV;
 	Vector3 AmbientLight = Vector3::Zero;
 	uint32_t NumLights = 0;
-
-	// For now, lights will be part of Pass Constants
-	static const uint32_t cMaxNumLights = 16;
-	SharedWithShaders::Light Lights[cMaxNumLights];
-};
-
-struct RenderItem
-{
-	// Any per-object constants
-	ObjectConstants ObjectCB;
-
-	// Data to correctly draw a submesh stored in MeshGeometry
-	SubmeshGeometry Submesh;
 };
 
 class NectarineRenderer : public Application
@@ -68,32 +62,40 @@ private:
 
 	void CreateRenderTargets(uint32_t inWidth, uint32_t inHeight);
 
-	void CreateShapeGeometry();
-	void CreateRenderItems();
+	// void CreateShapeGeometry();
+	// void CreateRenderItems();
 
 	void ViewportResized(uint32_t inWidth, uint32_t inHeight);
 
-	Camera* mCamera;
+	void UploadWorldData(CommandContext& inContext);
+
+	/// Convert contents of a RenderView into ViewContents and copy them into a GPU buffer.
+	void UploadViewConstants(CommandContext& inContext, RenderView& inView);
+	void GetViewConstants(SharedWithShaders::ViewConstants& outConstants, const RenderView& inView);
+
+	RenderView mMainView;
 	FreeFlightManipulator* mFreeFlightMan;
 	OrbitManipulator* mOrbitMan;
 
 	World mWorld;
-
-	Ref<Texture> mTexture;
+	Ref<Buffer> mInstanceBuffer;
+	Ref<Buffer> mMeshBuffer;
+	Ref<Buffer> mMaterialBuffer;
+	Ref<Buffer> mLightBuffer;
 
 	// Vertex and index buffer containing mesh geometries
-	Ref<Buffer> mVertexBuffer;
-	Ref<Buffer> mIndexBuffer;
+	// Ref<Buffer> mVertexBuffer;
+	// Ref<Buffer> mIndexBuffer;
 
 	// Map of submeshes contained in the GPU buffers
-	std::unordered_map<std::string, SubmeshGeometry> mSubmeshes;
+	// std::unordered_map<std::string, SubmeshGeometry> mSubmeshes;
 
 	// Container with all render items
-	std::vector<std::unique_ptr<RenderItem>> mAllRenderItems;
+	// std::vector<std::unique_ptr<RenderItem>> mAllRenderItems;
 
 	// Render items sorted by PSO
-	std::vector<RenderItem*> mOpaqueRenderItems;
-	std::vector<RenderItem*> mTransparentRenderItems;
+	// std::vector<RenderItem*> mOpaqueRenderItems;
+	// std::vector<RenderItem*> mTransparentRenderItems;
 
 	Ref<RootSignature> mRootSignature;
 	ComPtr<ID3D12PipelineState> mPSOSolid;

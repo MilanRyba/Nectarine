@@ -29,34 +29,39 @@ void NectarineRenderer::Initialize()
 	int height = mWindow.GetHeight();
 	float aspect = (float)width / height;
 
-	mCamera = new Camera;
-	mCamera->SetProjection(45, aspect, 0.1f, 1000.0f);
+	{
+		mMainView.Camera.SetProjection(45, aspect, 0.1f, 1000.0f);
 
-	ManipulatorSettings man;
-	man.Position = Vector3(0.0f, 1.25f, -10.0f);
-	mFreeFlightMan = new FreeFlightManipulator(man);
+		ManipulatorSettings man;
+		man.Position = Vector3(0.0f, 1.25f, -10.0f);
+		mFreeFlightMan = new FreeFlightManipulator(man);
 
-	OrbitSettings orbit;
-	orbit.Position = Vector3(0.0f, 1.25f, -10.0f);
-	mOrbitMan = new OrbitManipulator(orbit);
+		OrbitSettings orbit;
+		orbit.Position = Vector3(0.0f, 1.25f, -10.0f);
+		mOrbitMan = new OrbitManipulator(orbit);
+	}
 
+	// Load world
 	mWorld = {};
 	{
 		MeshLoader loader(mDevice, mWorld);
-		loader.Load("Assets/Models/cube/cube.obj");
+		loader.Load("Assets/Models/bunny/bunny.obj");
 	}
-	mWorld.te
-	mTexture = mDevice->CreateTextureFromFile("Assets/Textures/Grid.png", "Grid Texture", true);
+	mWorld.Textures.push_back(mDevice->CreateTextureFromFile("Assets/Textures/Grid.png", "Grid Texture", true));
 
-	// CreateShapeGeometry();
-	// CreateRenderItems();
+	mWorld.Sunlight.Type = LightType::Directional;
+	mWorld.Sunlight.Direction = Vector3(1.0f, 1.0f, -1.0f);
+	mWorld.Sunlight.Direction.Normalize();
+	mWorld.Sunlight.Color = Colors::Lavender;
+	mWorld.Sunlight.Intensity = 1.0f;
 
 	// Create root signature
 	{
 		mRootSignature = new RootSignature(mDevice);
-		mRootSignature->AddRootCBV(0, 0, D3D12_SHADER_VISIBILITY_VERTEX);
-		mRootSignature->AddRootCBV(1, 0, D3D12_SHADER_VISIBILITY_ALL);
-		mRootSignature->Bake("Main Root Signature", D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
+		mRootSignature->AddRootCBV(0, 0); // Per instance
+		mRootSignature->AddRootCBV(1, 0); // Per pass
+		mRootSignature->AddRootSRV(2, 0); // Per view
+		mRootSignature->Bake("Main Root Signature");
 
 		mCompositeRS = new RootSignature(mDevice);
 		mCompositeRS->AddRootCBV(0, 0);
@@ -71,18 +76,7 @@ void NectarineRenderer::Initialize()
 
 	// Create pipeline state
 	{
-		std::array<D3D12_INPUT_ELEMENT_DESC, 4> elements;
-		elements[0] = { "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 };
-		elements[1] = { "UV", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 12, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0, };
-		elements[2] = { "NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 20, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0, };
-		elements[3] = { "TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 32, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0, };
-
-		D3D12_INPUT_LAYOUT_DESC layout_desc = {};
-		layout_desc.pInputElementDescs = elements.data();
-		layout_desc.NumElements = static_cast<uint32_t>(elements.size());
-
 		D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {};
-		desc.InputLayout = layout_desc;
 		desc.pRootSignature = mRootSignature->GetRootSignature();
 		desc.VS = { reinterpret_cast<uint8_t*>(mVSByteCode->GetBufferPointer()), mVSByteCode->GetBufferSize() };
 		desc.PS = { reinterpret_cast<uint8_t*>(mPSByteCode->GetBufferPointer()), mPSByteCode->GetBufferSize() };
@@ -115,17 +109,11 @@ void NectarineRenderer::Initialize()
 
 	mPassConstants.AmbientLight = Vector3(0.2f);
 	mPassConstants.NumLights = 1;
-	mPassConstants.Lights[0].Type = 0; // Directional
-	mPassConstants.Lights[0].Direction = Vector3(1.0f, 1.0f, -1.0f);
-	mPassConstants.Lights[0].Direction.Normalize();
-	mPassConstants.Lights[0].Color = Colors::Lavender;
-	mPassConstants.Lights[0].Intensity = 1.0f;
-	mPassConstants.GridTexureSRV = mTexture->GetSRV();
+	mPassConstants.GridTexureSRV = mWorld.Textures[0]->GetSRV();
 }
 
 void NectarineRenderer::Shutdown()
 {
-	delete mCamera;
 	delete mFreeFlightMan;
 	delete mOrbitMan;
 }
@@ -172,7 +160,7 @@ void NectarineRenderer::Update()
 	}
 
 	if (sShowCameraSettings)
-		mCamera->DrawUI();
+		mMainView.Camera.DrawUI();
 
 	if (sShowOrbitSettings)
 		mOrbitMan->DrawUI();
@@ -186,12 +174,16 @@ void NectarineRenderer::Update()
 
 	ImGui::ColorEdit3("Ambient Light", &mPassConstants.AmbientLight.x);
 
-	ImGui::SliderFloat("Sun Azimuth", &mSunAzimuth, 0.0f, 360.0f);
-	ImGui::SliderFloat("Sun Elevation", &mSunElevation, -90.0f, 90.0f);
-	ImGui::ColorEdit3("Sun Color", &mPassConstants.Lights[0].Color.x);
-	ImGui::DragFloat("Sun Intensity", &mPassConstants.Lights[0].Intensity, 0.1f, 0.0f, 100.0f, "%.1f");
+	if (ImGui::CollapsingHeader("Atmosphere"))
+	{
+		ImGui::SliderFloat("Sun Azimuth", &mSunAzimuth, 0.0f, 360.0f);
+		ImGui::SliderFloat("Sun Elevation", &mSunElevation, -90.0f, 90.0f);
 
-	ImGui::Separator();
+		using namespace DirectX;
+		mWorld.Sunlight.Direction = Math::SphericalToCartesian(XMConvertToRadians(mSunAzimuth), XMConvertToRadians(mSunElevation));
+		ImGui::ColorEdit3("Sun Color", &mWorld.Sunlight.Color.x);
+		ImGui::DragFloat("Sun Intensity", &mWorld.Sunlight.Intensity, 0.1f, 0.0f, 100.0f, "%.1f");
+	}
 
 	ImGui::ColorEdit3("Tint", &mTintColor.x);
 	ImGui::Checkbox("Fast SRGB", &mFastSRGB);
@@ -200,23 +192,20 @@ void NectarineRenderer::Update()
 
 	if (mKeyboard.IsKeyDown(EKey::Alt))
 		mOrbitMan->Update(mKeyboard, mMouse, Time::DeltaTime());
-	mOrbitMan->SetCameraWorldMatrix(mCamera);
-
-	{
-		using namespace DirectX;
-
-		// Update pass constants for this frame
-		mPassConstants.ViewProj = mCamera->GetViewMatrix() * mCamera->GetProjectionMatrix();
-		mPassConstants.CameraPosition = mCamera->GetPosition();
-		mPassConstants.Lights[0].Direction = Math::SphericalToCartesian(XMConvertToRadians(mSunAzimuth), XMConvertToRadians(mSunElevation));
-	}
+	mOrbitMan->SetCameraWorldMatrix(mMainView.Camera);
 }
 
 void NectarineRenderer::Render()
 {
 	NCR_PROFILE_CPU_SCOPE("Render");
 
-	// Get new command context, ready for recording commands
+	{
+		CommandContext* context = mDevice->AllocateCommandContext(D3D12_COMMAND_LIST_TYPE_DIRECT);
+		UploadWorldData(*context);
+		UploadViewConstants(*context, mMainView);
+		mDevice->SubmitContextWork(context);
+	}
+
 	CommandContext* context = mDevice->AllocateCommandContext(D3D12_COMMAND_LIST_TYPE_DIRECT);
 
 	{
@@ -232,21 +221,26 @@ void NectarineRenderer::Render()
 			context->BeginRenderPass(render_pass);
 
 			context->SetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-			context->SetVertexBuffers(mVertexBuffer->GetVertexBufferView());
-			context->SetIndexBuffer(mIndexBuffer->GetIndexBufferView());
 
 			context->SetGraphicsRootSignature(mRootSignature);
-			context->SetRootCBV(MainPass_PassCBV, mPassConstants);
+
+			mPassConstants.NumLights = mLightBuffer->GetSettings().NumElements();
+			context->SetRootCBV(MainPass_PerPass, mPassConstants);
+			context->SetRootSRV(MainPass_PerView, mMainView.ViewBuffer->GetGPUAddress());
 
 			// Draw all opaque render items
 			context->SetPipelineState(mWireframe ? mPSOWireframe.Get() : mPSOSolid.Get());
 
-			for (auto ri : mOpaqueRenderItems)
+			for (const Mesh& mesh : mWorld.Meshes)
 			{
-				context->SetRootCBV(MainPass_ObjectCBV, ri->ObjectCB);
+				D3D12_INDEX_BUFFER_VIEW view;
+				view.BufferLocation = mesh.Indices.Address;
+				view.Format = mesh.Indices.Format; // ??
+				view.SizeInBytes = mesh.Indices.NumElements * sizeof(uint32_t); // Indices are uint32
+				context->SetIndexBuffer(view);
 
-				SubmeshGeometry& submesh = ri->Submesh;
-				context->DrawIndexedInstanced(submesh.IndexCount, 1, submesh.StartIndexLocation, submesh.BaseVertexLocation, 0);
+				context->SetRootCBV(MainPass_PerInstance, 0);
+				context->DrawIndexedInstanced(mesh.Indices.NumElements, 1, 0, 0, 0);
 			}
 		}
 
@@ -298,11 +292,10 @@ void NectarineRenderer::Render()
 
 void NectarineRenderer::AfterResize()
 {
-	float width = mWindow.GetWidth();
-	float height = mWindow.GetHeight();
+	uint32_t width = mWindow.GetWidth();
+	uint32_t height = mWindow.GetHeight();
 
-	mCamera->SetAspect(width / height);
-
+	mMainView.Resize(width, height);
 	CreateRenderTargets(width, height);
 }
 
@@ -321,6 +314,112 @@ void NectarineRenderer::CreateRenderTargets(uint32_t inWidth, uint32_t inHeight)
 		TextureSettings::Create2D(inWidth, inHeight, format, 1, ETextureFlags::UnorderedAccess), "Composite Target");
 }
 
+void NectarineRenderer::UploadWorldData(CommandContext& inContext)
+{
+	auto UploadBufferData = [&](const void* inSource, uint32_t inStride, uint32_t inNumElements, Ref<Buffer>& inTarget, const char* inName)
+		{
+			if (inTarget == nullptr)
+			{
+				BufferSettings settings = BufferSettings::CreateStructured(inNumElements, inStride, EBufferFlags::ShaderResource);
+				inTarget = mDevice->CreateBuffer(settings, inName);
+			}
+
+			TempBuffer temp_buffer = inContext.AllocateTempBuffer(inStride * inNumElements);
+			temp_buffer.Store(inSource);
+			inContext.CopyBuffer(inTarget, 0, temp_buffer.BackingResource, temp_buffer.Offset, temp_buffer.Size);
+		};
+
+	// Instances
+	{
+		std::vector<SharedWithShaders::InstanceData> instances;
+
+		{
+			// TODO: Place instances inside world. Something akin the render items
+			SharedWithShaders::InstanceData instance = instances.emplace_back();
+			instance.LocalToWorld = Matrix::Identity;
+			instance.MeshIdx = 0;
+		}
+		UploadBufferData(instances.data(), sizeof(SharedWithShaders::InstanceData), (uint32_t)instances.size(), mInstanceBuffer, "Instances Buffer");
+	}
+
+	// Meshes
+	{
+		std::vector<SharedWithShaders::MeshData> meshes;
+		meshes.reserve(mWorld.Meshes.size());
+		for (const Mesh& mesh : mWorld.Meshes)
+		{
+			SharedWithShaders::MeshData& mesh_data = meshes.emplace_back();
+			mesh_data.BufferSRV = mesh.Buffer->GetSRV();
+			mesh_data.PositionsOffset = mesh.PositionsStream.Offset;
+			mesh_data.NormalsOffset = mesh.NormalsStream.Offset;
+			mesh_data.UVsOffset = mesh.UVsStream.Offset;
+			mesh_data.IndicesOffset = mesh.Indices.Offset;
+		}
+		UploadBufferData(meshes.data(), sizeof(SharedWithShaders::MeshData), (uint32_t)meshes.size(), mMeshBuffer, "Meshes Buffer");
+	}
+
+	// Lights
+	{
+		std::vector<SharedWithShaders::Light> lights;
+		lights.reserve(mWorld.Lights.size() + 1);
+
+		// Place sun light
+		{
+			SharedWithShaders::Light& light_data = lights.emplace_back();
+			light_data.Intensity = mWorld.Sunlight.Intensity;
+			light_data.Direction = mWorld.Sunlight.Direction;
+			light_data.Color = mWorld.Sunlight.Color;
+			light_data.Type = (uint32_t)mWorld.Sunlight.Type;
+		}
+
+		for (const Light& light : mWorld.Lights)
+		{
+			SharedWithShaders::Light& light_data = lights.emplace_back();
+			light_data.Direction = light.Direction;
+		}
+		UploadBufferData(lights.data(), sizeof(SharedWithShaders::Light), (uint32_t)lights.size(), mLightBuffer, "Lights Buffer");
+	}
+}
+
+void NectarineRenderer::UploadViewConstants(CommandContext& inContext, RenderView& inView)
+{
+	TempBuffer temp_buffer = inContext.AllocateTempBuffer(sizeof(SharedWithShaders::ViewConstants));
+	SharedWithShaders::ViewConstants& constants = *static_cast<SharedWithShaders::ViewConstants*>(temp_buffer.MappedMemory);
+	GetViewConstants(constants, inView);
+
+	if (inView.ViewBuffer == nullptr)
+	{
+		BufferSettings settings = {
+			.Size = sizeof(SharedWithShaders::ViewConstants),
+			.ElementSize = sizeof(SharedWithShaders::ViewConstants)
+		};
+		inView.ViewBuffer = mDevice->CreateBuffer(settings, "View Constants");
+	}
+	inContext.CopyBuffer(inView.ViewBuffer, 0, temp_buffer.BackingResource, temp_buffer.Offset, temp_buffer.Size);
+}
+
+void NectarineRenderer::GetViewConstants(SharedWithShaders::ViewConstants& outConstants, const RenderView& inView)
+{
+	outConstants.WorldToView = inView.Camera.GetViewMatrix();
+	outConstants.ViewToWorld = inView.Camera.GetWorldMatrix();
+	outConstants.ViewToClip = inView.Camera.GetProjectionMatrix();
+	outConstants.ClipToView = inView.Camera.GetProjectionMatrix().Invert();
+	outConstants.WorldToClip = inView.Camera.GetViewProjectionMatrix();
+	outConstants.ClipToWorld = inView.Camera.GetViewProjectionMatrix().Invert();
+
+	outConstants.CameraPosition = inView.Camera.GetPosition();
+	outConstants.ViewDimensions = Vector2(inView.ViewportDimensions);
+	outConstants.ViewDimensionsInv = 1.0f / outConstants.ViewDimensions;
+
+	outConstants.NearPlane = inView.Camera.GetNear();
+	outConstants.FarPlane = inView.Camera.GetFar();
+
+	outConstants.InstancesBufferSRV = mInstanceBuffer->GetSRV();
+	outConstants.MeshesBufferSRV = mMeshBuffer->GetSRV();
+	outConstants.LightsBufferSRV = mLightBuffer->GetSRV();
+}
+
+/*
 void NectarineRenderer::CreateShapeGeometry()
 {
 	// Generate box and cylinder mesh data
@@ -389,5 +488,6 @@ void NectarineRenderer::CreateRenderItems()
 	for (auto& e : mAllRenderItems)
 		mOpaqueRenderItems.push_back(e.get());
 }
+*/
 
 ENTRY_POINT(NectarineRenderer)

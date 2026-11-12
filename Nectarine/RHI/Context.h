@@ -111,7 +111,10 @@ public:
 	void SetComputeRootSignature(const RootSignature* inRootSignature);
 
 	void SetRootCBV(uint32_t inRootParameterIndex, D3D12_GPU_VIRTUAL_ADDRESS inAddress);
+	void SetRootSRV(uint32_t inRootParameterIndex, D3D12_GPU_VIRTUAL_ADDRESS inAddress);
+
 	void SetRootCBV(uint32_t inRootParameterIndex, const void* inData, size_t inSize);
+	void SetRootSRV(uint32_t inRootParameterIndex, const void* inData, size_t inSize);
 
 	template<typename T>
 	void SetRootCBV(uint32_t inRootParameterIndex, const T& inData)
@@ -119,6 +122,15 @@ public:
 		static_assert(!std::is_pointer_v<T>, "Provided type is a pointer.");
 		SetRootCBV(inRootParameterIndex, &inData, sizeof(T));
 	}
+
+	template<typename T>
+	void SetRootSRV(uint32_t inRootParameterIndex, const T& inData)
+	{
+		static_assert(!std::is_pointer_v<T>, "Provided type is a pointer.");
+		SetRootSRV(inRootParameterIndex, &inData, sizeof(T));
+	}
+
+	TempBuffer AllocateTempBuffer(uint64_t inSize, uint64_t inAlignment = 16);
 
 	void RecordTimestamp(ID3D12QueryHeap* inHeap, uint32_t inQueryIndex);
 
