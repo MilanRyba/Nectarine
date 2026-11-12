@@ -349,7 +349,7 @@ void NectarineRenderer::UploadWorldData(CommandContext& inContext)
 		for (const Mesh& mesh : mWorld.Meshes)
 		{
 			SharedWithShaders::MeshData& mesh_data = meshes.emplace_back();
-			mesh_data.BufferSRV = mesh.Buffer->GetSRV();
+			mesh_data.DataBuffer = mesh.Buffer->GetSRV();
 			mesh_data.PositionsOffset = mesh.PositionsStream.Offset;
 			mesh_data.NormalsOffset = mesh.NormalsStream.Offset;
 			mesh_data.UVsOffset = mesh.UVsStream.Offset;
@@ -414,9 +414,9 @@ void NectarineRenderer::GetViewConstants(SharedWithShaders::ViewConstants& outCo
 	outConstants.NearPlane = inView.Camera.GetNear();
 	outConstants.FarPlane = inView.Camera.GetFar();
 
-	outConstants.InstancesBufferSRV = mInstanceBuffer->GetSRV();
-	outConstants.MeshesBufferSRV = mMeshBuffer->GetSRV();
-	outConstants.LightsBufferSRV = mLightBuffer->GetSRV();
+	outConstants.InstancesBuffer = mInstanceBuffer->GetSRV();
+	outConstants.MeshesBuffer = mMeshBuffer->GetSRV();
+	outConstants.LightsBuffer = mLightBuffer->GetSRV();
 }
 
 /*

@@ -1,3 +1,4 @@
+#include "Bindless.hlsli"
 #include "SharedWithShaders.h"
 #include "Nectarine/Shaders/Random.hlsli"
 #include "Nectarine/Shaders/GT7.hlsli"
@@ -35,26 +36,21 @@ static const ViewConstants gViewConstants = gViewBuffer[0];
 
 VertexOut BasicVS(uint vertexId : SV_VertexID)
 {
-    StructuredBuffer<InstanceData> instances_buffer = ResourceDescriptorHeap[gViewConstants.InstancesBufferSRV];
-    StructuredBuffer<MeshData> meshes_buffer = ResourceDescriptorHeap[gViewConstants.MeshesBufferSRV];
+    InstanceData instance = gViewConstants.InstancesBuffer[gInstanceConstants.Idx];
+    MeshData mesh = gViewConstants.MeshesBuffer[instance.MeshIdx];
 
-    InstanceData instance = instances_buffer[gInstanceConstants.Idx];
-    MeshData mesh = meshes_buffer[instance.MeshIdx];
-
-
-
-    ByteAddressBuffer vertex_buffer = ResourceDescriptorHeap[mesh.BufferSRV];
-
-    uint vertex_id = vertexId - 1;
-    float3 positionLS = vertex_buffer.Load<float3>(mesh.PositionsOffset + vertex_id * sizeof(float3));
+    vertexId -= 1;
 
     VertexOut vout;
+    
+    float3 positionLS = mesh.DataBuffer.LoadObject<float3>(vertexId, mesh.PositionsOffset);
     float4 positionWS = mul(instance.LocalToWorld, float4(positionLS, 1.0));
+
     vout.PositionWS = positionWS.xyz;
     vout.PositionH = mul(gViewConstants.WorldToClip, positionWS);
     
-    vout.UV = vertex_buffer.Load<float2>(mesh.UVsOffset + vertex_id * sizeof(float2));
-    vout.Normal = vertex_buffer.Load<float3>(mesh.NormalsOffset + vertex_id * sizeof(float3));
+    vout.UV = mesh.DataBuffer.LoadObject<float2>(vertexId, mesh.UVsOffset);
+    vout.Normal = mesh.DataBuffer.LoadObject<float3>(vertexId, mesh.NormalsOffset);
     
 	return vout;
 }
@@ -108,12 +104,10 @@ float3 CalculateLight(Light inLight, float3 inDiffuseColor, float3 inWorldPositi
 
 float3 CalculateLighting(float3 inDiffuseColor, float3 inWorldPosition, float3 inViewVector, float3 inNormal)
 {
-    StructuredBuffer<Light> lights_buffer = ResourceDescriptorHeap[gViewConstants.LightsBufferSRV];
-
     float3 result = 0.0;
     for (uint i = 0; i < gPassConstants.NumLights; i++)
     {
-        Light light = lights_buffer[i];
+        Light light = gViewConstants.LightsBuffer[i];
         result += CalculateLight(light, inDiffuseColor, inWorldPosition, inViewVector, inNormal);
     }
     return result;

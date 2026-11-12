@@ -1,0 +1,67 @@
+#pragma once
+
+struct DescriptorHandle
+{
+    uint Index;
+    uint GetIndex() { return Index; }
+};
+
+template<typename ResourceType>
+struct TypedDescriptorHandle : DescriptorHandle
+{
+    ResourceType Get()
+    {
+        ResourceType resource = ResourceDescriptorHeap[NonUniformResourceIndex(GetIndex())];
+        return resource;
+    }
+};
+
+//====================================================
+// Typed/Structured buffers (Buffer/StructuredBuffer)
+//====================================================
+
+template<typename ResourceType, typename StorageType>
+struct BufferHandleT : TypedDescriptorHandle<ResourceType>
+{
+    using TypedDescriptorHandle<ResourceType>::Get;
+    
+    StorageType Load(uint inIdx)
+    {
+        return Get().Load(inIdx);
+    }
+    
+    StorageType operator [] (uint inIdx)
+    {
+        return Get()[inIdx];
+    }
+};
+
+template<typename StorageType> struct TypedBufferHandle : BufferHandleT<Buffer<StorageType>, StorageType> {};
+template<typename StorageType> struct StructuredBufferHandle : BufferHandleT<StructuredBuffer<StorageType>, StorageType> {};
+
+//=================================
+// Raw buffers (ByteAddressBuffer)
+//=================================
+
+template<typename ResourceType>
+struct RawBufferT : TypedDescriptorHandle<ResourceType>
+{
+    using TypedDescriptorHandle<ResourceType>::Get;
+    
+    template<typename T>
+    T Load(uint inByteOffset)
+    {
+        return Get().template Load<T>(inByteOffset);
+    }
+    
+    template<typename T>
+    T LoadObject(uint inElementIdx, uint inStartByteOffset)
+    {
+        return Load<T>(inStartByteOffset + inElementIdx * sizeof(T));
+    }
+};
+
+struct RawBufferHandle : RawBufferT<ByteAddressBuffer>
+{
+    using RawBufferT<ByteAddressBuffer>::Get;
+};

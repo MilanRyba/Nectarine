@@ -7,6 +7,9 @@ namespace SharedWithShaders {
 	using float4 = Vector4;
 	using uint = uint32_t;
 	using float4x4 = Matrix;
+
+	template<typename StorageType> using StructuredBufferHandle = ResourceView;
+	using RawBufferHandle = ResourceView;
 #endif
 
 	struct InstanceData
@@ -17,11 +20,22 @@ namespace SharedWithShaders {
 
 	struct MeshData
 	{
-		uint BufferSRV;
+		RawBufferHandle DataBuffer;
 		uint PositionsOffset;
 		uint NormalsOffset;
 		uint UVsOffset;
 		uint IndicesOffset;
+	};
+
+	struct Light
+	{
+		float3 Position;
+		float Intensity;
+		float3 Direction;
+		float Range;
+		float3 Color;
+		uint Type; // 0 = Directional, 1 = Point, 2 = Spot
+		float2 SpotLightAngles;
 	};
 
 	struct ViewConstants
@@ -40,27 +54,9 @@ namespace SharedWithShaders {
 		float NearPlane;
 		float FarPlane;
 
-		uint InstancesBufferSRV;
-		uint MeshesBufferSRV;
-		uint LightsBufferSRV;
-
-		// Perform frustum culling on instances in a compute shader
-		//   Build indirect args buffer and dispatch mesh shaders indirectly
-		//1Render meshes with Mesh shaders
-		//  2Use amplification shaders to frustum cull meshlets and 
-		//   (optionally) backface cull meslets
-		// (Use only one pipeline state)
-	};
-
-	struct Light
-	{
-		float3 Position;
-		float Intensity;
-		float3 Direction;
-		float Range;
-		float3 Color;
-		uint Type; // 0 = Directional, 1 = Point, 2 = Spot
-		float2 SpotLightAngles;
+		StructuredBufferHandle<InstanceData> InstancesBuffer;
+		StructuredBufferHandle<MeshData> MeshesBuffer;
+		StructuredBufferHandle<Light> LightsBuffer;
 	};
 
 #ifdef __cplusplus
