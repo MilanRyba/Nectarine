@@ -5,9 +5,10 @@
 *.user
 *.sln
 
-# Ignore all contents inside Build...
+# Ignore all contents inside Build, except Sharpmake and the batch file
 Build/*
-# ... But allow files related to Premake
-!Build/premake_vs2022.bat
-!Build/premake5.lua
-!Build/Premake/
+!Build/sharpmake_VisualStudio.bat
+!Build/Sharpmake/
+
+# Also ignore the debug solution (this can be generated)
+Build/Sharpmake/DebugSolution/*
