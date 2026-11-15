@@ -6,6 +6,7 @@
 #include "Nectarine/RHI/Buffer.h"
 #include "Nectarine/RHI/Texture.h"
 #include "Nectarine/RHI/RootSignature.h"
+#include "Nectarine/RHI/PipelineState.h"
 
 #include "Nectarine/Graphics/Camera/Camera.h"
 #include "Nectarine/Graphics/Camera/FreeFlightManipulator.h"
@@ -98,23 +99,18 @@ private:
 	// std::vector<RenderItem*> mTransparentRenderItems;
 
 	Ref<RootSignature> mRootSignature;
-	ComPtr<ID3D12PipelineState> mPSOStandard;
-	ComPtr<ID3D12PipelineState> mPSOMesh;
+	Ref<PipelineState> mPSOStandard;
+	Ref<PipelineState> mPSOMesh;
 	Ref<Texture> mRenderTarget;
 	Ref<Texture> mDepthBuffer;
 
+	DXGI_FORMAT mRTFormat[1] = { DXGI_FORMAT_R8G8B8A8_UNORM };
+
 	Ref<RootSignature> mCompositeRS;
-	ComPtr<ID3D12PipelineState> mCompositePSO;
+	Ref<PipelineState> mPSOComposite;
 	Ref<Texture> mCompositeTarget;
 
 	Vector4 mTintColor = Vector4::One;
-
-	// Use solid or wireframe rendering
-	int mWireframe = 0;
-
-	ComPtr<ID3DBlob> mVSByteCode;
-	ComPtr<ID3DBlob> mMSByteCode;
-	ComPtr<ID3DBlob> mPSByteCode;
 
 	PassConstants mPassConstants;
 

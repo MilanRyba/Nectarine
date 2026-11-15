@@ -4,7 +4,11 @@ enum class EShaderType
 {
 	Vertex,
 	Pixel,
-	Compute
+	Mesh,
+	Amplification,
+	Compute,
+
+	NumShaderTypes
 };
 
 class ShaderCompiler

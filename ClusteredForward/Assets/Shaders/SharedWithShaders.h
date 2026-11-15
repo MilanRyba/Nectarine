@@ -12,6 +12,9 @@ namespace SharedWithShaders {
 	using RawBufferHandle = ResourceView;
 #endif
 
+	static const uint cMeshletMaxVertices = 64;
+	static const uint cMeshletMaxTriangles = 126;
+
 	struct InstanceData
 	{
 		float4x4 LocalToWorld;

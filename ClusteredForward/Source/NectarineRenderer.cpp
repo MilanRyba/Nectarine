@@ -68,66 +68,26 @@ void NectarineRenderer::Initialize()
 		mCompositeRS->Bake("Composite RS");
 	}
 
-	// Compile shaders
-	{
-		mVSByteCode = mDevice->CompileShader("Assets/Shaders/Basic.hlsl", "VSMain", EShaderType::Vertex);
-		mMSByteCode = mDevice->CompileShader("Assets/Shaders/Basic.hlsl", "MSMain", EShaderType::Mesh);
-		mPSByteCode = mDevice->CompileShader("Assets/Shaders/Basic.hlsl", "PSMain", EShaderType::Pixel);
-	}
-
 	// Create pipeline state
 	{
-		{
-			D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {};
-			desc.pRootSignature = mRootSignature->GetRootSignature();
-			desc.RasterizerState = CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT);
-			desc.BlendState = CD3DX12_BLEND_DESC(D3D12_DEFAULT);
-			desc.DepthStencilState = CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT);
-			desc.SampleMask = UINT_MAX;
-			desc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-			desc.NumRenderTargets = 1;
-			desc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
-			desc.SampleDesc.Count = 1;
-			desc.SampleDesc.Quality = 0;
-			desc.DSVFormat = DXGI_FORMAT_D32_FLOAT;
+		PipelineStateSettings settings = {};
+		settings.SetRootSignature(mRootSignature->GetRootSignature());
+		settings.SetVertexShader("Assets/Shaders/Basic.hlsl", "VSMain");
+		settings.SetPixelShader("Assets/Shaders/Basic.hlsl", "PSMain");
+		settings.SetRenderTargetFormats(mRTFormat, DXGI_FORMAT_D32_FLOAT);
+		settings.SetName("Pipeline State Standard");
+		mPSOStandard = new PipelineState(mDevice, settings);
 
-			desc.VS = { reinterpret_cast<uint8_t*>(mVSByteCode->GetBufferPointer()), mVSByteCode->GetBufferSize() };
-			desc.PS = { reinterpret_cast<uint8_t*>(mPSByteCode->GetBufferPointer()), mPSByteCode->GetBufferSize() };
-			NCR_DX12(device->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&mPSOStandard)));
-			NCR_DX12(mPSOStandard->SetName(L"Pipeline State Standard"));
-		}
+		settings.SetVertexShader("", "");
+		settings.SetMeshShader("Assets/Shaders/Basic.hlsl", "MSMain");
+		settings.SetName("Pipeline State Mesh");
+		mPSOMesh = new PipelineState(mDevice, settings);
 
-		{
-			D3DX12_MESH_SHADER_PIPELINE_STATE_DESC mesh_desc = {};
-			mesh_desc.pRootSignature = mRootSignature->GetRootSignature();
-			mesh_desc.MS = { reinterpret_cast<uint8_t*>(mMSByteCode->GetBufferPointer()), mMSByteCode->GetBufferSize() };
-			mesh_desc.PS = { reinterpret_cast<uint8_t*>(mPSByteCode->GetBufferPointer()), mPSByteCode->GetBufferSize() };
-			mesh_desc.NumRenderTargets = 1;
-			mesh_desc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
-			mesh_desc.DSVFormat = DXGI_FORMAT_D32_FLOAT;
-			mesh_desc.RasterizerState = CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT);    // CW front; cull back
-			mesh_desc.BlendState = CD3DX12_BLEND_DESC(D3D12_DEFAULT);         // Opaque
-			mesh_desc.DepthStencilState = CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT); // Less-equal depth test w/ writes; no stencil
-			mesh_desc.SampleMask = UINT_MAX;
-			mesh_desc.SampleDesc = DefaultSampleDesc();
-
-			auto pso_stream = CD3DX12_PIPELINE_MESH_STATE_STREAM(mesh_desc);
-
-			D3D12_PIPELINE_STATE_STREAM_DESC stream_desc;
-			stream_desc.pPipelineStateSubobjectStream = &pso_stream;
-			stream_desc.SizeInBytes = sizeof(pso_stream);
-
-			NCR_DX12(device->CreatePipelineState(&stream_desc, IID_PPV_ARGS(&mPSOMesh)));
-			NCR_DX12(mPSOMesh->SetName(L"Pipeline State Mesh"));
-		}
-
-		D3D12_COMPUTE_PIPELINE_STATE_DESC compute_pso = {};
-		ComPtr<ID3DBlob> compute_shader = mDevice->CompileShader("Assets/Shaders/Composite.hlsl", "CSMain", EShaderType::Compute);
-		compute_pso.CS = { reinterpret_cast<uint8_t*>(compute_shader->GetBufferPointer()), compute_shader->GetBufferSize() };
-		compute_pso.pRootSignature = mCompositeRS->GetRootSignature();
-		compute_pso.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
-		NCR_DX12(device->CreateComputePipelineState(&compute_pso, IID_PPV_ARGS(&mCompositePSO)));
-		NCR_DX12(mCompositePSO->SetName(L"Composite PSO"));
+		settings = {};
+		settings.SetRootSignature(mCompositeRS->GetRootSignature());
+		settings.SetComputeShader("Assets/Shaders/Composite.hlsl", "CSMain");
+		settings.SetName("Pipeline State Composite");
+		mPSOComposite = new PipelineState(mDevice, settings);
 	}
 
 	mPassConstants.AmbientLight = Vector3(0.2f);
@@ -193,7 +153,7 @@ void NectarineRenderer::Update()
 
 	ImGui::Begin("Settings");
 
-	ImGui::Checkbox("Wireframe", (bool*)(&mWireframe));
+	ImGui::Checkbox("Use Mesh Shaders", (bool*)(&mUseMeshShaders));
 
 	ImGui::ColorEdit3("Ambient Light", &mPassConstants.AmbientLight.x);
 
@@ -251,15 +211,14 @@ void NectarineRenderer::Render()
 			context->SetRootCBV(MainPass_PerPass, mPassConstants);
 			context->SetRootSRV(MainPass_PerView, mMainView.ViewBuffer->GetGPUAddress());
 
-			// Draw all opaque render items
-			context->SetPipelineState(mWireframe ? mPSOWireframe.Get() : mPSOSolid.Get());
+			context->SetPipelineState(mUseMeshShaders ? mPSOMesh->Get() : mPSOStandard->Get());
 
 			for (const Mesh& mesh : mWorld.Meshes)
 			{
 				context->SetRootCBV(MainPass_PerInstance, 0);
 				if (mUseMeshShaders)
 				{
-					context->DispatchMesh();
+					context->DispatchMesh(mesh.NumMeshlets, 1, 1);
 				}
 				else
 				{
@@ -283,7 +242,7 @@ void NectarineRenderer::Render()
 			context->AddBarrier(mRenderTarget, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 			context->AddBarrier(mCompositeTarget, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
-			context->SetPipelineState(mCompositePSO.Get());
+			context->SetPipelineState(mPSOComposite->Get());
 			context->SetComputeRootSignature(mCompositeRS);
 
 			struct CompositeConstants

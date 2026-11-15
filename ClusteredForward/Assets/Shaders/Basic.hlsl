@@ -11,6 +11,7 @@ struct VertexOut
     float3 PositionWS : POSITION_WS;
     float2 UV : UV;
     float3 Normal : NORMAL;
+    uint MeshletIdx : MESHLET_IDX;
 };
 
 struct InstanceConstants
@@ -34,23 +35,77 @@ ConstantBuffer<PassConstants> gPassConstants : register(b1);
 StructuredBuffer<ViewConstants> gViewBuffer : register(t2);
 static const ViewConstants gViewConstants = gViewBuffer[0];
 
-VertexOut BasicVS(uint vertexId : SV_VertexID)
+struct Vertex
+{
+    float3 Position;
+    float3 Normal;
+    float2 UV;
+};
+
+Vertex LoadVertexAttributes(MeshData inMesh, uint inVertexId)
+{
+    // TODO: Later, this is where we will do unpacking
+    Vertex v;
+    v.Position = inMesh.DataBuffer.LoadObject<float3>(inVertexId, inMesh.PositionsOffset);
+    v.Normal = inMesh.DataBuffer.LoadObject<float3>(inVertexId, inMesh.NormalsOffset);
+    v.UV = inMesh.DataBuffer.LoadObject<float2>(inVertexId, inMesh.UVsOffset);
+    return v;
+}
+
+VertexOut GetVertexOutput(MeshData inMesh, uint inVertexId, float4x4 inLocalToWorld, uint inMeshletIdx)
+{
+    Vertex v = LoadVertexAttributes(inMesh, inVertexId);
+    
+    VertexOut vout;
+    float4 positionWS = mul(inLocalToWorld, float4(v.Position, 1.0));
+    vout.PositionWS = positionWS.xyz;
+    vout.PositionH = mul(gViewConstants.WorldToClip, positionWS);
+    
+    vout.Normal = v.Normal;
+    vout.UV = v.UV;
+    vout.MeshletIdx = inMeshletIdx;
+    
+    return vout;
+}
+
+VertexOut VSMain(uint vertexId : SV_VertexID)
 {
     InstanceData instance = gViewConstants.InstancesBuffer[gInstanceConstants.Idx];
     MeshData mesh = gViewConstants.MeshesBuffer[instance.MeshIdx];
 
-    VertexOut vout;
-    
-    float3 positionLS = mesh.DataBuffer.LoadObject<float3>(vertexId, mesh.PositionsOffset);
-    float4 positionWS = mul(instance.LocalToWorld, float4(positionLS, 1.0));
+    VertexOut vout = GetVertexOutput(mesh, vertexId, instance.LocalToWorld, 1);
+    return vout;
+}
 
-    vout.PositionWS = positionWS.xyz;
-    vout.PositionH = mul(gViewConstants.WorldToClip, positionWS);
+#define NUM_MESH_SHADER_THREADS 32
+
+[NumThreads(NUM_MESH_SHADER_THREADS, 1, 1)]
+[OutputTopology("triangle")]
+void MSMain(
+    in uint groupThreadId : SV_GroupThreadID,
+    in uint groupId : SV_GroupID,
+    out indices uint3 triangles[cMeshletMaxTriangles],
+    out vertices VertexOut vertices[cMeshletMaxVertices]
+)
+{
+    InstanceData instance = gViewConstants.InstancesBuffer[gInstanceConstants.Idx];
+    MeshData mesh = gViewConstants.MeshesBuffer[instance.MeshIdx];
     
-    vout.UV = mesh.DataBuffer.LoadObject<float2>(vertexId, mesh.UVsOffset);
-    vout.Normal = mesh.DataBuffer.LoadObject<float3>(vertexId, mesh.NormalsOffset);
+    Meshlet meshlet = mesh.DataBuffer.LoadObject<Meshlet>(groupId, mesh.MeshletsOffset);
+    SetMeshOutputCounts(meshlet.VertexCount, meshlet.TriangleCount);
     
-	return vout;
+    for (uint i = groupThreadId; i < meshlet.VertexCount; i += NUM_MESH_SHADER_THREADS)
+    {
+        uint vertex_id = mesh.DataBuffer.LoadObject<uint>(meshlet.VertexOffset + i, mesh.MeshletVerticesOffset);
+        VertexOut vout = GetVertexOutput(mesh, vertex_id, instance.LocalToWorld, groupId);
+        vertices[i] = vout;
+    }
+    
+    for (uint trig_idx = groupThreadId; trig_idx < meshlet.TriangleCount; trig_idx += NUM_MESH_SHADER_THREADS)
+    {
+        Meshlet::Triangle trig = mesh.DataBuffer.LoadObject<Meshlet::Triangle>(meshlet.TriangleOffset + trig_idx, mesh.MeshletTrianglesOffset);
+        triangles[trig_idx] = uint3(trig.V0, trig.V1, trig.V2);
+    }
 }
 
 // https://blog.selfshadow.com/publications/s2013-shading-course/karis/s2013_pbs_epic_notes_v2.pdf
@@ -111,16 +166,18 @@ float3 CalculateLighting(float3 inDiffuseColor, float3 inWorldPosition, float3 i
     return result;
 }
 
-float4 BasicPS(VertexOut inVertex) : SV_Target
+float4 PSMain(VertexOut inVertex) : SV_Target
 {
     Texture2D texture = ResourceDescriptorHeap[gPassConstants.GridTextureSRV];
-    float4 color = texture.Sample(SamplerAnisotropicWrap, inVertex.UV);
+    float3 color = texture.Sample(SamplerAnisotropicWrap, inVertex.UV).rgb;
+    // uint meshletIndex = inVertex.MeshletIdx;
+    // float3 color = float3(float(meshletIndex & 1), float(meshletIndex & 3) / 4, float(meshletIndex & 7) / 8);
     
     float3 V = normalize(gViewConstants.CameraPosition - inVertex.PositionWS);
     float3 N = normalize(inVertex.Normal);
     
-    float3 final_color = CalculateLighting(color.rgb, inVertex.PositionWS, V, N);
+    float3 final_color = CalculateLighting(color, inVertex.PositionWS, V, N);
     // final_color += gPassConstants.AmbientLight;
     
-    return float4(final_color, 1.0);
+    return float4(color, 1.0);
 }

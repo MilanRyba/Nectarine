@@ -4,6 +4,7 @@
 #include <vector>
 #include <array>
 #include <queue>
+#include <span>
 #include <ostream>
 #include <cstdint>
 #include <cstdarg>
