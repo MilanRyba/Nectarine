@@ -31,6 +31,12 @@ namespace Nectarine
 	}
 
 	[Sharpmake.Generate]
+	public class MeshOptimizerLibrary : ThirdPartyLibrary
+	{
+		public MeshOptimizerLibrary() : base("meshoptimizer") { }
+	}
+
+	[Sharpmake.Generate]
     public class NectarineLibrary : NCRProject
     {
         public NectarineLibrary()
@@ -49,6 +55,7 @@ namespace Nectarine
 			conf.AddPublicDependency<TinyObjLibrary>(target);
 			conf.AddPublicDependency<ImGuiLibrary>(target);
 			conf.AddPublicDependency<SimpleMathLibrary>(target);
+			conf.AddPublicDependency<MeshOptimizerLibrary>(target);
 
 			// These libraries don't have any source code so there is no point in creating a project.
 			// Instead we create static classes that handle adding include paths and linking precompiled libraries.
@@ -113,6 +120,7 @@ namespace Nectarine
 			conf.AddProject<TinyObjLibrary>(target, solutionFolder: "ThirdParty");
 			conf.AddProject<ImGuiLibrary>(target, solutionFolder: "ThirdParty");
 			conf.AddProject<SimpleMathLibrary>(target, solutionFolder:"ThirdParty");
+			conf.AddProject<MeshOptimizerLibrary>(target, solutionFolder:"ThirdParty");
 
 			conf.AddProject<NectarineLibrary>(target);
 

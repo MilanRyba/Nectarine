@@ -39,8 +39,6 @@ VertexOut BasicVS(uint vertexId : SV_VertexID)
     InstanceData instance = gViewConstants.InstancesBuffer[gInstanceConstants.Idx];
     MeshData mesh = gViewConstants.MeshesBuffer[instance.MeshIdx];
 
-    vertexId -= 1;
-
     VertexOut vout;
     
     float3 positionLS = mesh.DataBuffer.LoadObject<float3>(vertexId, mesh.PositionsOffset);

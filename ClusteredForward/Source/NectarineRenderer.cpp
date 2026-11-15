@@ -70,33 +70,56 @@ void NectarineRenderer::Initialize()
 
 	// Compile shaders
 	{
-		mVSByteCode = mDevice->CompileShader("Assets/Shaders/Basic.hlsl", "BasicVS", EShaderType::Vertex);
-		mPSByteCode = mDevice->CompileShader("Assets/Shaders/Basic.hlsl", "BasicPS", EShaderType::Pixel);
+		mVSByteCode = mDevice->CompileShader("Assets/Shaders/Basic.hlsl", "VSMain", EShaderType::Vertex);
+		mMSByteCode = mDevice->CompileShader("Assets/Shaders/Basic.hlsl", "MSMain", EShaderType::Mesh);
+		mPSByteCode = mDevice->CompileShader("Assets/Shaders/Basic.hlsl", "PSMain", EShaderType::Pixel);
 	}
 
 	// Create pipeline state
 	{
-		D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {};
-		desc.pRootSignature = mRootSignature->GetRootSignature();
-		desc.VS = { reinterpret_cast<uint8_t*>(mVSByteCode->GetBufferPointer()), mVSByteCode->GetBufferSize() };
-		desc.PS = { reinterpret_cast<uint8_t*>(mPSByteCode->GetBufferPointer()), mPSByteCode->GetBufferSize() };
-		desc.RasterizerState = CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT);
-		desc.BlendState = CD3DX12_BLEND_DESC(D3D12_DEFAULT);
-		desc.DepthStencilState = CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT);
-		desc.SampleMask = UINT_MAX;
-		desc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-		desc.NumRenderTargets = 1;
-		desc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
-		desc.SampleDesc.Count = 1;
-		desc.SampleDesc.Quality = 0;
-		desc.DSVFormat = DXGI_FORMAT_D32_FLOAT;
-		NCR_DX12(device->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&mPSOSolid)));
-		NCR_DX12(mPSOSolid->SetName(L"Pipeline State Opaque"));
+		{
+			D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {};
+			desc.pRootSignature = mRootSignature->GetRootSignature();
+			desc.RasterizerState = CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT);
+			desc.BlendState = CD3DX12_BLEND_DESC(D3D12_DEFAULT);
+			desc.DepthStencilState = CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT);
+			desc.SampleMask = UINT_MAX;
+			desc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
+			desc.NumRenderTargets = 1;
+			desc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
+			desc.SampleDesc.Count = 1;
+			desc.SampleDesc.Quality = 0;
+			desc.DSVFormat = DXGI_FORMAT_D32_FLOAT;
 
-		desc.RasterizerState.FillMode = D3D12_FILL_MODE_WIREFRAME;
-		NCR_DX12(device->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&mPSOWireframe)));
-		NCR_DX12(mPSOSolid->SetName(L"Pipeline State Wireframe"));
+			desc.VS = { reinterpret_cast<uint8_t*>(mVSByteCode->GetBufferPointer()), mVSByteCode->GetBufferSize() };
+			desc.PS = { reinterpret_cast<uint8_t*>(mPSByteCode->GetBufferPointer()), mPSByteCode->GetBufferSize() };
+			NCR_DX12(device->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&mPSOStandard)));
+			NCR_DX12(mPSOStandard->SetName(L"Pipeline State Standard"));
+		}
 
+		{
+			D3DX12_MESH_SHADER_PIPELINE_STATE_DESC mesh_desc = {};
+			mesh_desc.pRootSignature = mRootSignature->GetRootSignature();
+			mesh_desc.MS = { reinterpret_cast<uint8_t*>(mMSByteCode->GetBufferPointer()), mMSByteCode->GetBufferSize() };
+			mesh_desc.PS = { reinterpret_cast<uint8_t*>(mPSByteCode->GetBufferPointer()), mPSByteCode->GetBufferSize() };
+			mesh_desc.NumRenderTargets = 1;
+			mesh_desc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
+			mesh_desc.DSVFormat = DXGI_FORMAT_D32_FLOAT;
+			mesh_desc.RasterizerState = CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT);    // CW front; cull back
+			mesh_desc.BlendState = CD3DX12_BLEND_DESC(D3D12_DEFAULT);         // Opaque
+			mesh_desc.DepthStencilState = CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT); // Less-equal depth test w/ writes; no stencil
+			mesh_desc.SampleMask = UINT_MAX;
+			mesh_desc.SampleDesc = DefaultSampleDesc();
+
+			auto pso_stream = CD3DX12_PIPELINE_MESH_STATE_STREAM(mesh_desc);
+
+			D3D12_PIPELINE_STATE_STREAM_DESC stream_desc;
+			stream_desc.pPipelineStateSubobjectStream = &pso_stream;
+			stream_desc.SizeInBytes = sizeof(pso_stream);
+
+			NCR_DX12(device->CreatePipelineState(&stream_desc, IID_PPV_ARGS(&mPSOMesh)));
+			NCR_DX12(mPSOMesh->SetName(L"Pipeline State Mesh"));
+		}
 
 		D3D12_COMPUTE_PIPELINE_STATE_DESC compute_pso = {};
 		ComPtr<ID3DBlob> compute_shader = mDevice->CompileShader("Assets/Shaders/Composite.hlsl", "CSMain", EShaderType::Compute);
@@ -233,14 +256,21 @@ void NectarineRenderer::Render()
 
 			for (const Mesh& mesh : mWorld.Meshes)
 			{
-				D3D12_INDEX_BUFFER_VIEW view;
-				view.BufferLocation = mesh.Indices.Address;
-				view.Format = mesh.Indices.Format; // ??
-				view.SizeInBytes = mesh.Indices.NumElements * sizeof(uint32_t); // Indices are uint32
-				context->SetIndexBuffer(view);
-
 				context->SetRootCBV(MainPass_PerInstance, 0);
-				context->DrawIndexedInstanced(mesh.Indices.NumElements, 1, 0, 0, 0);
+				if (mUseMeshShaders)
+				{
+					context->DispatchMesh();
+				}
+				else
+				{
+					D3D12_INDEX_BUFFER_VIEW view;
+					view.BufferLocation = mesh.Indices.Address;
+					view.Format = mesh.Indices.Format; // ??
+					view.SizeInBytes = mesh.Indices.NumElements * sizeof(uint32_t); // Indices are uint32
+					context->SetIndexBuffer(view);
+
+					context->DrawIndexedInstanced(mesh.Indices.NumElements, 1, 0, 0, 0);
+				}
 			}
 		}
 
@@ -354,6 +384,11 @@ void NectarineRenderer::UploadWorldData(CommandContext& inContext)
 			mesh_data.NormalsOffset = mesh.NormalsStream.Offset;
 			mesh_data.UVsOffset = mesh.UVsStream.Offset;
 			mesh_data.IndicesOffset = mesh.Indices.Offset;
+
+			mesh_data.MeshletsOffset = mesh.MeshletsLocation;
+			mesh_data.MeshletVerticesOffset = mesh.MeshletVerticesLocation;
+			mesh_data.MeshletTrianglesOffset = mesh.MeshletTrianglesLocation;
+			mesh_data.MeshletCount = mesh.NumMeshlets;
 		}
 		UploadBufferData(meshes.data(), sizeof(SharedWithShaders::MeshData), (uint32_t)meshes.size(), mMeshBuffer, "Meshes Buffer");
 	}

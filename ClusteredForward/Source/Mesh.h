@@ -25,8 +25,13 @@ struct Mesh
 
 	IndexBufferView Indices;
 
-	DirectX::BoundingBox AABox;
+	uint32_t MeshletsLocation;
+	uint32_t MeshletVerticesLocation;
+	uint32_t MeshletTrianglesLocation;
+	uint32_t NumMeshlets;
 
+	DirectX::BoundingBox AABox;
 	Ref<Buffer> Buffer;
+
 	uint32_t MaterialId;
 };

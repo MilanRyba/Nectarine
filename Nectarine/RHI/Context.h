@@ -84,6 +84,8 @@ public:
 	void Dispatch(uint32_t inThreadGroupsX, uint32_t inThreadGroupsY = 1, uint32_t inThreadGroupsZ = 1);
 	void Dispatch(const Int3& inGroupCounts);
 
+	void DispatchMesh(uint32_t inThreadGroupsX, uint32_t inThreadGroupsY = 1, uint32_t inThreadGroupsZ = 1);
+
 	// TODO: Switch destination and source order (to source, destination)
 	void CopyResource(const GraphicsResource* inSource, const GraphicsResource* inDestination);
 	void CopyTexture(const Texture* inSource, const Buffer* inDestination, const Uint3& inSourceOffset, const Uint3& inSourceSize, 

@@ -25,6 +25,27 @@ namespace SharedWithShaders {
 		uint NormalsOffset;
 		uint UVsOffset;
 		uint IndicesOffset;
+
+		uint MeshletsOffset;
+		uint MeshletVerticesOffset;
+		uint MeshletTrianglesOffset;
+		uint MeshletCount;
+	};
+
+	struct Meshlet
+	{
+		uint VertexOffset;
+		uint TriangleOffset;
+		uint VertexCount;
+		uint TriangleCount;
+
+		struct Triangle
+		{
+			uint V0 : 10;
+			uint V1 : 10;
+			uint V2 : 10;
+			uint : 2;
+		};
 	};
 
 	struct Light

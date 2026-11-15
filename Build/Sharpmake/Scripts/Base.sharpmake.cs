@@ -183,7 +183,7 @@ namespace Nectarine
 			// Turn off all warnings from third party libraries
 			conf.Options.Add(Options.Vc.General.WarningLevel.Level0);
 
-			// Add include paths that will later imported in dependent projects
+			// Add include paths that will later be imported in dependent projects
 			conf.IncludePaths.Add(Path.Combine(Paths.ThirdParty, Name));
 
 			if (target.OutputType == OutputType.Lib)

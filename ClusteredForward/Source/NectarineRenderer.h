@@ -98,8 +98,8 @@ private:
 	// std::vector<RenderItem*> mTransparentRenderItems;
 
 	Ref<RootSignature> mRootSignature;
-	ComPtr<ID3D12PipelineState> mPSOSolid;
-	ComPtr<ID3D12PipelineState> mPSOWireframe;
+	ComPtr<ID3D12PipelineState> mPSOStandard;
+	ComPtr<ID3D12PipelineState> mPSOMesh;
 	Ref<Texture> mRenderTarget;
 	Ref<Texture> mDepthBuffer;
 
@@ -113,6 +113,7 @@ private:
 	int mWireframe = 0;
 
 	ComPtr<ID3DBlob> mVSByteCode;
+	ComPtr<ID3DBlob> mMSByteCode;
 	ComPtr<ID3DBlob> mPSByteCode;
 
 	PassConstants mPassConstants;
@@ -120,4 +121,5 @@ private:
 	float mSunAzimuth = 0.0f;
 	float mSunElevation = 45.0f;
 	bool mFastSRGB = false;
+	bool mUseMeshShaders = true;
 };
