@@ -11,9 +11,9 @@ FreeFlightManipulator::FreeFlightManipulator(const ManipulatorSettings& inSettin
 	UpdateWorldMatrix();
 }
 
-void FreeFlightManipulator::SetCameraWorldMatrix(Camera* inCamera)
+void FreeFlightManipulator::SetCameraWorldMatrix(Camera& inCamera)
 {
-	inCamera->SetWorldMatrix(mWorld);
+	inCamera.SetWorldMatrix(mWorld);
 }
 
 void FreeFlightManipulator::UpdateWorldMatrix()

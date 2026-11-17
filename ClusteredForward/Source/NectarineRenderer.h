@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Nectarine/Core/Application.h"
-#include "Nectarine/Core/Delegates.h"
 
 #include "Nectarine/RHI/Buffer.h"
 #include "Nectarine/RHI/Texture.h"
@@ -11,7 +10,6 @@
 #include "Nectarine/Graphics/Camera/Camera.h"
 #include "Nectarine/Graphics/Camera/FreeFlightManipulator.h"
 #include "Nectarine/Graphics/Camera/OrbitManipulator.h"
-#include "Nectarine/Graphics/PrimitiveGenerator.h"
 
 #include "Assets/Shaders/SharedWithShaders.h"
 
@@ -41,10 +39,24 @@ struct RenderView
 
 struct PassConstants
 {
-	uint32_t GridTexureSRV;
 	Vector3 AmbientLight = Vector3::Zero;
 	uint32_t NumLights = 0;
 };
+
+struct Renderable
+{
+	uint32_t InstanceId;
+	const Mesh* Mesh;
+	const Material* Material;
+
+	enum class Blending
+	{
+		Opaque = 0,
+		AlphaMask,
+		AlphaBlend
+	} BlendMode;
+};
+DECLARE_ENUM_CLASS_OPERATORS(Renderable::Blending)
 
 class NectarineRenderer : public Application
 {
@@ -63,11 +75,6 @@ private:
 
 	void CreateRenderTargets(uint32_t inWidth, uint32_t inHeight);
 
-	// void CreateShapeGeometry();
-	// void CreateRenderItems();
-
-	void ViewportResized(uint32_t inWidth, uint32_t inHeight);
-
 	void UploadWorldData(CommandContext& inContext);
 
 	/// Convert contents of a RenderView into ViewContents and copy them into a GPU buffer.
@@ -84,19 +91,7 @@ private:
 	Ref<Buffer> mMaterialBuffer;
 	Ref<Buffer> mLightBuffer;
 
-	// Vertex and index buffer containing mesh geometries
-	// Ref<Buffer> mVertexBuffer;
-	// Ref<Buffer> mIndexBuffer;
-
-	// Map of submeshes contained in the GPU buffers
-	// std::unordered_map<std::string, SubmeshGeometry> mSubmeshes;
-
-	// Container with all render items
-	// std::vector<std::unique_ptr<RenderItem>> mAllRenderItems;
-
-	// Render items sorted by PSO
-	// std::vector<RenderItem*> mOpaqueRenderItems;
-	// std::vector<RenderItem*> mTransparentRenderItems;
+	std::vector<Renderable> mRenderables;
 
 	Ref<RootSignature> mRootSignature;
 	Ref<PipelineState> mPSOStandard;
@@ -117,5 +112,5 @@ private:
 	float mSunAzimuth = 0.0f;
 	float mSunElevation = 45.0f;
 	bool mFastSRGB = false;
-	bool mUseMeshShaders = true;
+	bool mUseMeshShaders = false;
 };

@@ -8,8 +8,8 @@
 
 #include "DirectXTex.h"
 
-#include <filesystem>
 #include <Nectarine/Core/Profiler.h>
+#include <Nectarine/Core/FileSystem.h>
 
 Device::Device(Window* inWindow)
     : mDeferredReleaseQueue(this)
@@ -94,7 +94,7 @@ Device::Device(Window* inWindow)
     mComputeQueue = new CommandQueue(mDevice.Get(), D3D12_COMMAND_LIST_TYPE_COMPUTE);
     mUploadQueue = new CommandQueue(mDevice.Get(), D3D12_COMMAND_LIST_TYPE_COPY);
 
-    mResourceHeap = new ShaderVisibleDescriptorHeap(this, 64, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+    mResourceHeap = new ShaderVisibleDescriptorHeap(this, 2048, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 
     mSwapChain = new SwapChain(this, cFrameCount, inWindow->GetWindowHandle());
 
@@ -301,24 +301,6 @@ Ref<Texture> Device::CreateTexture(const TextureSettings& inSettings, const char
         // TODO: For now hard coded to the first mip
         texture->mUAV = CreateUAV(texture, TextureUAVSettings(0));
     }
-    // if (EnumHasAllFlags(inSettings.Flags, ETextureFlags::RenderTarget))
-    // {
-    //     DescriptorAllocation alloc = mRtvHeap->Allocate();
-    //     mDevice->CreateRenderTargetView(resource, nullptr, alloc.CPUHandle);
-    // 
-    //     texture->mRTV = alloc.CPUHandle;
-    // }
-    // if (EnumHasAllFlags(inSettings.Flags, ETextureFlags::DepthStencil))
-    // {
-    //     // MSDN says :
-    //     // A null pDesc is used to initialize a default descriptor, if possible. 
-    //     // This behavior inherits the resource format and dimension (if not typeless) and 
-    //     // DSVs target the first mip and all array slices.
-    //     DescriptorAllocation alloc = mDsvHeap->Allocate();
-    //     mDevice->CreateDepthStencilView(resource, nullptr, alloc.CPUHandle);
-    // 
-    //     texture->mDSV = alloc.CPUHandle;
-    // }
 
     texture->SetResourceState(initial_state);
 
@@ -327,19 +309,24 @@ Ref<Texture> Device::CreateTexture(const TextureSettings& inSettings, const char
 
 Ref<Texture> Device::CreateTextureFromFile(const char* inFileName, const char* inName, bool inSRGB)
 {
-    std::filesystem::path file(inFileName);
-    NCR_ASSERT(std::filesystem::exists(file), "File does not exist.");
+    if (!Path::FileExists(inFileName))
+    {
+        NCR_WARNING("Texture file '{}' does not exist.", inFileName);
+        return nullptr;
+    }
 
     // TODO: Check that the texture is not already loaded.
     // This is more of a asset manager thing and I don't know if it fits into Nectarine
 
     DirectX::ScratchImage image;
     
-    if (file.extension() == ".dds")
+    std::string_view extension = Path::GetExtension(inFileName);
+    std::wstring file = TO_WSTRING(inFileName);
+    if (extension == "dds")
     {
         NCR_DX12(DirectX::LoadFromDDSFile(file.c_str(), DirectX::DDS_FLAGS_NONE, nullptr, image));
     }
-    else if (file.extension() == ".tga")
+    else if (extension == "tga")
     {
         NCR_DX12(DirectX::LoadFromTGAFile(file.c_str(), nullptr, image));
         // TODO: Apparently you can generate mip maps

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Mesh.h"
+#include "Mesh/Mesh.h"
 
 struct Material;
 struct Texture;
@@ -21,12 +21,38 @@ struct Light
 	Vector2 SpotLightAngles;
 };
 
+struct Instance
+{
+	int MeshIdx = -1;
+	uint32_t MaterialIdx;
+	Matrix LocalToWorld = Matrix::Identity;
+};
+
 struct World
 {
+	World()
+	{
+		// Create a default material at index 0
+		Material m = Materials.emplace_back();
+		m.BaseColorFactor = Vector4(1.0f);
+	}
+
+	std::vector<Instance> Instances;
+	
+	/// Meshes represent only the geometry data such as vertices, 
+	/// meshlets stored in a GPU buffer + its bounding box.
 	std::vector<Mesh> Meshes;
-	// std::vector<Material> Materials;
+	
+	/// Collection of every material used by meshes in the scene.
+	std::vector<Material> Materials;
+
+	/// Collection of every texture used by materials.
 	std::vector<Ref<Texture>> Textures;
+
+	/// Collection of every light in the scene.
 	std::vector<Light> Lights;
 
+	/// Directional light serving as sun.
+	/// More directional lights may be added into Lights.
 	Light Sunlight;
 };

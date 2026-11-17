@@ -84,7 +84,7 @@ ShaderCompiler::ShaderCompiler(uint8_t inShaderModelMajor, uint8_t inShaderModel
 
 ComPtr<ID3DBlob> ShaderCompiler::CompileFromFile(const char* inShaderPath, const char* inEntryPoint, EShaderType inType)
 {
-    NCR_ASSERT(FileExists(inShaderPath), "Shader file does not exist!");
+    NCR_ASSERT(Path::FileExists(inShaderPath), "Shader file does not exist!");
 
     ComPtr<IDxcBlobEncoding> source_code;
     NCR_DX12(sDxcLibrary->CreateBlobFromFile(TO_WSTRING(inShaderPath), nullptr, &source_code));

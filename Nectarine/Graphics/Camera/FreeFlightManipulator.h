@@ -37,7 +37,7 @@ public:
 
 	/// Set the current world matrix on a camera.
 	/// @param inCamera The camera that will inherit the manipulator's world matrix.
-	void SetCameraWorldMatrix(Camera* inCamera);
+	void SetCameraWorldMatrix(Camera& inCamera);
 
 	/// Display UI widgets to control manipulator's attributes.
 	void DrawUI();

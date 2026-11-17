@@ -11,6 +11,7 @@ public:
 
 private:
 	bool LoadObj(const char* inFilePath);
+	bool LoadGltf(const char* inFilePath);
 
 	Device* mDevice;
 	World& mWorld;

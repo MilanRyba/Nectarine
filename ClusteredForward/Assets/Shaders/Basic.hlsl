@@ -11,7 +11,7 @@ struct VertexOut
     float3 PositionWS : POSITION_WS;
     float2 UV : UV;
     float3 Normal : NORMAL;
-    uint MeshletIdx : MESHLET_IDX;
+    nointerpolation uint MeshletIdx : MESHLET_IDX;
 };
 
 struct InstanceConstants
@@ -21,7 +21,6 @@ struct InstanceConstants
 
 struct PassConstants
 {
-    uint GridTextureSRV;
     float3 AmbientLight;
     uint NumLights;
 };
@@ -166,12 +165,44 @@ float3 CalculateLighting(float3 inDiffuseColor, float3 inWorldPosition, float3 i
     return result;
 }
 
+float3 HashColor(uint id)
+{
+    uint h = id * 1664525u + 1013904223u;
+
+    float r = ((h >> 0) & 255) / 255.0;
+    float g = ((h >> 8) & 255) / 255.0;
+    float b = ((h >> 16) & 255) / 255.0;
+
+    return float3(r, g, b);
+}
+
+//=======================
+
+float3 HSVToRGB(float3 hsv)
+{
+    float3 p = abs(frac(hsv.xxx + float3(0, 2.0 / 3.0, 1.0 / 3.0)) * 6 - 3);
+    return hsv.z * lerp(1, saturate(p - 1), hsv.y);
+}
+
+float3 MeshletColor(uint id)
+{
+    float hue = frac(id * 0.61803398875);
+    return HSVToRGB(float3(hue, 0.9, 0.69));
+}
+
 float4 PSMain(VertexOut inVertex) : SV_Target
 {
-    Texture2D texture = ResourceDescriptorHeap[gPassConstants.GridTextureSRV];
-    float3 color = texture.Sample(SamplerAnisotropicWrap, inVertex.UV).rgb;
+    InstanceData instance = gViewConstants.InstancesBuffer[gInstanceConstants.Idx];
+    MaterialData material = gViewConstants.MaterialsBuffer[instance.MaterialIdx];
+    
+    float3 color = material.BaseColorFactor.rgb;
+    if (material.AlbedoTextureSRV != 0xffffffff)
+    {
+        Texture2D texture = ResourceDescriptorHeap[material.AlbedoTextureSRV];
+        color *= texture.Sample(SamplerAnisotropicWrap, inVertex.UV).rgb;
+    }
     // uint meshletIndex = inVertex.MeshletIdx;
-    // float3 color = float3(float(meshletIndex & 1), float(meshletIndex & 3) / 4, float(meshletIndex & 7) / 8);
+    // float3 color = HashColor(meshletIndex);
     
     float3 V = normalize(gViewConstants.CameraPosition - inVertex.PositionWS);
     float3 N = normalize(inVertex.Normal);

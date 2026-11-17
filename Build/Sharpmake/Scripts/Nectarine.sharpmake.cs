@@ -19,6 +19,12 @@ namespace Nectarine
 	}
 
 	[Sharpmake.Generate]
+	public class CGltfLibrary : ThirdPartyLibrary
+	{
+		public CGltfLibrary() : base("cgltf") {}
+	}
+
+	[Sharpmake.Generate]
 	public class ImGuiLibrary : ThirdPartyLibrary
 	{
 		public ImGuiLibrary() : base("ImGui") {}
@@ -53,6 +59,7 @@ namespace Nectarine
 			// Nectarine library depends on these third party libraries. Using AddPublicDependency()
 			// automatically adds all the necessary include paths.
 			conf.AddPublicDependency<TinyObjLibrary>(target);
+			conf.AddPublicDependency<CGltfLibrary>(target);
 			conf.AddPublicDependency<ImGuiLibrary>(target);
 			conf.AddPublicDependency<SimpleMathLibrary>(target);
 			conf.AddPublicDependency<MeshOptimizerLibrary>(target);
@@ -118,6 +125,7 @@ namespace Nectarine
 
 			// Put third party projects into folder inside Visual Studio's Solution explorer
 			conf.AddProject<TinyObjLibrary>(target, solutionFolder: "ThirdParty");
+			conf.AddProject<CGltfLibrary>(target, solutionFolder: "ThirdParty");
 			conf.AddProject<ImGuiLibrary>(target, solutionFolder: "ThirdParty");
 			conf.AddProject<SimpleMathLibrary>(target, solutionFolder:"ThirdParty");
 			conf.AddProject<MeshOptimizerLibrary>(target, solutionFolder:"ThirdParty");

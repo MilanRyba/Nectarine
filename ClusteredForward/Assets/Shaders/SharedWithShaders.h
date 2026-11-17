@@ -19,6 +19,18 @@ namespace SharedWithShaders {
 	{
 		float4x4 LocalToWorld;
 		uint MeshIdx; ///< Index into MeshesBuffer
+		uint MaterialIdx;
+	};
+
+	struct MaterialData
+	{
+		float4 BaseColorFactor;
+		float RoughnessFactor;
+		float MetalnessFactor;
+		float AlphaCutoff;
+		uint AlbedoTextureSRV;
+		uint NormalTextureSRV;
+		uint RoughnessMetalnessSRV;
 	};
 
 	struct MeshData
@@ -80,6 +92,7 @@ namespace SharedWithShaders {
 
 		StructuredBufferHandle<InstanceData> InstancesBuffer;
 		StructuredBufferHandle<MeshData> MeshesBuffer;
+		StructuredBufferHandle<MaterialData> MaterialsBuffer;
 		StructuredBufferHandle<Light> LightsBuffer;
 	};
 

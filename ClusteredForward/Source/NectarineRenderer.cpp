@@ -8,9 +8,8 @@
 #include "DirectXMath.h"
 #include "DirectXColors.h"
 
-#include "MeshLoader.h"
-
 #include <imgui.h>
+#include "Mesh/MeshLoader.h"
 
 NectarineRenderer::NectarineRenderer()
 {
@@ -45,9 +44,8 @@ void NectarineRenderer::Initialize()
 	mWorld = {};
 	{
 		MeshLoader loader(mDevice, mWorld);
-		loader.Load("Assets/Models/bunny/bunny.obj");
+		loader.Load("Assets/Models/Sponza/Sponza.gltf");
 	}
-	mWorld.Textures.push_back(mDevice->CreateTextureFromFile("Assets/Textures/Grid.png", "Grid Texture", true));
 
 	mWorld.Sunlight.Type = LightType::Directional;
 	mWorld.Sunlight.Direction = Vector3(1.0f, 1.0f, -1.0f);
@@ -92,7 +90,6 @@ void NectarineRenderer::Initialize()
 
 	mPassConstants.AmbientLight = Vector3(0.2f);
 	mPassConstants.NumLights = 1;
-	mPassConstants.GridTexureSRV = mWorld.Textures[0]->GetSRV();
 }
 
 void NectarineRenderer::Shutdown()
@@ -173,9 +170,13 @@ void NectarineRenderer::Update()
 
 	ImGui::End();
 
-	if (mKeyboard.IsKeyDown(EKey::Alt))
-		mOrbitMan->Update(mKeyboard, mMouse, Time::DeltaTime());
-	mOrbitMan->SetCameraWorldMatrix(mMainView.Camera);
+	// if (mKeyboard.IsKeyDown(EKey::Alt))
+	// 	mOrbitMan->Update(mKeyboard, mMouse, Time::DeltaTime());
+	// mOrbitMan->SetCameraWorldMatrix(mMainView.Camera);
+
+	if (mMouse.IsButtonDown(EMouseButton::Right))
+		mFreeFlightMan->Update(mKeyboard, mMouse, Time::DeltaTime());
+	mFreeFlightMan->SetCameraWorldMatrix(mMainView.Camera);
 }
 
 void NectarineRenderer::Render()
@@ -213,22 +214,24 @@ void NectarineRenderer::Render()
 
 			context->SetPipelineState(mUseMeshShaders ? mPSOMesh->Get() : mPSOStandard->Get());
 
-			for (const Mesh& mesh : mWorld.Meshes)
+			for (const Renderable& r : mRenderables)
 			{
-				context->SetRootCBV(MainPass_PerInstance, 0);
+				const Mesh* mesh = r.Mesh;
+				context->SetRootCBV(MainPass_PerInstance, r.InstanceId);
+
 				if (mUseMeshShaders)
 				{
-					context->DispatchMesh(mesh.NumMeshlets, 1, 1);
+					context->DispatchMesh(mesh->NumMeshlets, 1, 1);
 				}
 				else
 				{
 					D3D12_INDEX_BUFFER_VIEW view;
-					view.BufferLocation = mesh.Indices.Address;
-					view.Format = mesh.Indices.Format; // ??
-					view.SizeInBytes = mesh.Indices.NumElements * sizeof(uint32_t); // Indices are uint32
+					view.BufferLocation = mesh->Indices.Address;
+					view.Format = mesh->Indices.Format;
+					view.SizeInBytes = mesh->Indices.NumElements * sizeof(uint32_t); // Indices are uint32
 					context->SetIndexBuffer(view);
 
-					context->DrawIndexedInstanced(mesh.Indices.NumElements, 1, 0, 0, 0);
+					context->DrawIndexedInstanced(mesh->Indices.NumElements, 1, 0, 0, 0);
 				}
 			}
 		}
@@ -321,12 +324,35 @@ void NectarineRenderer::UploadWorldData(CommandContext& inContext)
 	// Instances
 	{
 		std::vector<SharedWithShaders::InstanceData> instances;
-
+		instances.reserve(mWorld.Instances.size());
+		mRenderables.resize(mWorld.Instances.size());
+		for (size_t i = 0; i < mWorld.Instances.size(); i++)
 		{
-			// TODO: Place instances inside world. Something akin the render items
-			SharedWithShaders::InstanceData instance = instances.emplace_back();
-			instance.LocalToWorld = Matrix::Identity;
-			instance.MeshIdx = 0;
+			const Instance& inst = mWorld.Instances[i];
+			const Mesh& mesh = mWorld.Meshes[inst.MeshIdx];
+			const Material& material = mWorld.Materials[inst.MaterialIdx];
+
+			auto GetBlendMode = [](MaterialAlphaMode inMode)
+				{
+					switch (inMode)
+					{
+					case MaterialAlphaMode::Opaque: return Renderable::Blending::Opaque;
+					case MaterialAlphaMode::Masked: return Renderable::Blending::AlphaMask;
+					case MaterialAlphaMode::Blend: return Renderable::Blending::AlphaBlend;
+					}
+					return Renderable::Blending::Opaque;
+				};
+
+			Renderable& r = mRenderables[i];
+			r.InstanceId = i;
+			r.Mesh = &mesh;
+			r.Material = &material;
+			r.BlendMode = GetBlendMode(material.AlphaMode);
+
+			SharedWithShaders::InstanceData& instance = instances.emplace_back();
+			instance.LocalToWorld = inst.LocalToWorld;
+			instance.MeshIdx = inst.MeshIdx;
+			instance.MaterialIdx = inst.MaterialIdx;
 		}
 		UploadBufferData(instances.data(), sizeof(SharedWithShaders::InstanceData), (uint32_t)instances.size(), mInstanceBuffer, "Instances Buffer");
 	}
@@ -335,8 +361,10 @@ void NectarineRenderer::UploadWorldData(CommandContext& inContext)
 	{
 		std::vector<SharedWithShaders::MeshData> meshes;
 		meshes.reserve(mWorld.Meshes.size());
-		for (const Mesh& mesh : mWorld.Meshes)
+		for (size_t i = 0; i < mWorld.Meshes.size(); i++)
 		{
+			const Mesh& mesh = mWorld.Meshes[i];
+
 			SharedWithShaders::MeshData& mesh_data = meshes.emplace_back();
 			mesh_data.DataBuffer = mesh.Buffer->GetSRV();
 			mesh_data.PositionsOffset = mesh.PositionsStream.Offset;
@@ -350,6 +378,27 @@ void NectarineRenderer::UploadWorldData(CommandContext& inContext)
 			mesh_data.MeshletCount = mesh.NumMeshlets;
 		}
 		UploadBufferData(meshes.data(), sizeof(SharedWithShaders::MeshData), (uint32_t)meshes.size(), mMeshBuffer, "Meshes Buffer");
+	}
+
+	// Materials
+	{
+		std::vector<SharedWithShaders::MaterialData> materials;
+		materials.reserve(mWorld.Materials.size());
+		for (size_t i = 0; i < mWorld.Materials.size(); i++)
+		{
+			const Material& material = mWorld.Materials[i];
+
+			SharedWithShaders::MaterialData& mat = materials.emplace_back();
+			mat.AlbedoTextureSRV = material.AlbedoTexture ? material.AlbedoTexture->GetSRV() : ResourceView(0xffffffff);
+			mat.NormalTextureSRV = material.NormalTexture ? material.NormalTexture->GetSRV() : ResourceView(0xffffffff);
+			mat.RoughnessMetalnessSRV = material.RoughnessMetalnessTexture ? material.RoughnessMetalnessTexture->GetSRV() : ResourceView(0xffffffff);
+
+			mat.BaseColorFactor = material.BaseColorFactor;
+			mat.RoughnessFactor = material.RoughnessFactor;
+			mat.MetalnessFactor = material.MetalnessFactor;
+			mat.AlphaCutoff = material.AlphaCutoff;
+		}
+		UploadBufferData(materials.data(), sizeof(SharedWithShaders::MaterialData), (uint32_t)materials.size(), mMaterialBuffer, "Materials Buffer");
 	}
 
 	// Lights
@@ -410,78 +459,8 @@ void NectarineRenderer::GetViewConstants(SharedWithShaders::ViewConstants& outCo
 
 	outConstants.InstancesBuffer = mInstanceBuffer->GetSRV();
 	outConstants.MeshesBuffer = mMeshBuffer->GetSRV();
+	outConstants.MaterialsBuffer = mMaterialBuffer->GetSRV();
 	outConstants.LightsBuffer = mLightBuffer->GetSRV();
 }
-
-/*
-void NectarineRenderer::CreateShapeGeometry()
-{
-	// Generate box and cylinder mesh data
-	PrimitiveMeshData cube = PrimitiveMeshGenerator::CreateCube(2.0f, 1.0f, 2.0f, 1);
-	// TODO: Subdivisions are really weird - 1x1 creates nothing and 2x2 is one face
-	PrimitiveMeshData plane = PrimitiveMeshGenerator::CreatePlane(10.0f, 10.0f, 2, 2);
-	PrimitiveMeshData cylinder = PrimitiveMeshGenerator::CreateCylinder(0.5f, 0.3f, 3.0f, 20, 20);
-
-	PrimitiveMeshData composite_mesh;
-	SubmeshGeometry cube_submesh = composite_mesh.AppendSubmesh(cube);
-	SubmeshGeometry plane_submesh = composite_mesh.AppendSubmesh(plane);
-	SubmeshGeometry cylinder_submesh = composite_mesh.AppendSubmesh(cylinder);
-
-	// Store submeshes that will be stored in the buffer
-	mSubmeshes["Cube"] = cube_submesh;
-	mSubmeshes["Plane"] = plane_submesh;
-	mSubmeshes["Cylinder"] = cylinder_submesh;
-
-	// Create the buffer resources
-	mVertexBuffer = mDevice->CreateBuffer(BufferSettings::CreateVertexBuffer(composite_mesh.Vertices.size(), 
-		sizeof(PrimitiveMeshVertex)), "Vertex Buffer", composite_mesh.Vertices.data());
-
-	BufferSettings idx_buffer_settings = {
-			.Size = composite_mesh.Indices.size() * sizeof(uint32_t),
-			.ElementSize = sizeof(uint32_t),
-			.Format = DXGI_FORMAT_R32_UINT
-	};
-	mIndexBuffer = mDevice->CreateBuffer(idx_buffer_settings, "Index Buffer", composite_mesh.Indices.data());
-}
-
-void NectarineRenderer::CreateRenderItems()
-{
-	auto cube_ri = std::make_unique<RenderItem>();
-	cube_ri->Submesh = mSubmeshes["Cube"];
-	cube_ri->ObjectCB.World = Matrix::CreateTranslation(Vector3(0.0f, 0.5f, 0.0f));
-	mAllRenderItems.push_back(std::move(cube_ri));
-
-	auto floor_ri = std::make_unique<RenderItem>();
-	floor_ri->Submesh = mSubmeshes["Plane"];
-	mAllRenderItems.push_back(std::move(floor_ri));
-
-	const float distance = 4.0f;
-	const float height = 1.5f;
-
-	auto cylinder_ri = std::make_unique<RenderItem>();
-	cylinder_ri->Submesh = mSubmeshes["Cylinder"];
-	cylinder_ri->ObjectCB.World = Matrix::CreateTranslation(Vector3(distance, height, distance));
-	mAllRenderItems.push_back(std::move(cylinder_ri));
-
-	cylinder_ri = std::make_unique<RenderItem>();
-	cylinder_ri->Submesh = mSubmeshes["Cylinder"];
-	cylinder_ri->ObjectCB.World = Matrix::CreateTranslation(Vector3(-distance, height, -distance));
-	mAllRenderItems.push_back(std::move(cylinder_ri));
-
-	cylinder_ri = std::make_unique<RenderItem>();
-	cylinder_ri->Submesh = mSubmeshes["Cylinder"];
-	cylinder_ri->ObjectCB.World = Matrix::CreateTranslation(Vector3(-distance, height, distance));
-	mAllRenderItems.push_back(std::move(cylinder_ri));
-
-	cylinder_ri = std::make_unique<RenderItem>();
-	cylinder_ri->Submesh = mSubmeshes["Cylinder"];
-	cylinder_ri->ObjectCB.World = Matrix::CreateTranslation(Vector3(distance, height, -distance));
-	mAllRenderItems.push_back(std::move(cylinder_ri));
-
-	// All the render items are opaque.
-	for (auto& e : mAllRenderItems)
-		mOpaqueRenderItems.push_back(e.get());
-}
-*/
 
 ENTRY_POINT(NectarineRenderer)
