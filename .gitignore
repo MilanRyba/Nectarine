@@ -12,3 +12,7 @@ Build/*
 
 # Also ignore the debug solution (this can be generated)
 Build/Sharpmake/DebugSolution/*
+
+# Ignore the San Miguel asset
+# (guess I'll just keep it on disk locally since it is too large)
+ClusteredForward/Assets/Models/San_Miguel/*

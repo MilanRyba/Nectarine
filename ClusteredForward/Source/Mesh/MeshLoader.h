@@ -7,11 +7,10 @@ class MeshLoader
 {
 public:
 	MeshLoader(Device* inDevice, World& inWorld);
-	bool Load(const char* inFilePath);
+	void Load(const char* inFilePath);
 
 private:
-	bool LoadObj(const char* inFilePath);
-	bool LoadGltf(const char* inFilePath);
+	void LoadGltf(const char* inFilePath);
 
 	Device* mDevice;
 	World& mWorld;

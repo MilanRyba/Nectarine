@@ -6,13 +6,13 @@
 #include "Source/World.h"
 
 #include "Nectarine/Core/FileSystem.h"
+#include "Nectarine/Core/SystemTime.h"
 #include "Nectarine/RHI/Device.h"
 #include "Nectarine/RHI/Buffer.h"
 
 #include "Assets/Shaders/SharedWithShaders.h"
 
 #include "meshoptimizer.h"
-#include "tiny_obj_loader.h"
 #include "cgltf.h"
 
 MeshLoader::MeshLoader(Device* inDevice, World& inWorld)
@@ -184,134 +184,18 @@ static void UploadMesh(Device* inDevice, const MeshData& inMeshData, Mesh& outMe
     inDevice->GetUploadRingBuffer()->SubmitUpload(allocation);
 }
 
-bool MeshLoader::Load(const char* inFilePath)
+void MeshLoader::Load(const char* inFilePath)
 {
 	std::string_view extension = Path::GetExtension(inFilePath);
-    std::vector<MeshData> mesh_datas;
-	if (extension == "obj")
-	{
-		return LoadObj(inFilePath);
-	}
-    else
-    {
-        return LoadGltf(inFilePath);
-    }
-
-	return false;
+    NCR_ASSERT(extension == "gltf", "ClusteredForward Application only load gltf asset files (not even glb).");
+    LoadGltf(inFilePath);
 }
 
-
-struct VertexKey
+void MeshLoader::LoadGltf(const char* inFilePath)
 {
-    int Position;
-    int Normal;
-    int UV;
+    CpuTimer timer;
+    timer.Start();
 
-    bool operator==(const VertexKey& inOther) const
-    {
-        return Position == inOther.Position &&
-            Normal == inOther.Normal &&
-            UV == inOther.UV;
-    }
-};
-
-struct VertexKeyHash
-{
-    size_t operator()(const VertexKey& inKey) const noexcept
-    {
-        size_t h1 = std::hash<int>{}(inKey.Position);
-        size_t h2 = std::hash<int>{}(inKey.Normal);
-        size_t h3 = std::hash<int>{}(inKey.UV);
-
-        return h1 ^ (h2 << 1) ^ (h3 << 2);
-    }
-};
-
-bool MeshLoader::LoadObj(const char* inFilePath)
-{
-	tinyobj::ObjReader reader;
-	if (!reader.ParseFromFile(inFilePath))
-	{
-		if (!reader.Error().empty())
-		{
-			NCR_ERROR("TinyObjReader: {}", reader.Error());
-		}
-		NCR_ASSERT(false);
-		exit(1);
-	}
-
-	if (!reader.Warning().empty())
-	{
-		NCR_WARNING("TinyObjReader: {}", reader.Warning());
-	}
-
-    // Improve how we load meshes from tiny obj (e.g. loading more complex meshes)
-    // Pack vertex data
-    // Load materials and textures
-
-    const tinyobj::attrib_t& attrib = reader.GetAttrib();
-    const std::vector<tinyobj::shape_t>& shapes = reader.GetShapes();
-    // const std::vector<tinyobj::material_t>& materials = reader.GetMaterials();
-
-	std::vector<MeshData> mesh_datas;
-    mesh_datas.reserve(shapes.size());
-    std::unordered_map<VertexKey, uint32_t, VertexKeyHash> vertexMap;
-
-    // Loop over shapes
-    for (const tinyobj::shape_t& shape : shapes)
-    {
-        mWorld.Meshes.emplace_back();
-        MeshData& mesh_data = mesh_datas.emplace_back();
-
-        // Loop over faces
-        for (const tinyobj::index_t& idx : shape.mesh.indices)
-        {
-            VertexKey key(idx.vertex_index, idx.normal_index, idx.texcoord_index);
-
-            auto it = vertexMap.find(key);
-            if (it != vertexMap.end())
-            {
-                mesh_data.Indices.push_back(it->second);
-                continue;
-            }
-
-            uint32_t new_index = static_cast<uint32_t>(mesh_data.PositionsStream.size());
-            mesh_data.Indices.push_back(new_index);
-
-            vertexMap[key] = new_index;
-
-            // Position
-            {
-                int i = idx.vertex_index * 3;
-                mesh_data.PositionsStream.emplace_back(attrib.vertices[i + 0], attrib.vertices[i + 1], attrib.vertices[i + 2]);
-            }
-
-            // Normal
-            if (idx.normal_index >= 0)
-            {
-                int i = idx.normal_index * 3;
-                mesh_data.NormalsStream.emplace_back(attrib.normals[i + 0], attrib.normals[i + 1], attrib.normals[i + 2]);
-            }
-
-            // UV
-            if (idx.texcoord_index >= 0)
-            {
-                int i = idx.texcoord_index * 2;
-                mesh_data.UVsStream.emplace_back(attrib.texcoords[i + 0], attrib.texcoords[i + 1]);
-            }
-        }
-
-        vertexMap.clear();
-
-        OptimizeMeshDataAndBuildMeshlets(mesh_data);
-    }
-
-    for (size_t i = 0; i < mesh_datas.size(); i++)
-        UploadMesh(mDevice, mesh_datas[i], mWorld.Meshes[i]);
-}
-
-bool MeshLoader::LoadGltf(const char* inFilePath)
-{
     cgltf_options options = {};
     cgltf_data* data = nullptr;
     cgltf_result result = cgltf_parse_file(&options, inFilePath, &data);
@@ -484,5 +368,7 @@ bool MeshLoader::LoadGltf(const char* inFilePath)
     }
 
     cgltf_free(data);
-    return true;
+
+    timer.Stop();
+    NCR_INFO("Loading '{}' took {:.2}s.", inFilePath, timer.GetTime());
 }

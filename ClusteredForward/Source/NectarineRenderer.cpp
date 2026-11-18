@@ -45,6 +45,7 @@ void NectarineRenderer::Initialize()
 	{
 		MeshLoader loader(mDevice, mWorld);
 		loader.Load("Assets/Models/Sponza/Sponza.gltf");
+		// loader.Load("Assets/Models/San_Miguel/san_miguel.gltf");
 	}
 
 	mWorld.Sunlight.Type = LightType::Directional;
