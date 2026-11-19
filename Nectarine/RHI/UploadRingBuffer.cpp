@@ -73,7 +73,7 @@ RingBufferAllocation UploadRingBuffer::Allocate(uint64_t inSize)
 		mBufferStart += inSize;
 	}
 
-	NCR_ASSERT(offset != uint64_t(-1), "Could not allocate space in the UploadRingBuffer. For now this means stopping the program :(.");
+	NCR_ASSERT_MSG(offset != uint64_t(-1), "Could not allocate space in the UploadRingBuffer. For now this means stopping the program :(.");
 
 	RingBufferAllocation allocation;
 	allocation.Context = mDevice->AllocateCommandContext(D3D12_COMMAND_LIST_TYPE_COPY);

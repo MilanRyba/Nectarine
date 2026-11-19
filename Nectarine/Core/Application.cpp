@@ -43,7 +43,8 @@ void Application::OnWindowResized(uint32_t inWidth, uint32_t inHeight)
 void Application::Initialize_Internal()
 {
     // Initialize Application
-    mWindow.Initialize("Nectarine Application");
+    mWindow.Initialize();
+    mWindow.SetTitle("Nectarine Application");
 
     mWindow.OnKeyInput.AddRaw(&mKeyboard, &Keyboard::UpdateKey);
     mWindow.OnMouseInput.AddRaw(&mMouse, &Mouse::UpdateMouseButton);

@@ -106,7 +106,7 @@ public:
 	const Matrix&        GetProjectionMatrix() const { return mProjection; }
 
 	/// Return the view and projection matrices already multiplied into a single transformation.
-	const Matrix&        GetViewProjectionMatrix() const { return mView * mProjection; }
+	Matrix               GetViewProjectionMatrix() const { return mView * mProjection; }
 
 	/// Return the camera's position in world space.
 	Vector3              GetPosition() const { return mWorld.Translation(); }

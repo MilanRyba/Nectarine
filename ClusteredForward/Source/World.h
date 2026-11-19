@@ -3,7 +3,7 @@
 #include "Mesh/Mesh.h"
 
 struct Material;
-struct Texture;
+class Texture;
 
 enum class LightType
 {

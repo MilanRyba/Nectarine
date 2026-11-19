@@ -16,10 +16,10 @@ CommandQueue::CommandQueue(ID3D12Device* inDevice, D3D12_COMMAND_LIST_TYPE inTyp
 	queue_desc.NodeMask = 0;
 	queue_desc.Priority = D3D12_COMMAND_QUEUE_PRIORITY_NORMAL;
 	queue_desc.Flags = D3D12_COMMAND_QUEUE_FLAG_NONE;
-	NCR_DX12(inDevice->CreateCommandQueue(&queue_desc, IID_PPV_ARGS(&mQueue)));
+	NCR_VERIFY_HR(inDevice->CreateCommandQueue(&queue_desc, IID_PPV_ARGS(&mQueue)));
 
 	std::string queue_name = std::format("Command Queue {}", DX12::CommandListTypeToString(mType));
-	NCR_DX12(mQueue->SetName(TO_WSTRING(queue_name.c_str())));
+	NCR_VERIFY_HR(mQueue->SetName(TO_WSTRING(queue_name.c_str())));
 
 	queue_name = std::format("Fence {}", queue_name);
 	mFence = new Fence(inDevice, queue_name.c_str());
@@ -31,7 +31,7 @@ SyncPoint CommandQueue::ExecuteCommandList(CommandContext* inContext)
 	std::lock_guard<std::mutex> lock(mExecuteMutex);
 
 	ID3D12GraphicsCommandListX* cmd_list = inContext->GetCommandList();
-	NCR_DX12(cmd_list->Close());
+	NCR_VERIFY_HR(cmd_list->Close());
 
 	mQueue->ExecuteCommandLists(1, (ID3D12CommandList**)&cmd_list);
 

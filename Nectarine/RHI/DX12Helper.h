@@ -52,14 +52,14 @@ namespace DX12 {
 	// TODO: This will work only for non block compressed formats
 	inline uint32_t GetRowPitch(DXGI_FORMAT inFormat, uint32_t inWidth, uint32_t inMip = 0)
 	{
-		uint32_t bytes_per_pixel = DirectX::BitsPerPixel(inFormat) / 8;
+		uint32_t bytes_per_pixel = (uint32_t)DirectX::BitsPerPixel(inFormat) / 8;
 		uint32_t num_pixels = Math::Max(1u, inWidth >> inMip);
 		return bytes_per_pixel * num_pixels;
 	}
 
 	inline uint32_t GetSlicePitch(DXGI_FORMAT inFormat, uint32_t inWidth, uint32_t inHeight, uint32_t inMip = 0)
 	{
-		uint32_t bytes_per_pixel = DirectX::BitsPerPixel(inFormat) / 8;
+		uint32_t bytes_per_pixel = (uint32_t)DirectX::BitsPerPixel(inFormat) / 8;
 		uint32_t width  = Math::Max(1u, inWidth >> inMip);
 		uint32_t height  = Math::Max(1u, inHeight >> inMip);
 		return bytes_per_pixel * width * height;

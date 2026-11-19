@@ -22,7 +22,6 @@ NectarineRenderer::~NectarineRenderer()
 void NectarineRenderer::Initialize()
 {
 	using namespace DirectX;
-	auto device = mDevice->GetDevice();
 
 	int width = mWindow.GetWidth();
 	int height = mWindow.GetHeight();
@@ -32,7 +31,8 @@ void NectarineRenderer::Initialize()
 		mMainView.Camera.SetProjection(45, aspect, 0.1f, 1000.0f);
 
 		ManipulatorSettings man;
-		man.Position = Vector3(0.0f, 1.25f, -10.0f);
+		man.Position = Vector3(-5.0f, 1.5f, 0.0f);
+		man.TargetPosition = Vector3::Zero - man.Position;
 		mFreeFlightMan = new FreeFlightManipulator(man);
 
 		OrbitSettings orbit;
@@ -345,7 +345,7 @@ void NectarineRenderer::UploadWorldData(CommandContext& inContext)
 				};
 
 			Renderable& r = mRenderables[i];
-			r.InstanceId = i;
+			r.InstanceId = (uint32_t)i;
 			r.Mesh = &mesh;
 			r.Material = &material;
 			r.BlendMode = GetBlendMode(material.AlphaMode);

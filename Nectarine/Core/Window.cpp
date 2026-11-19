@@ -3,7 +3,7 @@
 
 #include "imgui_impl_win32.h"
 
-void Window::Initialize(const char* inTitle)
+void Window::Initialize()
 {
     // Register window class
     WNDCLASSEX wcex;
@@ -19,16 +19,12 @@ void Window::Initialize(const char* inTitle)
     wcex.lpszMenuName = nullptr;
     wcex.lpszClassName = TEXT("NectarineClass");
     wcex.hIconSm = nullptr;
-    // if (!RegisterClassEx(&wcex))
-    //     FatalError("Failed to register window class");
-    // VERIFY(RegisterClassEx(&wcex), != 0);
-    NCR_WIN32(RegisterClassEx(&wcex));
+    NCR_VERIFY_WIN32(RegisterClassEx(&wcex));
 
     // Create window
     RECT rc = { 0, 0, mWidth, mHeight };
     AdjustWindowRect(&rc, WS_OVERLAPPEDWINDOW, FALSE);
-    mhWnd = CreateWindow(TEXT("NectarineClass"),
-        TEXT("Nectarine"),
+    mhWnd = CreateWindowEx(0, TEXT("NectarineClass"), TEXT(""),
         WS_OVERLAPPEDWINDOW,
         CW_USEDEFAULT,
         CW_USEDEFAULT,
@@ -38,8 +34,7 @@ void Window::Initialize(const char* inTitle)
         nullptr, // We are not using menus
         wcex.hInstance,
         this);
-    //NCR_ASSERT(mhWnd, "Failed to create window");
-    NCR_WIN32(mhWnd != nullptr);
+    // NCR_VERIFY_WIN32(mhWnd != nullptr);
 
     // Show window
     ShowWindow(mhWnd, SW_SHOW);
@@ -60,8 +55,8 @@ bool Window::PollMessages()
     }
 
     POINT p;
-    ::GetCursorPos(&p);
-    ::ScreenToClient(mhWnd, &p);
+    NCR_VERIFY_WIN32(::GetCursorPos(&p));
+    NCR_VERIFY_WIN32(::ScreenToClient(mhWnd, &p));
     OnMouseMove.Broadcast(Int2(p.x, p.y));
 
     return true;
@@ -69,34 +64,42 @@ bool Window::PollMessages()
 
 void Window::SetTitle(const char* inTitle)
 {
-    SetWindowText(mhWnd, TO_WSTRING(inTitle));
+    NCR_VERIFY_WIN32(SetWindowTextW(mhWnd, TO_WSTRING(inTitle)));
 }
 
 void Window::Minimize()
 {
     ShowWindow(mhWnd, SW_MINIMIZE);
+    mIsMaximized = false;
+    mIsMinimized = true;
 }
 
 void Window::Maximize()
 {
     ShowWindow(mhWnd, SW_MAXIMIZE);
+    mIsMaximized = true;
+    mIsMinimized = false;
 }
 
 void Window::Restore()
 {
     ShowWindow(mhWnd, SW_RESTORE);
+    mIsMaximized = false;
+    mIsMinimized = false;
 }
 
 Int2 Window::ClientToScreen(Int2 inClientCoords) const
 {
     POINT pos = { (LONG)inClientCoords.x, (LONG)inClientCoords.y };
-    ::ClientToScreen(mhWnd, &pos);
+    NCR_VERIFY_WIN32(::ClientToScreen(mhWnd, &pos));
     return Int2(pos.x, pos.y);
 }
 
 Int2 Window::ScreenToClient(Int2 inScreenCoords) const
 {
-    return Int2();
+    POINT pos = { (LONG)inScreenCoords.x, (LONG)inScreenCoords.y };
+    NCR_VERIFY_WIN32(::ScreenToClient(mhWnd, &pos));
+    return Int2(pos.x, pos.y);
 }
 
 LRESULT Window::WndProcStatic(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)

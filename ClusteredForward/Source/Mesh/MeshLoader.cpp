@@ -130,7 +130,7 @@ static void UploadMesh(Device* inDevice, const MeshData& inMeshData, Mesh& outMe
 
     {
         outMesh.PositionsStream = VertexBufferView(geometry_buffer->GetGPUAddress() + data_offset,
-            (uint32_t)inMeshData.PositionsStream.size(), sizeof(VertexPositionStream), data_offset);
+            (uint32_t)inMeshData.PositionsStream.size(), sizeof(VertexPositionStream), (uint32_t)data_offset);
         VertexPositionStream* stream = (VertexPositionStream*)(mapped_memory + data_offset);
         for (const Vector3& position : inMeshData.PositionsStream)
             *stream++ = position;
@@ -140,7 +140,7 @@ static void UploadMesh(Device* inDevice, const MeshData& inMeshData, Mesh& outMe
 
     {
         outMesh.NormalsStream = VertexBufferView(geometry_buffer->GetGPUAddress() + data_offset,
-            (uint32_t)inMeshData.NormalsStream.size(), sizeof(VertexNormalStream), data_offset);
+            (uint32_t)inMeshData.NormalsStream.size(), sizeof(VertexNormalStream), (uint32_t)data_offset);
         VertexNormalStream* stream = (VertexNormalStream*)(mapped_memory + data_offset);
         for (const Vector3& normal : inMeshData.NormalsStream)
             *stream++ = normal;
@@ -150,7 +150,7 @@ static void UploadMesh(Device* inDevice, const MeshData& inMeshData, Mesh& outMe
 
     {
         outMesh.UVsStream = VertexBufferView(geometry_buffer->GetGPUAddress() + data_offset,
-            (uint32_t)inMeshData.UVsStream.size(), sizeof(VertexUVStream), data_offset);
+            (uint32_t)inMeshData.UVsStream.size(), sizeof(VertexUVStream), (uint32_t)data_offset);
         VertexUVStream* stream = (VertexUVStream*)(mapped_memory + data_offset);
         for (const Vector2& uv : inMeshData.UVsStream)
             *stream++ = uv;
@@ -160,7 +160,7 @@ static void UploadMesh(Device* inDevice, const MeshData& inMeshData, Mesh& outMe
 
     {
         outMesh.Indices = IndexBufferView(geometry_buffer->GetGPUAddress() + data_offset,
-            (uint32_t)inMeshData.Indices.size(), DXGI_FORMAT_R32_UINT, data_offset);
+            (uint32_t)inMeshData.Indices.size(), DXGI_FORMAT_R32_UINT, (uint32_t)data_offset);
         uint32_t* stream = (uint32_t*)(mapped_memory + data_offset);
         for (uint32_t index : inMeshData.Indices)
             *stream++ = index;
@@ -186,8 +186,7 @@ static void UploadMesh(Device* inDevice, const MeshData& inMeshData, Mesh& outMe
 
 void MeshLoader::Load(const char* inFilePath)
 {
-	std::string_view extension = Path::GetExtension(inFilePath);
-    NCR_ASSERT(extension == "gltf", "ClusteredForward Application only load gltf asset files (not even glb).");
+    NCR_ASSERT_MSG(Path::GetExtension(inFilePath) == "gltf", "ClusteredForward Application only loads gltf asset files (not even glb).");
     LoadGltf(inFilePath);
 }
 
@@ -198,19 +197,11 @@ void MeshLoader::LoadGltf(const char* inFilePath)
 
     cgltf_options options = {};
     cgltf_data* data = nullptr;
-    cgltf_result result = cgltf_parse_file(&options, inFilePath, &data);
-    if (result != cgltf_result_success)
-    {
-        NCR_ERROR("GLTF - Failed to load '{}'", inFilePath);
-        NCR_ASSERT(false);
-    }
+    // TODO: It would be nice to have formatted messages
+    NCR_VERIFY_MSG(cgltf_parse_file(&options, inFilePath, &data) == cgltf_result_success, "Failed to load gltf asset.");
 
-    result = cgltf_load_buffers(&options, data, inFilePath);
-    if (result != cgltf_result_success)
-    {
-        NCR_ERROR("GLTF - Failed to load buffers '{}'", inFilePath);
-        NCR_ASSERT(false);
-    }
+    // TODO: It would be nice to have formatted messages
+    NCR_VERIFY_MSG(cgltf_load_buffers(&options, data, inFilePath) == cgltf_result_success, "Failed to load buffers from a gltf asset.");
 
     std::unordered_map<const cgltf_texture*, Texture*> gltfTex_to_texture;
     std::unordered_map<const cgltf_material*, uint32_t> material_to_index;
@@ -221,7 +212,7 @@ void MeshLoader::LoadGltf(const char* inFilePath)
     {
         const cgltf_material& gltf_material = data->materials[i];
 
-        material_to_index[&gltf_material] = mWorld.Materials.size();
+        material_to_index[&gltf_material] = (uint32_t)mWorld.Materials.size();
         Material& material = mWorld.Materials.emplace_back();
 
         auto GetTexture = [&gltfTex_to_texture, inFilePath, this](const cgltf_texture_view& inTexture, bool inSRGB) -> Texture*
@@ -270,7 +261,7 @@ void MeshLoader::LoadGltf(const char* inFilePath)
         }
         else if (gltf_material.has_pbr_specular_glossiness)
         {
-            int a = 5;
+            // TODO: Handle specular glossiness
         }
 
         material.AlphaCutoff = gltf_material.alpha_mode == cgltf_alpha_mode_mask ? gltf_material.alpha_cutoff : 1.0f;
@@ -320,20 +311,17 @@ void MeshLoader::LoadGltf(const char* inFilePath)
                 if (attribute.type == cgltf_attribute_type_position)
                 {
                     mesh_data.PositionsStream.resize(attribute.data->count);
-                    uint32_t floats_read = cgltf_accessor_unpack_floats(attribute.data, &mesh_data.PositionsStream[0].x, attribute.data->count * 3);
-                    NCR_ASSERT(floats_read > 0);
+                    NCR_VERIFY(cgltf_accessor_unpack_floats(attribute.data, &mesh_data.PositionsStream[0].x, attribute.data->count * 3) > 0);
                 }
                 else if (attribute.type == cgltf_attribute_type_normal)
                 {
                     mesh_data.NormalsStream.resize(attribute.data->count);
-                    uint32_t floats_read = cgltf_accessor_unpack_floats(attribute.data, &mesh_data.NormalsStream[0].x, attribute.data->count * 3);
-                    NCR_ASSERT(floats_read > 0);
+                    NCR_VERIFY(cgltf_accessor_unpack_floats(attribute.data, &mesh_data.NormalsStream[0].x, attribute.data->count * 3) > 0);
                 }
                 else if (attribute.type == cgltf_attribute_type_texcoord)
                 {
                     mesh_data.UVsStream.resize(attribute.data->count);
-                    uint32_t floats_read = cgltf_accessor_unpack_floats(attribute.data, &mesh_data.UVsStream[0].x, attribute.data->count * 2);
-                    NCR_ASSERT(floats_read > 0);
+                    NCR_VERIFY(cgltf_accessor_unpack_floats(attribute.data, &mesh_data.UVsStream[0].x, attribute.data->count * 2) > 0);
                 }
             }
         }

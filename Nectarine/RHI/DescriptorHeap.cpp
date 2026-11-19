@@ -6,7 +6,7 @@
 ShaderVisibleDescriptorHeap::ShaderVisibleDescriptorHeap(Device* inDevice, uint32_t inNumDescriptors, D3D12_DESCRIPTOR_HEAP_TYPE inType)
 	: GraphicsObject(inDevice), mNumDescriptors(inNumDescriptors), mNumAllocatedDescriptors(0), mType(inType)
 {
-	NCR_ASSERT(mType == D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV || mType == D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, 
+	NCR_ASSERT_MSG(mType == D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV || mType == D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, 
 		"Shader visible descriptor heap must be either of CBV/SRV/UAV or Sampler type");
 
 	ID3D12DeviceX* device = inDevice->GetDevice();
@@ -17,7 +17,7 @@ ShaderVisibleDescriptorHeap::ShaderVisibleDescriptorHeap(Device* inDevice, uint3
 	heap_desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
 	heap_desc.NodeMask = 0;
 
-	NCR_DX12(device->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(&mHeap)));
+	NCR_VERIFY_HR(device->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(&mHeap)));
 	std::string name = std::format("Shader Visible {} Descriptor Heap", DX12::DescriptorHeapTypeToString(mType));
 	mHeap->SetName(TO_WSTRING(name.c_str()));
 
@@ -28,7 +28,7 @@ ShaderVisibleDescriptorHeap::ShaderVisibleDescriptorHeap(Device* inDevice, uint3
 	// from a non shader visible heap.
 
 	heap_desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
-	NCR_DX12(device->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(&mCPUHeap)));
+	NCR_VERIFY_HR(device->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(&mCPUHeap)));
 	name = std::format("Non Shader Visible {} Descriptor Heap", DX12::DescriptorHeapTypeToString(mType));
 	mCPUHeap->SetName(TO_WSTRING(name.c_str()));
 
@@ -48,7 +48,7 @@ Descriptor ShaderVisibleDescriptorHeap::Allocate()
 {
 	// Lock
 
-	NCR_ASSERT(mNumAllocatedDescriptors < mNumDescriptors, "Cannot allocate more descriptors");
+	NCR_ASSERT_MSG(mNumAllocatedDescriptors < mNumDescriptors, "Cannot allocate more descriptors");
 	uint32_t idx = mDeadList[mNumAllocatedDescriptors];
 	mNumAllocatedDescriptors++;
 
@@ -87,7 +87,7 @@ ResourceView ShaderVisibleDescriptorHeap::GetResourceView(D3D12_CPU_DESCRIPTOR_H
 	NCR_ASSERT(inHandle.ptr >= mStartDescriptor.CPUHandle.ptr);
 	NCR_ASSERT(inHandle.ptr < mStartDescriptor.CPUHandle.ptr + mDescriptorSize * mNumDescriptors);
 	NCR_ASSERT((inHandle.ptr - mStartDescriptor.CPUHandle.ptr) % mDescriptorSize == 0);
-	return ResourceView((inHandle.ptr - mStartDescriptor.CPUHandle.ptr) / mDescriptorSize);
+	return ResourceView(uint32_t(inHandle.ptr - mStartDescriptor.CPUHandle.ptr) / mDescriptorSize);
 }
 
 Descriptor ShaderVisibleDescriptorHeap::DescriptorFromResourceView(ResourceView inResourceView) const

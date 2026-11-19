@@ -5,7 +5,7 @@
 class Window
 {
 public:
-	void Initialize(const char* inTitle);
+	void Initialize();
 
 	bool PollMessages();
 

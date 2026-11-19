@@ -116,7 +116,7 @@ struct TRect
 	T GetHeight() const { return Bottom - Top; }
 	T GetAspect() const { return GetWidth() / GetHeight(); }
 
-	Int2 GetCenter() const { return Int2(Left + (GetWidth() / 2), Top + (GetHeight() / 2)); }
+	Int2 GetCenter() const { return Int2(int(Left + (GetWidth() / 2)), int(Top + (GetHeight() / 2))); }
 
 	bool operator == (const TRect& inRHS) const
 	{

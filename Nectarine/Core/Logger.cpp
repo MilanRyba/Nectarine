@@ -23,16 +23,18 @@ inline const char* GetLogLevelString(Logger::ELevel inLevel)
 	}
 }
 
-void Logger::Log(ELevel inLevel, const std::string_view inMessage)
+void Logger::LogInternal(ELevel inLevel, const std::string_view inMessage)
 {
 	std::lock_guard<std::mutex> lock(sMutex);
-	if (inLevel <= sVerbosity)
-	{
-		std::string msg = std::format("{} {}\n", GetLogLevelString(inLevel), inMessage);
 
-		if (EnumHasAllFlags(sOutputs, Logger::EOutputFlags::DebugWindow))
-		{
-			OutputDebugStringA(msg.c_str());
-		}
+	std::string msg = std::format("{} {}\n", GetLogLevelString(inLevel), inMessage);
+	if (EnumHasAllFlags(sOutputs, Logger::EOutputFlags::DebugWindow))
+	{
+		OutputDebugStringA(msg.c_str());
 	}
+}
+
+bool Logger::ShouldLog(ELevel inLevel)
+{
+	return inLevel <= sVerbosity;
 }

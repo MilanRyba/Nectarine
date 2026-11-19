@@ -250,7 +250,7 @@ void PrimitiveMeshGenerator::BuildCylinderCap(bool inTopCap, float inRadius, flo
     outMeshData.Vertices.push_back(v);
 
     // Index of the center vertex
-    uint32_t center_idx = outMeshData.Vertices.size() - 1;
+    uint32_t center_idx = (uint32_t)outMeshData.Vertices.size() - 1;
 
     for (uint32_t i = 0; i < inNumSubdivisionsAxis; i++)
     {

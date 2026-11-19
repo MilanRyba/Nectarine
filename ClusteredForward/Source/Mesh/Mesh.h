@@ -28,6 +28,7 @@ struct Mesh
 {
 	VertexBufferView PositionsStream;
 	VertexBufferView NormalsStream;
+	VertexBufferView TangentsStream;
 	VertexBufferView UVsStream;
 	VertexBufferView ColorsStream;
 

@@ -41,6 +41,8 @@ struct PipelineStateSettings
 private:
 	friend class PipelineState;
 
+#pragma warning (push)
+#pragma warning (disable : 4324)
 	template<D3D12_PIPELINE_STATE_SUBOBJECT_TYPE SubObjectType, typename T>
 	struct alignas(void*) StreamSubObject
 	{
@@ -55,6 +57,7 @@ private:
 		D3D12_PIPELINE_STATE_SUBOBJECT_TYPE mType = SubObjectType;
 		T mValue = {};
 	};
+#pragma warning (pop)
 
 	struct PipelineStateStream
 	{

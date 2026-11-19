@@ -221,7 +221,7 @@ namespace ImGuiHelper {
 				*out_gpu_handle = descriptor.GPUHandle;
 			};
 		init_info.SrvDescriptorFreeFn = []
-			(ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE cpu_handle, D3D12_GPU_DESCRIPTOR_HANDLE gpu_handle)
+			(ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE cpu_handle, [[maybe_unused]] D3D12_GPU_DESCRIPTOR_HANDLE gpu_handle)
 			{
 				sCbvSrvUavHeap->Free(cpu_handle);
 			};

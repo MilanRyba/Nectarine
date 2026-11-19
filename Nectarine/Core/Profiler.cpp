@@ -234,7 +234,7 @@ void GPUProfiler::QueryHeap::Initialize(Device* inDevice, CommandQueue* inQueue,
 	desc.Count = mMaxQueries;
 	desc.NodeMask = 0;
 	desc.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP;
-	NCR_DX12(inDevice->GetDevice()->CreateQueryHeap(&desc, IID_PPV_ARGS(&mQueryHeap)));
+	NCR_VERIFY_HR(inDevice->GetDevice()->CreateQueryHeap(&desc, IID_PPV_ARGS(&mQueryHeap)));
 
 	for (uint32_t i = 0; i < mFrameLatency; i++)
 		inDevice->GetDevice()->CreateCommandAllocator(inQueue->GetType(), IID_PPV_ARGS(&mCommandAllocators.emplace_back()));
@@ -302,6 +302,6 @@ void GPUProfiler::QueryHeap::WaitForResolvedFrame(uint32_t inFrameIndex)
 	if (IsFrameComplete(inFrameIndex))
 		return;
 
-	NCR_DX12(mResolveFence->SetEventOnCompletion(inFrameIndex, mResolveWaitEvent));
+	NCR_VERIFY_HR(mResolveFence->SetEventOnCompletion(inFrameIndex, mResolveWaitEvent));
 	WaitForSingleObjectEx(mResolveWaitEvent, INFINITE, false);
 }

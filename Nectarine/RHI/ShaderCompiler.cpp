@@ -75,19 +75,19 @@ static const char* GetShaderTarget(EShaderType inType)
 ShaderCompiler::ShaderCompiler(uint8_t inShaderModelMajor, uint8_t inShaderModelMinor)
     : mShaderModelMajor(inShaderModelMajor), mShaderModelMinor(inShaderModelMinor)
 {
-    NCR_DX12(DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&sDxcUtils)));
-    NCR_DX12(DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&sDxcCompiler)));
-    NCR_DX12(DxcCreateInstance(CLSID_DxcLibrary, IID_PPV_ARGS(&sDxcLibrary)));
-    NCR_DX12(DxcCreateInstance(CLSID_DxcValidator, IID_PPV_ARGS(&sDxcValidator)));
-    NCR_DX12(sDxcUtils->CreateDefaultIncludeHandler(&sDxcDefaultIncludeHandler));
+    NCR_VERIFY_HR(DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&sDxcUtils)));
+    NCR_VERIFY_HR(DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&sDxcCompiler)));
+    NCR_VERIFY_HR(DxcCreateInstance(CLSID_DxcLibrary, IID_PPV_ARGS(&sDxcLibrary)));
+    NCR_VERIFY_HR(DxcCreateInstance(CLSID_DxcValidator, IID_PPV_ARGS(&sDxcValidator)));
+    NCR_VERIFY_HR(sDxcUtils->CreateDefaultIncludeHandler(&sDxcDefaultIncludeHandler));
 }
 
 ComPtr<ID3DBlob> ShaderCompiler::CompileFromFile(const char* inShaderPath, const char* inEntryPoint, EShaderType inType)
 {
-    NCR_ASSERT(Path::FileExists(inShaderPath), "Shader file does not exist!");
+    NCR_ASSERT_MSG(Path::FileExists(inShaderPath), "Shader file does not exist!");
 
     ComPtr<IDxcBlobEncoding> source_code;
-    NCR_DX12(sDxcLibrary->CreateBlobFromFile(TO_WSTRING(inShaderPath), nullptr, &source_code));
+    NCR_VERIFY_HR(sDxcLibrary->CreateBlobFromFile(TO_WSTRING(inShaderPath), nullptr, &source_code));
 
     DxcBuffer source_buffer;
     source_buffer.Ptr = source_code->GetBufferPointer();
@@ -117,7 +117,7 @@ ComPtr<ID3DBlob> ShaderCompiler::CompileFromFile(const char* inShaderPath, const
     arguments.AddArgument("-I", "../");
 
     ComPtr<IDxcResult> compile_result;
-    NCR_DX12(sDxcCompiler->Compile(&source_buffer, arguments.GetArguments(), (uint32_t)arguments.GetNumArguments(),
+    NCR_VERIFY_HR(sDxcCompiler->Compile(&source_buffer, arguments.GetArguments(), (uint32_t)arguments.GetNumArguments(),
         sDxcDefaultIncludeHandler.Get(), IID_PPV_ARGS(&compile_result)));
 
     ComPtr<IDxcBlobUtf8> errors;
@@ -129,20 +129,16 @@ ComPtr<ID3DBlob> ShaderCompiler::CompileFromFile(const char* inShaderPath, const
             // For now, when shader compilation fails we stop the application
             // Later when introduce shader hot-reloading during runtime, we'll forward the error message, 
             // show a message box and allow the user to retry the compilation.
-            NCR_FATAL("Shader compilation failed ({})", inShaderPath);
-            NCR_FATAL("{}", (char*)errors->GetStringPointer());
-            NCR_ASSERT(false);
+            NCR_ASSERT_MSG(false, "Shader compilation failed ({})\n{}", inShaderPath, (char*)errors->GetStringPointer());
         }
     }
 
-    HRESULT hr;
-    if (FAILED(compile_result->GetStatus(&hr)) || FAILED(hr))
-    {
-        NCR_ASSERT(false);
-    }
+    HRESULT compile_status;
+    NCR_VERIFY_HR(compile_result->GetStatus(&compile_status));
+    NCR_VERIFY_HR(compile_status);
 
     ComPtr<ID3DBlob> shader_obj;
-    NCR_DX12(compile_result->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(&shader_obj), nullptr));
+    NCR_VERIFY_HR(compile_result->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(&shader_obj), nullptr));
 
     return shader_obj;
 }

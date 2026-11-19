@@ -40,7 +40,7 @@ void RootSignature::AddStaticSampler(uint32_t inShaderRegister, uint32_t inRegis
 	sampler.AddressW = inWrapMode;
 	sampler.ComparisonFunc = inComparisonFunc;
 	sampler.BorderColor = D3D12_STATIC_BORDER_COLOR_OPAQUE_BLACK;
-	sampler.MaxAnisotropy = 8.0f;
+	sampler.MaxAnisotropy = 8;
 	sampler.MinLOD = 0.0f;
 	sampler.MaxLOD = FLT_MAX;
 	sampler.MipLODBias = 0.0f;
@@ -100,16 +100,15 @@ void RootSignature::Bake(const char* inName, D3D12_ROOT_SIGNATURE_FLAGS inFlags)
 	AddStaticSampler(sampler_shader_register++, 0, D3D12_FILTER_ANISOTROPIC, D3D12_TEXTURE_ADDRESS_MODE_BORDER);
 
 	CD3DX12_VERSIONED_ROOT_SIGNATURE_DESC desc;
-	desc.Init_1_1(mNumRootParameters, mRootParameters.data(), mStaticSamplers.size(), mStaticSamplers.data(), inFlags);
+	desc.Init_1_1(mNumRootParameters, mRootParameters.data(), (uint32_t)mStaticSamplers.size(), mStaticSamplers.data(), inFlags);
 
 	ComPtr<ID3DBlob> signature, error;
-	HRESULT hr = D3D12SerializeVersionedRootSignature(&desc, &signature, &error);
-	if (FAILED(hr))
+	D3D12SerializeVersionedRootSignature(&desc, &signature, &error);
+	if (error)
 	{
-		NCR_ERROR("Root Signature Error: {}", (char*)error->GetBufferPointer());
-		NCR_ASSERT(false);
+		NCR_ASSERT_MSG(false, "Root Signature serialization error: {}", (char*)error->GetBufferPointer());
 	}
 
-	NCR_DX12(GetDevice()->GetDevice()->CreateRootSignature(0, signature->GetBufferPointer(), signature->GetBufferSize(), IID_PPV_ARGS(&mRootSignature)));
-	NCR_DX12(mRootSignature->SetName(TO_WSTRING(inName)));
+	NCR_VERIFY_HR(GetDevice()->GetDevice()->CreateRootSignature(0, signature->GetBufferPointer(), signature->GetBufferSize(), IID_PPV_ARGS(&mRootSignature)));
+	NCR_VERIFY_HR(mRootSignature->SetName(TO_WSTRING(inName)));
 }

@@ -137,6 +137,6 @@ PipelineState::PipelineState(Device* inDevice, const PipelineStateSettings& inSe
 	stream_desc.pPipelineStateSubobjectStream = &mSettings.mStream;
 	stream_desc.SizeInBytes = sizeof(mSettings.mStream);
 
-	NCR_DX12(inDevice->GetDevice()->CreatePipelineState(&stream_desc, IID_PPV_ARGS(&mPSO)));
-	NCR_DX12(mPSO->SetName(TO_WSTRING(mSettings.mName.c_str())));
+	NCR_VERIFY_HR(inDevice->GetDevice()->CreatePipelineState(&stream_desc, IID_PPV_ARGS(&mPSO)));
+	NCR_VERIFY_HR(mPSO->SetName(TO_WSTRING(mSettings.mName.c_str())));
 }

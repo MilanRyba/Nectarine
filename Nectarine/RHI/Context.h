@@ -132,7 +132,7 @@ public:
 		SetRootSRV(inRootParameterIndex, &inData, sizeof(T));
 	}
 
-	TempBuffer AllocateTempBuffer(uint64_t inSize, uint64_t inAlignment = 16);
+	TempBuffer AllocateTempBuffer(uint64_t inSize, uint32_t inAlignment = 16);
 
 	void RecordTimestamp(ID3D12QueryHeap* inHeap, uint32_t inQueryIndex);
 

@@ -12,7 +12,7 @@ CommandContext::CommandContext(Device* inDevice, ComPtr<ID3D12CommandList> inLis
 {
 	mTempBufferAllocator.Initialize(inTempBufferManager);
 
-	NCR_DX12(inList->QueryInterface(IID_PPV_ARGS(mCommandList.ReleaseAndGetAddressOf())));
+	NCR_VERIFY_HR(inList->QueryInterface(IID_PPV_ARGS(mCommandList.ReleaseAndGetAddressOf())));
 
 	// We do not have a single global RTV or DSV heap like we have CBV/SRV/UAV heap inside of Device.
 	// Instead we create one RTV heap and one DSV heap command list. See the below paragraph from DirectX-Specs:
@@ -33,8 +33,8 @@ CommandContext::CommandContext(Device* inDevice, ComPtr<ID3D12CommandList> inLis
 		heap_desc.NodeMask = 0;
 		heap_desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
 
-		NCR_DX12(inDevice->GetDevice()->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(&mRtvHeap)));
-		NCR_DX12(mRtvHeap->SetName(L"RTV Heap"));
+		NCR_VERIFY_HR(inDevice->GetDevice()->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(&mRtvHeap)));
+		NCR_VERIFY_HR(mRtvHeap->SetName(L"RTV Heap"));
 
 		mRtvDescriptorSize = inDevice->GetDevice()->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
 	}
@@ -46,8 +46,8 @@ CommandContext::CommandContext(Device* inDevice, ComPtr<ID3D12CommandList> inLis
 		heap_desc.NodeMask = 0;
 		heap_desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
 
-		NCR_DX12(inDevice->GetDevice()->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(&mDsvHeap)));
-		NCR_DX12(mDsvHeap->SetName(L"DSV Heap"));
+		NCR_VERIFY_HR(inDevice->GetDevice()->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(&mDsvHeap)));
+		NCR_VERIFY_HR(mDsvHeap->SetName(L"DSV Heap"));
 	}
 }
 
@@ -58,7 +58,7 @@ void CommandContext::Reset()
 
 	// Get free allocator from device and reset the command list
 	mAllocator = GetDevice()->AllocateCommandAllocator(mContextType);
-	NCR_DX12(mCommandList->Reset(mAllocator.Get(), nullptr));
+	NCR_VERIFY_HR(mCommandList->Reset(mAllocator.Get(), nullptr));
 
 	// Calling SetDescriptorHeaps() for D3D12_COMMAND_LIST_TYPE_COPY command list is not valid
 	if (mContextType != D3D12_COMMAND_LIST_TYPE_COPY)
@@ -169,8 +169,8 @@ void CommandContext::DispatchMesh(uint32_t inThreadGroupsX, uint32_t inThreadGro
 
 void CommandContext::CopyResource(const GraphicsResource* inSource, const GraphicsResource* inDestination)
 {
-	NCR_ASSERT(inSource && inSource->GetResource(), "Source resource is invalid.");
-	NCR_ASSERT(inDestination && inDestination->GetResource(), "Destination resource is invalid.");
+	NCR_ASSERT_MSG(inSource && inSource->GetResource(), "Source resource is invalid.");
+	NCR_ASSERT_MSG(inDestination && inDestination->GetResource(), "Destination resource is invalid.");
 
 	FlushBarriers();
 
@@ -371,7 +371,7 @@ void CommandContext::SetRootSRV(uint32_t inRootParameterIndex, const void* inDat
 	SetRootSRV(inRootParameterIndex, buffer.GPUAddress);
 }
 
-TempBuffer CommandContext::AllocateTempBuffer(uint64_t inSize, uint64_t inAlignment)
+TempBuffer CommandContext::AllocateTempBuffer(uint64_t inSize, uint32_t inAlignment)
 {
 	return mTempBufferAllocator.Allocate(inSize, inAlignment);
 }
