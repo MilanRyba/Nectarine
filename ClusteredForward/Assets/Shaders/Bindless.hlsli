@@ -4,6 +4,7 @@ struct DescriptorHandle
 {
     uint Index;
     uint GetIndex() { return Index; }
+    bool IsValid() { return Index != 0xffffffff; }
 };
 
 template<typename ResourceType>
@@ -65,3 +66,17 @@ struct RawBufferHandle : RawBufferT<ByteAddressBuffer>
 {
     using RawBufferT<ByteAddressBuffer>::Get;
 };
+
+// template<typename StorageType>
+// struct Texture2DHandle : TypedDescriptorHandle<Texture2D<StorageType> >
+// {
+//     using TypedDescriptorHandle<Texture2D<StorageType> >::Get;
+// };
+
+template<typename ResourceType, typename StorageType>
+struct TextureHandle : TypedDescriptorHandle<ResourceType>
+{
+    using TypedDescriptorHandle<ResourceType>::Get;
+};
+
+template<typename StorageType> struct Texture2DHandle : TextureHandle<Texture2D<StorageType>, StorageType> {};

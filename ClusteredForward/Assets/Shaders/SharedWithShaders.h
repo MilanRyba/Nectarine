@@ -10,6 +10,7 @@ namespace SharedWithShaders {
 
 	template<typename StorageType> using StructuredBufferHandle = ResourceView;
 	using RawBufferHandle = ResourceView;
+	template<typename StorageType> using Texture2DHandle = ResourceView;
 #endif
 
 	static const uint cMeshletMaxVertices = 64;
@@ -28,9 +29,9 @@ namespace SharedWithShaders {
 		float RoughnessFactor;
 		float MetalnessFactor;
 		float AlphaCutoff;
-		uint AlbedoTextureSRV;
-		uint NormalTextureSRV;
-		uint RoughnessMetalnessSRV;
+		Texture2DHandle<float4> AlbedoTexture;
+		Texture2DHandle<float3> NormalTexture;
+		Texture2DHandle<float4> RoughnessMetalnessTexture;
 	};
 
 	struct MeshData
@@ -38,6 +39,7 @@ namespace SharedWithShaders {
 		RawBufferHandle DataBuffer;
 		uint PositionsOffset;
 		uint NormalsOffset;
+		uint TangentsOffset;
 		uint UVsOffset;
 		uint IndicesOffset;
 

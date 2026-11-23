@@ -22,6 +22,7 @@ struct MeshData
 {
     std::vector<Vector3> PositionsStream;
     std::vector<Vector3> NormalsStream;
+    std::vector<Vector4> TangentsStream;
     std::vector<Vector2> UVsStream;
     std::vector<uint32_t> Indices;
 
@@ -42,9 +43,10 @@ static void OptimizeMeshDataAndBuildMeshlets(MeshData& inMeshData)
     std::vector<uint32_t> remap(VertexCount);
     meshopt_optimizeVertexFetchRemap(&remap[0], inMeshData.Indices.data(), inMeshData.Indices.size(), VertexCount);
     meshopt_remapIndexBuffer(indices.data(), inMeshData.Indices.data(), inMeshData.Indices.size(), remap.data());
-    meshopt_remapVertexBuffer(inMeshData.PositionsStream.data(), inMeshData.PositionsStream.data(), VertexCount, sizeof(Vector3), remap.data());
-    meshopt_remapVertexBuffer(inMeshData.NormalsStream.data(), inMeshData.NormalsStream.data(), VertexCount, sizeof(Vector3), remap.data());
-    meshopt_remapVertexBuffer(inMeshData.UVsStream.data(), inMeshData.UVsStream.data(), VertexCount, sizeof(Vector2), remap.data());
+    meshopt_remapVertexBuffer(inMeshData.PositionsStream.data(), inMeshData.PositionsStream.data(), inMeshData.PositionsStream.size(), sizeof(Vector3), remap.data());
+    meshopt_remapVertexBuffer(inMeshData.NormalsStream.data(), inMeshData.NormalsStream.data(), inMeshData.NormalsStream.size(), sizeof(Vector3), remap.data());
+    meshopt_remapVertexBuffer(inMeshData.TangentsStream.data(), inMeshData.TangentsStream.data(), inMeshData.TangentsStream.size(), sizeof(Vector4), remap.data());
+    meshopt_remapVertexBuffer(inMeshData.UVsStream.data(), inMeshData.UVsStream.data(), inMeshData.UVsStream.size(), sizeof(Vector2), remap.data());
 
     const size_t MaxVertices = 64;
     const size_t MaxTriangles = 126;
@@ -104,11 +106,13 @@ static void UploadMesh(Device* inDevice, const MeshData& inMeshData, Mesh& outMe
 
     using VertexPositionStream = Vector3;
     using VertexNormalStream = Vector3;
+    using VertexTangentStream = Vector4;
     using VertexUVStream = Vector2;
 
     buffer_size += Math::AlignUp<uint64_t>(inMeshData.Indices.size() * sizeof(uint32_t), BufferAlignment);
     buffer_size += Math::AlignUp<uint64_t>(inMeshData.PositionsStream.size() * sizeof(VertexPositionStream), BufferAlignment);
     buffer_size += Math::AlignUp<uint64_t>(inMeshData.NormalsStream.size() * sizeof(VertexNormalStream), BufferAlignment);
+    buffer_size += Math::AlignUp<uint64_t>(inMeshData.TangentsStream.size() * sizeof(VertexTangentStream), BufferAlignment);
     buffer_size += Math::AlignUp<uint64_t>(inMeshData.UVsStream.size() * sizeof(VertexUVStream), BufferAlignment);
     buffer_size += Math::AlignUp<uint64_t>(inMeshData.Meshlets.size() * sizeof(SharedWithShaders::Meshlet), BufferAlignment);
     buffer_size += Math::AlignUp<uint64_t>(inMeshData.MeshletVertices.size() * sizeof(uint32_t), BufferAlignment);
@@ -146,6 +150,18 @@ static void UploadMesh(Device* inDevice, const MeshData& inMeshData, Mesh& outMe
             *stream++ = normal;
 
         data_offset = Math::AlignUp(data_offset + inMeshData.NormalsStream.size() * sizeof(VertexNormalStream), BufferAlignment);
+    }
+
+    {
+        outMesh.TangentsStream = VertexBufferView(geometry_buffer->GetGPUAddress() + data_offset,
+            (uint32_t)inMeshData.PositionsStream.size(), sizeof(VertexTangentStream), (uint32_t)data_offset);
+        VertexTangentStream* stream = (VertexTangentStream*)(mapped_memory + data_offset);
+        for (size_t i = 0; i < inMeshData.PositionsStream.size(); i++)
+        {
+            *stream++ = inMeshData.TangentsStream.empty() ? Vector4(1, 0, 0, 1) : inMeshData.TangentsStream[i];
+        }
+
+        data_offset = Math::AlignUp(data_offset + inMeshData.PositionsStream.size() * sizeof(VertexTangentStream), BufferAlignment);
     }
 
     {
@@ -317,6 +333,11 @@ void MeshLoader::LoadGltf(const char* inFilePath)
                 {
                     mesh_data.NormalsStream.resize(attribute.data->count);
                     NCR_VERIFY(cgltf_accessor_unpack_floats(attribute.data, &mesh_data.NormalsStream[0].x, attribute.data->count * 3) > 0);
+                }
+                else if (attribute.type == cgltf_attribute_type_tangent)
+                {
+                    mesh_data.TangentsStream.resize(attribute.data->count);
+                    NCR_VERIFY(cgltf_accessor_unpack_floats(attribute.data, &mesh_data.TangentsStream[0].x, attribute.data->count * 4) > 0);
                 }
                 else if (attribute.type == cgltf_attribute_type_texcoord)
                 {

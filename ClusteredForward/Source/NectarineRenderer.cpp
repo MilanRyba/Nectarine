@@ -370,6 +370,7 @@ void NectarineRenderer::UploadWorldData(CommandContext& inContext)
 			mesh_data.DataBuffer = mesh.Buffer->GetSRV();
 			mesh_data.PositionsOffset = mesh.PositionsStream.Offset;
 			mesh_data.NormalsOffset = mesh.NormalsStream.Offset;
+			mesh_data.TangentsOffset = mesh.TangentsStream.Offset;
 			mesh_data.UVsOffset = mesh.UVsStream.Offset;
 			mesh_data.IndicesOffset = mesh.Indices.Offset;
 
@@ -390,9 +391,9 @@ void NectarineRenderer::UploadWorldData(CommandContext& inContext)
 			const Material& material = mWorld.Materials[i];
 
 			SharedWithShaders::MaterialData& mat = materials.emplace_back();
-			mat.AlbedoTextureSRV = material.AlbedoTexture ? material.AlbedoTexture->GetSRV() : ResourceView(0xffffffff);
-			mat.NormalTextureSRV = material.NormalTexture ? material.NormalTexture->GetSRV() : ResourceView(0xffffffff);
-			mat.RoughnessMetalnessSRV = material.RoughnessMetalnessTexture ? material.RoughnessMetalnessTexture->GetSRV() : ResourceView(0xffffffff);
+			mat.AlbedoTexture = material.AlbedoTexture ? material.AlbedoTexture->GetSRV() : ResourceView(0xffffffff);
+			mat.NormalTexture = material.NormalTexture ? material.NormalTexture->GetSRV() : ResourceView(0xffffffff);
+			mat.RoughnessMetalnessTexture = material.RoughnessMetalnessTexture ? material.RoughnessMetalnessTexture->GetSRV() : ResourceView(0xffffffff);
 
 			mat.BaseColorFactor = material.BaseColorFactor;
 			mat.RoughnessFactor = material.RoughnessFactor;

@@ -5,12 +5,13 @@
 #include "Nectarine/Shaders/Samplers.hlsli"
 #include "Nectarine/Shaders/Common.hlsli"
 
-struct VertexOut
+struct PixelShaderInputs
 {
     float4 PositionH : SV_POSITION;
     float3 PositionWS : POSITION_WS;
-    float2 UV : UV;
     float3 Normal : NORMAL;
+    float4 Tangent : TANGENT;
+    float2 UV : UV;
     nointerpolation uint MeshletIdx : MESHLET_IDX;
 };
 
@@ -23,6 +24,8 @@ struct PassConstants
 {
     float3 AmbientLight;
     uint NumLights;
+    uint EnableNormalMaps;
+    uint FlipNormalSample;
 };
 
 #define LIGHT_TYPE_DIRECTIONAL 0
@@ -38,6 +41,7 @@ struct Vertex
 {
     float3 Position;
     float3 Normal;
+    float4 Tangent;
     float2 UV;
 };
 
@@ -47,33 +51,35 @@ Vertex LoadVertexAttributes(MeshData inMesh, uint inVertexId)
     Vertex v;
     v.Position = inMesh.DataBuffer.LoadObject<float3>(inVertexId, inMesh.PositionsOffset);
     v.Normal = inMesh.DataBuffer.LoadObject<float3>(inVertexId, inMesh.NormalsOffset);
+    v.Tangent = inMesh.DataBuffer.LoadObject<float4>(inVertexId, inMesh.TangentsOffset);
     v.UV = inMesh.DataBuffer.LoadObject<float2>(inVertexId, inMesh.UVsOffset);
     return v;
 }
 
-VertexOut GetVertexOutput(MeshData inMesh, uint inVertexId, float4x4 inLocalToWorld, uint inMeshletIdx)
+PixelShaderInputs GetPixelShaderInputs(MeshData inMesh, uint inVertexId, float4x4 inLocalToWorld, uint inMeshletIdx)
 {
     Vertex v = LoadVertexAttributes(inMesh, inVertexId);
     
-    VertexOut vout;
+    PixelShaderInputs psi;
     float4 positionWS = mul(inLocalToWorld, float4(v.Position, 1.0));
-    vout.PositionWS = positionWS.xyz;
-    vout.PositionH = mul(gViewConstants.WorldToClip, positionWS);
+    psi.PositionWS = positionWS.xyz;
+    psi.PositionH = mul(gViewConstants.WorldToClip, positionWS);
     
-    vout.Normal = v.Normal;
-    vout.UV = v.UV;
-    vout.MeshletIdx = inMeshletIdx;
+    psi.Normal = normalize(mul((float3x3)inLocalToWorld, v.Normal));
+    psi.Tangent = float4(normalize(mul((float3x3)inLocalToWorld, v.Tangent.xyz)), v.Tangent.w);
+    psi.UV = v.UV;
+    psi.MeshletIdx = inMeshletIdx;
     
-    return vout;
+    return psi;
 }
 
-VertexOut VSMain(uint vertexId : SV_VertexID)
+PixelShaderInputs VSMain(uint inVertexId : SV_VertexID)
 {
     InstanceData instance = gViewConstants.InstancesBuffer[gInstanceConstants.Idx];
     MeshData mesh = gViewConstants.MeshesBuffer[instance.MeshIdx];
 
-    VertexOut vout = GetVertexOutput(mesh, vertexId, instance.LocalToWorld, 1);
-    return vout;
+    PixelShaderInputs psi = GetPixelShaderInputs(mesh, inVertexId, instance.LocalToWorld, 1);
+    return psi;
 }
 
 #define NUM_MESH_SHADER_THREADS 32
@@ -84,20 +90,20 @@ void MSMain(
     in uint groupThreadId : SV_GroupThreadID,
     in uint groupId : SV_GroupID,
     out indices uint3 triangles[cMeshletMaxTriangles],
-    out vertices VertexOut vertices[cMeshletMaxVertices]
+    out vertices PixelShaderInputs vertices[cMeshletMaxVertices]
 )
 {
-    InstanceData instance = gViewConstants.InstancesBuffer[gInstanceConstants.Idx];
+    InstanceData instance = gViewConstants.InstancesBuffer.Get()[gInstanceConstants.Idx];
     MeshData mesh = gViewConstants.MeshesBuffer[instance.MeshIdx];
     
     Meshlet meshlet = mesh.DataBuffer.LoadObject<Meshlet>(groupId, mesh.MeshletsOffset);
     SetMeshOutputCounts(meshlet.VertexCount, meshlet.TriangleCount);
-    
+        
     for (uint i = groupThreadId; i < meshlet.VertexCount; i += NUM_MESH_SHADER_THREADS)
     {
         uint vertex_id = mesh.DataBuffer.LoadObject<uint>(meshlet.VertexOffset + i, mesh.MeshletVerticesOffset);
-        VertexOut vout = GetVertexOutput(mesh, vertex_id, instance.LocalToWorld, groupId);
-        vertices[i] = vout;
+        PixelShaderInputs psi = GetPixelShaderInputs(mesh, vertex_id, instance.LocalToWorld, groupId);
+        vertices[i] = psi;
     }
     
     for (uint trig_idx = groupThreadId; trig_idx < meshlet.TriangleCount; trig_idx += NUM_MESH_SHADER_THREADS)
@@ -105,6 +111,31 @@ void MSMain(
         Meshlet::Triangle trig = mesh.DataBuffer.LoadObject<Meshlet::Triangle>(meshlet.TriangleOffset + trig_idx, mesh.MeshletTrianglesOffset);
         triangles[trig_idx] = uint3(trig.V0, trig.V1, trig.V2);
     }
+}
+
+float3 HashColor(uint id)
+{
+    uint h = id * 1664525u + 1013904223u;
+
+    float r = ((h >> 0) & 255) / 255.0;
+    float g = ((h >> 8) & 255) / 255.0;
+    float b = ((h >> 16) & 255) / 255.0;
+
+    return float3(r, g, b);
+}
+
+//=======================
+
+float3 HSVToRGB(float3 hsv)
+{
+    float3 p = abs(frac(hsv.xxx + float3(0, 2.0 / 3.0, 1.0 / 3.0)) * 6 - 3);
+    return hsv.z * lerp(1, saturate(p - 1), hsv.y);
+}
+
+float3 MeshletColor(uint id)
+{
+    float hue = frac(id * 0.61803398875);
+    return HSVToRGB(float3(hue, 0.9, 0.69));
 }
 
 // https://blog.selfshadow.com/publications/s2013-shading-course/karis/s2013_pbs_epic_notes_v2.pdf
@@ -139,76 +170,102 @@ float GetAttenuation(Light inLight, float3 inWorldPosition, out float3 outLightD
 
 static const float INV_PI = 0.31830988618379067154;
 
-float3 CalculateLight(Light inLight, float3 inDiffuseColor, float3 inWorldPosition, float3 inV, float3 inN)
+struct ShadingInputs
+{
+    float3 BaseColor;
+    float3 Normal;
+    float Roughness;
+    float Metalness;
+    
+    float3 WorldPosition;
+    float3 ViewVector;
+};
+
+float3 PhongLighting(Light inLight, ShadingInputs inInputs)
 {
     float3 L;
-    float attenution = GetAttenuation(inLight, inWorldPosition, L);
+    float attenution = GetAttenuation(inLight, inInputs.WorldPosition, L);
     
     if (attenution <= 0.0)
         return 0.0;
         
-    float NdotL = saturate(dot(inN, L));
-    float3 lambert_diffuse = inDiffuseColor * INV_PI;
-    lambert_diffuse = inDiffuseColor;
+    float NdotL = saturate(dot(inInputs.Normal, L));
+    float diffuse = NdotL * INV_PI;
+    diffuse += gPassConstants.AmbientLight.x;
     
-    return lambert_diffuse * NdotL * inLight.Color * inLight.Intensity * attenution;
+    float specular = diffuse > 0.0 ? pow(saturate(dot(reflect(-L, inInputs.Normal), inInputs.ViewVector)), 100.0) : 0.0;
+    
+    return (inInputs.BaseColor * diffuse + specular) * attenution * inLight.Color * inLight.Intensity;
 }
 
-float3 CalculateLighting(float3 inDiffuseColor, float3 inWorldPosition, float3 inViewVector, float3 inNormal)
+float3 CalculateLighting(ShadingInputs inInputs)
 {
     float3 result = 0.0;
     for (uint i = 0; i < gPassConstants.NumLights; i++)
     {
         Light light = gViewConstants.LightsBuffer[i];
-        result += CalculateLight(light, inDiffuseColor, inWorldPosition, inViewVector, inNormal);
+        result += PhongLighting(light, inInputs);
     }
     return result;
 }
 
-float3 HashColor(uint id)
+// Unpacks a 2 channel BC5 normal to xyz
+float3 UnpackBC5Normal(float2 packedNormal)
 {
-    uint h = id * 1664525u + 1013904223u;
-
-    float r = ((h >> 0) & 255) / 255.0;
-    float g = ((h >> 8) & 255) / 255.0;
-    float b = ((h >> 16) & 255) / 255.0;
-
-    return float3(r, g, b);
+    return float3(packedNormal, sqrt(1 - saturate(dot(packedNormal.xy, packedNormal.xy))));
 }
 
-//=======================
-
-float3 HSVToRGB(float3 hsv)
+float3 NormalSampleToWS(float3 inNormalMapSample, float3 inNormalWS, float4 inTangentWS)
 {
-    float3 p = abs(frac(hsv.xxx + float3(0, 2.0 / 3.0, 1.0 / 3.0)) * 6 - 3);
-    return hsv.z * lerp(1, saturate(p - 1), hsv.y);
+    float3 T = inTangentWS.xyz;
+    float3 B = cross(inNormalWS, T);
+    float3x3 TBN = float3x3(T, B, inNormalWS);
+    
+    float3 normal = UnpackBC5Normal(inNormalMapSample.xy);
+    normal.xy = normal.xy * 2.0 - 1.0;
+    normal = normalize(normal);
+    return normalize(mul(normal, TBN));
 }
 
-float3 MeshletColor(uint id)
+void PrepareShadingInputs(MaterialData inMaterial, PixelShaderInputs inPSI, out ShadingInputs outShadingInputs)
 {
-    float hue = frac(id * 0.61803398875);
-    return HSVToRGB(float3(hue, 0.9, 0.69));
+    float4 color = inMaterial.BaseColorFactor;
+    if (inMaterial.AlbedoTexture.IsValid())
+    {
+        color *= inMaterial.AlbedoTexture.Get().Sample(SamplerAnisotropicWrap, inPSI.UV);
+    }
+    outShadingInputs.BaseColor = color.rgb;
+    
+    outShadingInputs.Normal = normalize(inPSI.Normal);
+    if (inMaterial.NormalTexture.IsValid())
+    {
+        float3 normalTS = inMaterial.NormalTexture.Get().Sample(SamplerAnisotropicWrap, inPSI.UV).rgb;
+        normalTS.y = 1.0 - normalTS.y;
+        outShadingInputs.Normal = NormalSampleToWS(normalTS, inPSI.Normal, inPSI.Tangent);
+    }
+    
+    outShadingInputs.Roughness = inMaterial.RoughnessFactor;
+    outShadingInputs.Metalness = inMaterial.MetalnessFactor;
+    if (inMaterial.RoughnessMetalnessTexture.IsValid())
+    {
+        float4 rm_sample = inMaterial.RoughnessMetalnessTexture.Get().Sample(SamplerAnisotropicWrap, inPSI.UV);
+        outShadingInputs.Roughness *= rm_sample.g;
+        outShadingInputs.Metalness *= rm_sample.b;
+    }
 }
 
-float4 PSMain(VertexOut inVertex) : SV_Target
+float4 PSMain(PixelShaderInputs inPSI) : SV_Target
 {
     InstanceData instance = gViewConstants.InstancesBuffer[gInstanceConstants.Idx];
     MaterialData material = gViewConstants.MaterialsBuffer[instance.MaterialIdx];
     
-    float3 color = material.BaseColorFactor.rgb;
-    if (material.AlbedoTextureSRV != 0xffffffff)
-    {
-        Texture2D texture = ResourceDescriptorHeap[material.AlbedoTextureSRV];
-        color *= texture.Sample(SamplerAnisotropicWrap, inVertex.UV).rgb;
-    }
-    // uint meshletIndex = inVertex.MeshletIdx;
-    // float3 color = HashColor(meshletIndex);
+    inPSI.Tangent.xyz = inPSI.Tangent.xyz * inPSI.Tangent.w;
     
-    float3 V = normalize(gViewConstants.CameraPosition - inVertex.PositionWS);
-    float3 N = normalize(inVertex.Normal);
+    ShadingInputs shading_inputs;
+    PrepareShadingInputs(material, inPSI, shading_inputs);
+    shading_inputs.WorldPosition = inPSI.PositionWS;
+    shading_inputs.ViewVector = normalize(gViewConstants.CameraPosition - inPSI.PositionWS);
     
-    float3 final_color = CalculateLighting(color, inVertex.PositionWS, V, N);
-    // final_color += gPassConstants.AmbientLight;
-    
-    return float4(color, 1.0);
+    float3 final_color = CalculateLighting(shading_inputs);
+    return float4(final_color, 1.0);
 }
