@@ -6,8 +6,15 @@
 FreeFlightManipulator::FreeFlightManipulator(const ManipulatorSettings& inSettings)
 	: mPosition(inSettings.Position)
 {
-	mPitch = inSettings.StartPitch;
-	mYaw = inSettings.StartYaw;
+	Vector3 target;
+	(inSettings.TargetPosition - inSettings.Position).Normalize(target);
+
+	Vector2 pitch_yaw = Math::CartesianToSpherical(target);
+	mPitch = -pitch_yaw.y;
+	mYaw = -(pitch_yaw.x - Math::PiDiv2);
+	if (mYaw >= Math::Pi)
+		mYaw = Math::Remap(mYaw, Math::Pi, Math::Pi2, -Math::Pi, 0.0f);
+	NCR_INFO("Pitch: {}, Yaw: {}", mPitch, mYaw);
 	UpdateWorldMatrix();
 }
 

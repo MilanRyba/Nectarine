@@ -31,8 +31,8 @@ void NectarineRenderer::Initialize()
 		mMainView.Camera.SetProjection(45, aspect, 0.1f, 1000.0f);
 
 		ManipulatorSettings man;
-		man.Position = Vector3(-5.0f, 1.5f, 0.0f);
-		man.TargetPosition = Vector3::Zero - man.Position;
+		man.Position = Vector3(0.0f, 10.5f, 0.0f);
+		man.TargetPosition = Vector3(-10.0f, 1.5f, 0.0f);
 		mFreeFlightMan = new FreeFlightManipulator(man);
 
 		OrbitSettings orbit;

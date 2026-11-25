@@ -52,6 +52,12 @@ namespace Math {
 		return inV & ~(inAlignment - 1);
 	}
 
+	/// Function to remap a value from one range to another.
+	inline float Remap(float inValue, float inOldMin, float inOldMax, float inMin, float inMax)
+	{
+		return inMin + (((inValue - inOldMin) / (inOldMax - inOldMin)) * (inMax - inMin));
+	}
+
 	uint32_t DivideAndRoundUp(uint32_t inNominator, uint32_t inDenominator);
 
 	uint32_t NumberOfMipmapLevels(uint32_t inWidth, uint32_t inHeight);

@@ -77,17 +77,26 @@ public:
 	/// @param inFar                      Distance in world units from the camera to the far plane. Far > Near.
 	void SetFar(float inFar);
 
+	/// Set camera's position.
+	/// @param inPosition                 The position of camera in world space.
+	void SetPosition(const Vector3& inPosition);
+
 	/// Set the camera's world matrix.
 	/// @param inPosition                 The position of camera in world space.
 	/// @param inTarget                   The point in world space the camera is looking at.
 	/// @param inGlobalUp                 A unit vector denoting the camera's up direction. Defaults to (0, 1, 0).
-	void LookAt(Vector3 inPosition, Vector3 inTarget, Vector3 inGlobalUp = Vector3::Up);
+	void LookAt(const Vector3& inPosition, const Vector3& inTarget, const Vector3& inGlobalUp = Vector3::Up);
+
+	/// Make the camera look at specific location. Basically compute LookAt matrix 
+	/// using the current position and (0, 1, 0) as the up vector.
+	/// @param inTarget                   The point in world space the camera is looking at.
+	void LookAt(const Vector3& inTarget);
 
 	/// Set the camera's world matrix.
 	/// @param inPosition                 The position of camera in world space.
 	/// @param inTarget                   A unit vector denoting the direction the camera is looking in.
 	/// @param inGlobalUp                 A unit vector denoting the camera's up direction. Defaults to (0, 1, 0).
-	void LookTo(Vector3 inPosition, Vector3 inDirection, Vector3 inGlobalUp = Vector3::Up);
+	void LookTo(const Vector3& inPosition, const Vector3& inDirection, const Vector3& inGlobalUp = Vector3::Up);
 
 	/// Set the camera's world matrix.
 	void SetWorldMatrix(const Matrix& inMatrix);

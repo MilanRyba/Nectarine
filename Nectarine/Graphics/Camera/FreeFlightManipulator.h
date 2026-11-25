@@ -11,8 +11,6 @@ struct ManipulatorSettings
 	Vector3 Position = Vector3(0, 0, -5);
 	Vector3 TargetPosition = Vector3::Zero;
 
-	float StartPitch = 0.0f;
-	float StartYaw = 0.0f;
 	float MaxSpeed = 15.0f;
 	float SpeedSteps = 80.0f;
 	Vector2 PanSpeed = Vector2(0.01f, 0.01f);

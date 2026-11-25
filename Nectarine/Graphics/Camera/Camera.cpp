@@ -94,13 +94,24 @@ void Camera::SetFar(float inFar)
 	RecalculateProjection();
 }
 
-void Camera::LookAt(Vector3 inPosition, Vector3 inTarget, Vector3 inGlobalUp)
+void Camera::SetPosition(const Vector3& inPosition)
+{
+	mWorld.Translation(inPosition);
+	mView = Math::InverseRigidTransform(mWorld);
+}
+
+void Camera::LookAt(const Vector3& inPosition, const Vector3& inTarget, const Vector3& inGlobalUp)
 {
 	mView = Math::CreateLookAtMatrix(inPosition, inTarget, inGlobalUp);
 	mWorld = Math::InverseRigidTransform(mView);
 }
 
-void Camera::LookTo(Vector3 inPosition, Vector3 inDirection, Vector3 inGlobalUp)
+void Camera::LookAt(const Vector3& inTarget)
+{
+	LookAt(GetPosition(), inTarget);
+}
+
+void Camera::LookTo(const Vector3& inPosition, const Vector3& inDirection, const Vector3& inGlobalUp)
 {
 	mView = Math::CreateLookToMatrix(inPosition, inDirection, inGlobalUp);
 	mWorld = Math::InverseRigidTransform(mView);
