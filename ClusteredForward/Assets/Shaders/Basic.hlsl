@@ -1,9 +1,8 @@
-#include "Bindless.hlsli"
-#include "SharedWithShaders.h"
-#include "Nectarine/Shaders/Random.hlsli"
-#include "Nectarine/Shaders/GT7.hlsli"
-#include "Nectarine/Shaders/Samplers.hlsli"
-#include "Nectarine/Shaders/Common.hlsli"
+#include "Common.hlsli"
+#include "CommonGetters.hlsli"
+#include "Samplers.hlsli"
+
+#include "Surface_Shading.hlsli"
 
 struct PixelShaderInputs
 {
@@ -22,20 +21,12 @@ struct InstanceConstants
 
 struct PassConstants
 {
-    float3 AmbientLight;
-    uint NumLights;
     uint EnableNormalMaps;
-    uint FlipNormalSample;
+    uint FlipNormalsVertically;
 };
-
-#define LIGHT_TYPE_DIRECTIONAL 0
-#define LIGHT_TYPE_POINT 1
-#define LIGHT_TYPE_SPOT 2
 
 ConstantBuffer<InstanceConstants> gInstanceConstants : register(b0);
 ConstantBuffer<PassConstants> gPassConstants : register(b1);
-StructuredBuffer<ViewConstants> gViewBuffer : register(t2);
-static const ViewConstants gViewConstants = gViewBuffer[0];
 
 struct Vertex
 {
@@ -75,8 +66,8 @@ PixelShaderInputs GetPixelShaderInputs(MeshData inMesh, uint inVertexId, float4x
 
 PixelShaderInputs VSMain(uint inVertexId : SV_VertexID)
 {
-    InstanceData instance = gViewConstants.InstancesBuffer[gInstanceConstants.Idx];
-    MeshData mesh = gViewConstants.MeshesBuffer[instance.MeshIdx];
+    InstanceData instance = GetInstance(gInstanceConstants.Idx);
+    MeshData mesh = GetMesh(instance.MeshIdx);
 
     PixelShaderInputs psi = GetPixelShaderInputs(mesh, inVertexId, instance.LocalToWorld, 1);
     return psi;
@@ -93,8 +84,8 @@ void MSMain(
     out vertices PixelShaderInputs vertices[cMeshletMaxVertices]
 )
 {
-    InstanceData instance = gViewConstants.InstancesBuffer.Get()[gInstanceConstants.Idx];
-    MeshData mesh = gViewConstants.MeshesBuffer[instance.MeshIdx];
+    InstanceData instance = GetInstance(gInstanceConstants.Idx);
+    MeshData mesh = GetMesh(instance.MeshIdx);
     
     Meshlet meshlet = mesh.DataBuffer.LoadObject<Meshlet>(groupId, mesh.MeshletsOffset);
     SetMeshOutputCounts(meshlet.VertexCount, meshlet.TriangleCount);
@@ -113,159 +104,61 @@ void MSMain(
     }
 }
 
-float3 HashColor(uint id)
+// This function could serve as some sort of shader graph in Unity or Unreal.
+// Based on the mateial that you get, output whatever (color, roughness, ...) you want into the output struct.
+// Though we would have to expose stuff like ShadingParams globally.
+void GetMaterialInputs(const MaterialData inMaterialData, float2 inUV, out MaterialInputs outMaterial)
 {
-    uint h = id * 1664525u + 1013904223u;
-
-    float r = ((h >> 0) & 255) / 255.0;
-    float g = ((h >> 8) & 255) / 255.0;
-    float b = ((h >> 16) & 255) / 255.0;
-
-    return float3(r, g, b);
-}
-
-//=======================
-
-float3 HSVToRGB(float3 hsv)
-{
-    float3 p = abs(frac(hsv.xxx + float3(0, 2.0 / 3.0, 1.0 / 3.0)) * 6 - 3);
-    return hsv.z * lerp(1, saturate(p - 1), hsv.y);
-}
-
-float3 MeshletColor(uint id)
-{
-    float hue = frac(id * 0.61803398875);
-    return HSVToRGB(float3(hue, 0.9, 0.69));
-}
-
-// https://blog.selfshadow.com/publications/s2013-shading-course/karis/s2013_pbs_epic_notes_v2.pdf
-float RadialAttenuation(float3 inL, float inRadius)
-{
-    float dist_sq = dot(inL, inL);
+    outMaterial.BaseColor = inMaterialData.BaseColorFactor;
+    if (inMaterialData.AlbedoTexture.IsValid())
+        outMaterial.BaseColor.rgb *= inMaterialData.AlbedoTexture.Get().Sample(SamplerAnisotropicWrap, inUV).rgb;
     
-    float numerator = Square(saturate(1.0 - Square(dist_sq * Square(rcp(inRadius)))));
-    float denominator = 1.0 / (dist_sq + 1.0);
-    return numerator * denominator;
-}
-
-float GetAttenuation(Light inLight, float3 inWorldPosition, out float3 outLightDirection)
-{
-    float attenuation = 1.0;
-    outLightDirection = inLight.Direction;
-    if (inLight.Type == LIGHT_TYPE_POINT || inLight.Type == LIGHT_TYPE_SPOT)
+    if (inMaterialData.NormalTexture.IsValid())
     {
-        outLightDirection = inWorldPosition - inLight.Position;
-        attenuation *= RadialAttenuation(outLightDirection, inLight.Range);
-        
-        if (inLight.Type == LIGHT_TYPE_SPOT)
-        {
-            // attenuation *= DirectionalAttenuation();
-        }
-        
-        outLightDirection = normalize(outLightDirection);
+        float3 normalTS = inMaterialData.NormalTexture.Get().Sample(SamplerAnisotropicWrap, inUV).rgb;
+        normalTS = normalTS * 2.0 - 1.0; // [0, 1] -> [-1, 1]
+        // if (gPassConstants.FlipNormalsVertically)
+        //     normalTS.y = 1.0 - normalTS.y; // Flip the normal vertically
+        outMaterial.Normal = normalize(normalTS);
     }
     
-    return attenuation;
-}
-
-static const float INV_PI = 0.31830988618379067154;
-
-struct ShadingInputs
-{
-    float3 BaseColor;
-    float3 Normal;
-    float Roughness;
-    float Metalness;
-    
-    float3 WorldPosition;
-    float3 ViewVector;
-};
-
-float3 PhongLighting(Light inLight, ShadingInputs inInputs)
-{
-    float3 L;
-    float attenution = GetAttenuation(inLight, inInputs.WorldPosition, L);
-    
-    if (attenution <= 0.0)
-        return 0.0;
-        
-    float NdotL = saturate(dot(inInputs.Normal, L));
-    float diffuse = NdotL * INV_PI;
-    diffuse += gPassConstants.AmbientLight.x;
-    
-    float specular = diffuse > 0.0 ? pow(saturate(dot(reflect(-L, inInputs.Normal), inInputs.ViewVector)), 100.0) : 0.0;
-    
-    return (inInputs.BaseColor * diffuse + specular) * attenution * inLight.Color * inLight.Intensity;
-}
-
-float3 CalculateLighting(ShadingInputs inInputs)
-{
-    float3 result = 0.0;
-    for (uint i = 0; i < gPassConstants.NumLights; i++)
+    outMaterial.Roughness = inMaterialData.RoughnessFactor;
+    outMaterial.Metalness = inMaterialData.MetalnessFactor;
+    if (inMaterialData.RoughnessMetalnessTexture.IsValid())
     {
-        Light light = gViewConstants.LightsBuffer[i];
-        result += PhongLighting(light, inInputs);
-    }
-    return result;
-}
-
-// Unpacks a 2 channel BC5 normal to xyz
-float3 UnpackBC5Normal(float2 packedNormal)
-{
-    return float3(packedNormal, sqrt(1 - saturate(dot(packedNormal.xy, packedNormal.xy))));
-}
-
-float3 NormalSampleToWS(float3 inNormalMapSample, float3 inNormalWS, float4 inTangentWS)
-{
-    float3 T = inTangentWS.xyz;
-    float3 B = cross(inNormalWS, T);
-    float3x3 TBN = float3x3(T, B, inNormalWS);
-    
-    float3 normal = UnpackBC5Normal(inNormalMapSample.xy);
-    normal.xy = normal.xy * 2.0 - 1.0;
-    normal = normalize(normal);
-    return normalize(mul(normal, TBN));
-}
-
-void PrepareShadingInputs(MaterialData inMaterial, PixelShaderInputs inPSI, out ShadingInputs outShadingInputs)
-{
-    float4 color = inMaterial.BaseColorFactor;
-    if (inMaterial.AlbedoTexture.IsValid())
-    {
-        color *= inMaterial.AlbedoTexture.Get().Sample(SamplerAnisotropicWrap, inPSI.UV);
-    }
-    outShadingInputs.BaseColor = color.rgb;
-    
-    outShadingInputs.Normal = normalize(inPSI.Normal);
-    if (inMaterial.NormalTexture.IsValid())
-    {
-        float3 normalTS = inMaterial.NormalTexture.Get().Sample(SamplerAnisotropicWrap, inPSI.UV).rgb;
-        normalTS.y = 1.0 - normalTS.y;
-        outShadingInputs.Normal = NormalSampleToWS(normalTS, inPSI.Normal, inPSI.Tangent);
+        float4 rm_sample = inMaterialData.RoughnessMetalnessTexture.Get().Sample(SamplerAnisotropicWrap, inUV);
+        outMaterial.Roughness *= rm_sample.g;
+        outMaterial.Metalness *= rm_sample.b;
     }
     
-    outShadingInputs.Roughness = inMaterial.RoughnessFactor;
-    outShadingInputs.Metalness = inMaterial.MetalnessFactor;
-    if (inMaterial.RoughnessMetalnessTexture.IsValid())
-    {
-        float4 rm_sample = inMaterial.RoughnessMetalnessTexture.Get().Sample(SamplerAnisotropicWrap, inPSI.UV);
-        outShadingInputs.Roughness *= rm_sample.g;
-        outShadingInputs.Metalness *= rm_sample.b;
-    }
+    outMaterial.Reflectance = 0.5;
 }
 
 float4 PSMain(PixelShaderInputs inPSI) : SV_Target
 {
-    InstanceData instance = gViewConstants.InstancesBuffer[gInstanceConstants.Idx];
-    MaterialData material = gViewConstants.MaterialsBuffer[instance.MaterialIdx];
+    InstanceData instance = GetInstance(gInstanceConstants.Idx);
+    MaterialData material = GetMaterial(instance.MaterialIdx);
     
-    inPSI.Tangent.xyz = inPSI.Tangent.xyz * inPSI.Tangent.w;
+    // Setup shading params 
+    Shading.WorldPosition = inPSI.PositionWS;
+    Shading.View = normalize(gViewConstants.CameraPosition - inPSI.PositionWS);
+    Shading.GeometricNormal = normalize(inPSI.Normal);
     
-    ShadingInputs shading_inputs;
-    PrepareShadingInputs(material, inPSI, shading_inputs);
-    shading_inputs.WorldPosition = inPSI.PositionWS;
-    shading_inputs.ViewVector = normalize(gViewConstants.CameraPosition - inPSI.PositionWS);
+    MaterialInputs material_inputs;
+    GetMaterialInputs(material, inPSI.UV, material_inputs);
+
+    // Compute the remaining shading params that depend on the material    
+    float3 T = inPSI.Tangent.xyz * inPSI.Tangent.w;
+    float3 B = cross(Shading.GeometricNormal, T);
+    float3x3 TBN = float3x3(T, B, Shading.GeometricNormal);
+    if (gPassConstants.EnableNormalMaps)
+        Shading.Normal = normalize(mul(material_inputs.Normal, TBN));
+    else
+        Shading.Normal = Shading.GeometricNormal;
+        
+    Shading.NoV = ClampNoV(dot(Shading.Normal, Shading.View));
+    Shading.Reflected = reflect(-Shading.View, Shading.Normal);
     
-    float3 final_color = CalculateLighting(shading_inputs);
-    return float4(final_color, 1.0);
+    float4 color = EvaluateMaterial(material_inputs);
+    return color;
 }

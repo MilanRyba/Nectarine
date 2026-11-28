@@ -1,5 +1,5 @@
-#include "Nectarine/Shaders/Samplers.hlsli"
-#include "Nectarine/Shaders/Common.hlsli"
+#include "Samplers.hlsli"
+#include "Common.hlsli"
 
 struct Constants
 {

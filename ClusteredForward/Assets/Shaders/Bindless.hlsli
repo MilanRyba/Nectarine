@@ -1,4 +1,5 @@
-#pragma once
+#ifndef __BINDLESS_HLSLI__
+#define __BINDLESS_HLSLI__
 
 struct DescriptorHandle
 {
@@ -80,3 +81,5 @@ struct TextureHandle : TypedDescriptorHandle<ResourceType>
 };
 
 template<typename StorageType> struct Texture2DHandle : TextureHandle<Texture2D<StorageType>, StorageType> {};
+
+#endif // __BINDLESS_HLSLI__

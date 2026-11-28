@@ -7,7 +7,7 @@ class Texture;
 
 enum class LightType
 {
-	Directional = 0, Point, Spot
+	Point = 0, Spot
 };
 
 struct Light

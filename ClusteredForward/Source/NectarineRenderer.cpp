@@ -31,8 +31,8 @@ void NectarineRenderer::Initialize()
 		mMainView.Camera.SetProjection(45, aspect, 0.1f, 1000.0f);
 
 		ManipulatorSettings man;
-		man.Position = Vector3(0.0f, 10.5f, 0.0f);
-		man.TargetPosition = Vector3(-10.0f, 1.5f, 0.0f);
+		man.Position = Vector3(6.5f, 9.0f, 0.0f);
+		man.TargetPosition = Vector3(-3.0f, 5.0f, 0.0f);
 		mFreeFlightMan = new FreeFlightManipulator(man);
 
 		OrbitSettings orbit;
@@ -48,11 +48,50 @@ void NectarineRenderer::Initialize()
 		// loader.Load("Assets/Models/San_Miguel/san_miguel.gltf");
 	}
 
-	mWorld.Sunlight.Type = LightType::Directional;
-	mWorld.Sunlight.Direction = Vector3(1.0f, 1.0f, -1.0f);
-	mWorld.Sunlight.Direction.Normalize();
-	mWorld.Sunlight.Color = Colors::Lavender;
-	mWorld.Sunlight.Intensity = 1.0f;
+	{
+		mWorld.Sunlight.Direction = Vector3(1.0f, 1.0f, -1.0f);
+		mWorld.Sunlight.Direction.Normalize();
+		mWorld.Sunlight.Color = Colors::Lavender;
+		mWorld.Sunlight.Intensity = 1.0f;
+
+		{
+			Light& light = mWorld.Lights.emplace_back();
+			light.Type = LightType::Point;
+			light.Color = Colors::GhostWhite;
+			light.Intensity = 10.0f;
+			light.Position = Vector3(0, 8, 0);
+			light.Range = 15.0f;
+		}
+
+		float range = 12.0f;
+		float intensity = 9.0f;
+		{
+			Light& light = mWorld.Lights.emplace_back();
+			light.Type = LightType::Point;
+			light.Color = Colors::FloralWhite;
+			light.Intensity = intensity;
+			light.Position = Vector3(-6.5, 2, 0);
+			light.Range = range;
+		}
+
+		{
+			Light& light = mWorld.Lights.emplace_back();
+			light.Type = LightType::Point;
+			light.Color = Colors::FloralWhite;
+			light.Intensity = intensity;
+			light.Position = Vector3(0, 2, 0);
+			light.Range = range;
+		}
+		
+		{
+			Light& light = mWorld.Lights.emplace_back();
+			light.Type = LightType::Point;
+			light.Color = Colors::FloralWhite;
+			light.Intensity = intensity;
+			light.Position = Vector3(6.5, 2, 0);
+			light.Range = range;
+		}
+	}
 
 	// Create root signature
 	{
@@ -88,9 +127,6 @@ void NectarineRenderer::Initialize()
 		settings.SetName("Pipeline State Composite");
 		mPSOComposite = new PipelineState(mDevice, settings);
 	}
-
-	mPassConstants.AmbientLight = Vector3(0.2f);
-	mPassConstants.NumLights = 1;
 }
 
 void NectarineRenderer::Shutdown()
@@ -152,8 +188,8 @@ void NectarineRenderer::Update()
 	ImGui::Begin("Settings");
 
 	ImGui::Checkbox("Use Mesh Shaders", (bool*)(&mUseMeshShaders));
-
-	ImGui::ColorEdit3("Ambient Light", &mPassConstants.AmbientLight.x);
+	ImGui::Checkbox("Enable Normal Maps", (bool*)(&mPassConstants.EnableNormalMaps));
+	ImGui::Checkbox("Flip Normals Vertically", (bool*)(&mPassConstants.FlipNormalsVertically));
 
 	if (ImGui::CollapsingHeader("Atmosphere"))
 	{
@@ -209,7 +245,6 @@ void NectarineRenderer::Render()
 
 			context->SetGraphicsRootSignature(mRootSignature);
 
-			mPassConstants.NumLights = mLightBuffer->GetSettings().NumElements();
 			context->SetRootCBV(MainPass_PerPass, mPassConstants);
 			context->SetRootSRV(MainPass_PerView, mMainView.ViewBuffer->GetGPUAddress());
 
@@ -406,21 +441,19 @@ void NectarineRenderer::UploadWorldData(CommandContext& inContext)
 	// Lights
 	{
 		std::vector<SharedWithShaders::Light> lights;
-		lights.reserve(mWorld.Lights.size() + 1);
-
-		// Place sun light
-		{
-			SharedWithShaders::Light& light_data = lights.emplace_back();
-			light_data.Intensity = mWorld.Sunlight.Intensity;
-			light_data.Direction = mWorld.Sunlight.Direction;
-			light_data.Color = mWorld.Sunlight.Color;
-			light_data.Type = (uint32_t)mWorld.Sunlight.Type;
-		}
+		lights.reserve(mWorld.Lights.size());
 
 		for (const Light& light : mWorld.Lights)
 		{
 			SharedWithShaders::Light& light_data = lights.emplace_back();
+			light_data.Color = light.Color;
+			light_data.Intensity = light.Intensity;
+			light_data.Position = light.Position;
 			light_data.Direction = light.Direction;
+			light_data.Range = light.Range;
+			light_data.SpotLightAngles = light.SpotLightAngles;
+			light_data.IsPoint = light.Type == LightType::Point;
+			light_data.IsSpot = light.Type == LightType::Spot;
 		}
 		UploadBufferData(lights.data(), sizeof(SharedWithShaders::Light), (uint32_t)lights.size(), mLightBuffer, "Lights Buffer");
 	}
@@ -456,8 +489,14 @@ void NectarineRenderer::GetViewConstants(SharedWithShaders::ViewConstants& outCo
 	outConstants.ViewDimensions = Vector2(inView.ViewportDimensions);
 	outConstants.ViewDimensionsInv = 1.0f / outConstants.ViewDimensions;
 
+	outConstants.LightDirection = mWorld.Sunlight.Direction;
+	outConstants.LightColor = mWorld.Sunlight.Color;
+	outConstants.LightIntensity = mWorld.Sunlight.Intensity;
+
 	outConstants.NearPlane = inView.Camera.GetNear();
 	outConstants.FarPlane = inView.Camera.GetFar();
+
+	outConstants.NumLights = mLightBuffer->GetSettings().NumElements();
 
 	outConstants.InstancesBuffer = mInstanceBuffer->GetSRV();
 	outConstants.MeshesBuffer = mMeshBuffer->GetSRV();

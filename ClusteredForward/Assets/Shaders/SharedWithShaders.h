@@ -72,8 +72,9 @@ namespace SharedWithShaders {
 		float3 Direction;
 		float Range;
 		float3 Color;
-		uint Type; // 0 = Directional, 1 = Point, 2 = Spot
 		float2 SpotLightAngles;
+		bool IsPoint : 1;
+		bool IsSpot : 1;
 	};
 
 	struct ViewConstants
@@ -89,8 +90,15 @@ namespace SharedWithShaders {
 		float2 ViewDimensions;
 		float2 ViewDimensionsInv;
 
+		float3 LightDirection;
+		float Pad0;
+		float3 LightColor;
+		float LightIntensity;
+
 		float NearPlane;
 		float FarPlane;
+
+		uint NumLights;
 
 		StructuredBufferHandle<InstanceData> InstancesBuffer;
 		StructuredBufferHandle<MeshData> MeshesBuffer;

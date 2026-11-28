@@ -39,8 +39,8 @@ struct RenderView
 
 struct PassConstants
 {
-	Vector3 AmbientLight = Vector3::Zero;
-	uint32_t NumLights = 0;
+	uint32_t EnableNormalMaps = 1;
+	uint32_t FlipNormalsVertically = 1;
 };
 
 struct Renderable
