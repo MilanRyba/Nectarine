@@ -21,6 +21,8 @@ NectarineRenderer::~NectarineRenderer()
 
 void NectarineRenderer::Initialize()
 {
+	mWindow.SetTitle("Clustered Forward");
+
 	using namespace DirectX;
 
 	int width = mWindow.GetWidth();
@@ -45,14 +47,13 @@ void NectarineRenderer::Initialize()
 	{
 		MeshLoader loader(mDevice, mWorld);
 		loader.Load("Assets/Models/Sponza/Sponza.gltf");
-		// loader.Load("Assets/Models/San_Miguel/san_miguel.gltf");
 	}
 
 	{
-		mWorld.Sunlight.Direction = Vector3(1.0f, 1.0f, -1.0f);
+		mWorld.Sunlight.Direction = Vector3(-1.0f, -1.0f, 1.0f);
 		mWorld.Sunlight.Direction.Normalize();
 		mWorld.Sunlight.Color = Colors::Lavender;
-		mWorld.Sunlight.Intensity = 1.0f;
+		mWorld.Sunlight.Intensity = 1.2f;
 
 		{
 			Light& light = mWorld.Lights.emplace_back();
@@ -62,7 +63,7 @@ void NectarineRenderer::Initialize()
 			light.Position = Vector3(0, 8, 0);
 			light.Range = 15.0f;
 		}
-
+		
 		float range = 12.0f;
 		float intensity = 9.0f;
 		{
@@ -73,7 +74,7 @@ void NectarineRenderer::Initialize()
 			light.Position = Vector3(-6.5, 2, 0);
 			light.Range = range;
 		}
-
+		
 		{
 			Light& light = mWorld.Lights.emplace_back();
 			light.Type = LightType::Point;
@@ -189,7 +190,8 @@ void NectarineRenderer::Update()
 
 	ImGui::Checkbox("Use Mesh Shaders", (bool*)(&mUseMeshShaders));
 	ImGui::Checkbox("Enable Normal Maps", (bool*)(&mPassConstants.EnableNormalMaps));
-	ImGui::Checkbox("Flip Normals Vertically", (bool*)(&mPassConstants.FlipNormalsVertically));
+	ImGui::SliderInt("Visibility Term", &mPassConstants.VisibilityTerm, 0, 3);
+	ImGui::SliderInt("Diffuse BRDF", &mPassConstants.BRDF_DIFFUSE, 0, 2);
 
 	if (ImGui::CollapsingHeader("Atmosphere"))
 	{
@@ -346,6 +348,9 @@ void NectarineRenderer::UploadWorldData(CommandContext& inContext)
 {
 	auto UploadBufferData = [&](const void* inSource, uint32_t inStride, uint32_t inNumElements, Ref<Buffer>& inTarget, const char* inName)
 		{
+			if (inNumElements == 0)
+				return;
+
 			if (inTarget == nullptr)
 			{
 				BufferSettings settings = BufferSettings::CreateStructured(inNumElements, inStride, EBufferFlags::ShaderResource);
@@ -426,9 +431,9 @@ void NectarineRenderer::UploadWorldData(CommandContext& inContext)
 			const Material& material = mWorld.Materials[i];
 
 			SharedWithShaders::MaterialData& mat = materials.emplace_back();
-			mat.AlbedoTexture = material.AlbedoTexture ? material.AlbedoTexture->GetSRV() : ResourceView(0xffffffff);
-			mat.NormalTexture = material.NormalTexture ? material.NormalTexture->GetSRV() : ResourceView(0xffffffff);
-			mat.RoughnessMetalnessTexture = material.RoughnessMetalnessTexture ? material.RoughnessMetalnessTexture->GetSRV() : ResourceView(0xffffffff);
+			mat.AlbedoTexture = material.AlbedoTexture ? material.AlbedoTexture->GetSRV() : cInvalidResourceView;
+			mat.NormalTexture = material.NormalTexture ? material.NormalTexture->GetSRV() : cInvalidResourceView;
+			mat.RoughnessMetalnessTexture = material.RoughnessMetalnessTexture ? material.RoughnessMetalnessTexture->GetSRV() : cInvalidResourceView;
 
 			mat.BaseColorFactor = material.BaseColorFactor;
 			mat.RoughnessFactor = material.RoughnessFactor;
@@ -496,12 +501,12 @@ void NectarineRenderer::GetViewConstants(SharedWithShaders::ViewConstants& outCo
 	outConstants.NearPlane = inView.Camera.GetNear();
 	outConstants.FarPlane = inView.Camera.GetFar();
 
-	outConstants.NumLights = mLightBuffer->GetSettings().NumElements();
+	outConstants.NumLights = mLightBuffer ? mLightBuffer->GetSettings().NumElements() : 0;
 
 	outConstants.InstancesBuffer = mInstanceBuffer->GetSRV();
 	outConstants.MeshesBuffer = mMeshBuffer->GetSRV();
 	outConstants.MaterialsBuffer = mMaterialBuffer->GetSRV();
-	outConstants.LightsBuffer = mLightBuffer->GetSRV();
+	outConstants.LightsBuffer = mLightBuffer ? mLightBuffer->GetSRV() : cInvalidResourceView;
 }
 
 ENTRY_POINT(NectarineRenderer)

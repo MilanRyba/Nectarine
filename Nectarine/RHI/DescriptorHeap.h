@@ -37,6 +37,8 @@ struct ResourceView
 	uint32_t Index;
 };
 
+inline const ResourceView cInvalidResourceView = ResourceView(0xffffffff);
+
 /// Class representing a shader visible heap (of type CBV/SRV/UAV or Sampler).
 class ShaderVisibleDescriptorHeap : public GraphicsObject
 {

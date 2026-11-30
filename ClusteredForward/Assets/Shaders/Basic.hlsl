@@ -2,6 +2,14 @@
 #include "CommonGetters.hlsli"
 #include "Samplers.hlsli"
 
+struct PassConstants
+{
+    uint EnableNormalMaps;
+    int VisibilityTerm;
+    int BRDF_DIFFUSE;
+};
+ConstantBuffer<PassConstants> gPassConstants : register(b1);
+
 #include "Surface_Shading.hlsli"
 
 struct PixelShaderInputs
@@ -19,14 +27,7 @@ struct InstanceConstants
     uint Idx;
 };
 
-struct PassConstants
-{
-    uint EnableNormalMaps;
-    uint FlipNormalsVertically;
-};
-
 ConstantBuffer<InstanceConstants> gInstanceConstants : register(b0);
-ConstantBuffer<PassConstants> gPassConstants : register(b1);
 
 struct Vertex
 {
@@ -117,8 +118,6 @@ void GetMaterialInputs(const MaterialData inMaterialData, float2 inUV, out Mater
     {
         float3 normalTS = inMaterialData.NormalTexture.Get().Sample(SamplerAnisotropicWrap, inUV).rgb;
         normalTS = normalTS * 2.0 - 1.0; // [0, 1] -> [-1, 1]
-        // if (gPassConstants.FlipNormalsVertically)
-        //     normalTS.y = 1.0 - normalTS.y; // Flip the normal vertically
         outMaterial.Normal = normalize(normalTS);
     }
     

@@ -40,7 +40,8 @@ struct RenderView
 struct PassConstants
 {
 	uint32_t EnableNormalMaps = 1;
-	uint32_t FlipNormalsVertically = 1;
+	int32_t VisibilityTerm = 0;
+	int BRDF_DIFFUSE = 2;
 };
 
 struct Renderable

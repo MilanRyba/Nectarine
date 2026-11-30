@@ -39,17 +39,20 @@ struct SurfaceParams
 struct LightParams
 {
     float4 ColorIntensity; // RGB - Color, A - Intensity
-    float3 L; // Normalized vector from fragment position to light
+    float3 L;              // Normalized vector from fragment position to light
     float Attenuation;
-    float3 WorldPosition; // Position of the (point/spot) light in world space.
-    float NoL; // Dot product between normal and light direction
-    float3 Direction; // Light direction
+    float3 WorldPosition;  // Position of the (point/spot) light in world space.
+    float NoL;             // Dot product between normal and light direction
+    float3 Direction;      // Light direction
 };
 
 float3 SpecularLobe(const SurfaceParams inSurface, const LightParams inLight, const float3 inH, 
                     float inNoV, float inNoL, float inNoH, float inLoH)
 {
-    return 0.0;
+    float D = Distribution(inSurface.Roughness, inNoH);
+    float V = Visibility(inSurface.Roughness, inNoV, inNoL);
+    float3 F = Fresnel(inSurface.F0, inLoH);
+    return D * V * F;
 }
 
 float3 DiffuseLobe(const SurfaceParams inSurface, float inNoV, float inNoL, float inLoH)
@@ -125,6 +128,21 @@ void EvaluatePunctualLights(const SurfaceParams inSurface, inout float3 outColor
     }
 }
 
+void EvaluateDirectionalLight(const SurfaceParams inSurface, inout float3 outColor)
+{
+    LightParams light;
+    light.ColorIntensity.rgb = gViewConstants.LightColor;
+    light.ColorIntensity.a = gViewConstants.LightIntensity;
+    light.L = gViewConstants.LightDirection;
+    light.Attenuation = 1.0;
+    light.NoL = saturate(dot(Shading.Normal, light.L));
+
+    if (light.NoL <= 0.0)
+        return;
+    
+    outColor += SurfaceShading(inSurface, light);
+}
+
 //=================
 
 #define MIN_PERCEPTUAL_ROUGHNESS 0.045
@@ -140,7 +158,7 @@ float ClampNoV(float inNoV)
 
 float3 ComputeDiffuseColor(const float4 inBaseColor, float inMetallic)
 {
-    return inBaseColor.rgb * 1.0 - inMetallic;
+    return inBaseColor.rgb * (1.0 - inMetallic);
 }
 
 float3 ComputeF0(const float4 inBaseColor, float inMetallic, float inReflectance)
@@ -181,7 +199,7 @@ float4 EvaluateMaterial(const MaterialInputs inMaterial)
     GetSurfaceParams(inMaterial, surface);
     
     float3 color = 0.0;
-    // EvaluateDirectionalLight(surface, color);
+    EvaluateDirectionalLight(surface, color);
     EvaluatePunctualLights(surface, color);
     
     return float4(color, 1.0);
