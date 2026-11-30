@@ -100,7 +100,7 @@ private:
 	Ref<Texture> mRenderTarget;
 	Ref<Texture> mDepthBuffer;
 
-	DXGI_FORMAT mRTFormat[1] = { DXGI_FORMAT_R8G8B8A8_UNORM };
+	DXGI_FORMAT mRTFormat[1] = { DXGI_FORMAT_R16G16B16A16_FLOAT };
 
 	Ref<RootSignature> mCompositeRS;
 	Ref<PipelineState> mPSOComposite;
@@ -112,6 +112,7 @@ private:
 
 	float mSunAzimuth = 0.0f;
 	float mSunElevation = 45.0f;
+	float mExposure = 1.69f;
 	bool mFastSRGB = false;
 	bool mUseMeshShaders = true;
 };

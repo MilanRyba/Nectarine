@@ -53,19 +53,19 @@ void NectarineRenderer::Initialize()
 		mWorld.Sunlight.Direction = Vector3(-1.0f, -1.0f, 1.0f);
 		mWorld.Sunlight.Direction.Normalize();
 		mWorld.Sunlight.Color = Colors::Lavender;
-		mWorld.Sunlight.Intensity = 1.2f;
+		mWorld.Sunlight.Intensity = 1.5f;
 
 		{
 			Light& light = mWorld.Lights.emplace_back();
 			light.Type = LightType::Point;
 			light.Color = Colors::GhostWhite;
-			light.Intensity = 10.0f;
+			light.Intensity = 13.0f;
 			light.Position = Vector3(0, 8, 0);
 			light.Range = 15.0f;
 		}
 		
-		float range = 12.0f;
-		float intensity = 9.0f;
+		float range = 15.0f;
+		float intensity = 12.0f;
 		{
 			Light& light = mWorld.Lights.emplace_back();
 			light.Type = LightType::Point;
@@ -206,6 +206,7 @@ void NectarineRenderer::Update()
 
 	ImGui::ColorEdit3("Tint", &mTintColor.x);
 	ImGui::Checkbox("Fast SRGB", &mFastSRGB);
+	ImGui::SliderFloat("Exposure", &mExposure, 0.0f, 7.0f);
 
 	ImGui::End();
 
@@ -288,15 +289,14 @@ void NectarineRenderer::Render()
 
 			struct CompositeConstants
 			{
-				Vector4 TintColor;
-
 				uint32_t InputSRV;
 				uint32_t OutputUAV;
+				float Exposure;
 				uint32_t FastSRGB;
 			} constants;
-			constants.TintColor = mTintColor;
 			constants.InputSRV = mRenderTarget->GetSRV();
 			constants.OutputUAV = mCompositeTarget->GetUAV();
+			constants.Exposure = mExposure;
 			constants.FastSRGB = mFastSRGB;
 			context->SetRootCBV(0, constants);
 
@@ -331,15 +331,15 @@ void NectarineRenderer::AfterResize()
 
 void NectarineRenderer::CreateRenderTargets(uint32_t inWidth, uint32_t inHeight)
 {
-	DXGI_FORMAT format = mDevice->GetSwapChain()->cBackBufferFormat;
 	mRenderTarget = mDevice->CreateTexture(
-		TextureSettings::Create2D(inWidth, inHeight, format, 1, ETextureFlags::RenderTarget | ETextureFlags::ShaderResource,
+		TextureSettings::Create2D(inWidth, inHeight, mRTFormat[0], 1, ETextureFlags::RenderTarget | ETextureFlags::ShaderResource,
 			Color(0.0075f, 0.0086f, 0.4179f)), "Main Target");
 
 	mDepthBuffer = mDevice->CreateTexture(
 		TextureSettings::Create2D(inWidth, inHeight, DXGI_FORMAT_D32_FLOAT, 1, ETextureFlags::DepthStencil, TextureClearValue(1.0f, 0)),
 		"Main Depth Buffer");
 
+	DXGI_FORMAT format = mDevice->GetSwapChain()->cBackBufferFormat;
 	mCompositeTarget = mDevice->CreateTexture(
 		TextureSettings::Create2D(inWidth, inHeight, format, 1, ETextureFlags::UnorderedAccess), "Composite Target");
 }

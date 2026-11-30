@@ -1,12 +1,13 @@
 #include "Samplers.hlsli"
 #include "Common.hlsli"
 
+#include "GT7.hlsli"
+
 struct Constants
 {
-    float4 TintColor;
-
     uint InputSRV;
     uint OutputUAV;
+    float Exposure;
     bool FastSRGB;
 };
 
@@ -31,7 +32,9 @@ void CSMain(ComputeShaderInput inInput)
     dest.GetDimensions(width, height);
     float2 uv = TexelToUV(inInput.DispatchThreadID.xy, float2(1.0 / width, 1.0 / height));
     
-    float3 color = ConstantsCB.TintColor.rgb * source.SampleLevel(SamplerPointClamp, uv, 0.0).rgb;
+    float3 color = source.SampleLevel(SamplerPointClamp, uv, 0.0).rgb;
+    
+    color = GT7Tonemap(color * ConstantsCB.Exposure);
     
     dest[inInput.DispatchThreadID.xy] = float4(LinearToSRGB(color), 1.0);
 }
