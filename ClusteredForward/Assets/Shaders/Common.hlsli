@@ -1,6 +1,14 @@
 #ifndef __COMMON_HLSLI__
 #define __COMMON_HLSLI__
 
+struct ComputeShaderInput
+{
+    uint3 GroupID          : SV_GroupID;           // 3D index of the thread group in the dispatch.
+    uint3 GroupThreadID    : SV_GroupThreadID;     // 3D index of local thread ID in a thread group.
+    uint3 DispatchThreadID : SV_DispatchThreadID;  // 3D index of global thread ID in the dispatch.
+    uint GroupIndex        : SV_GroupIndex;        // Flattened local index of the thread within a thread group.
+};
+
 float Square(float inV)
 {
     return inV * inV;
@@ -30,6 +38,16 @@ float2 TexelToUV(uint2 inTexel, float2 inTexelSize)
 float3 TexelToUV(uint3 inTexel, float3 inTexelSize)
 {
     return ((float3) inTexel + 0.5f) * inTexelSize;
+}
+
+float Flatten2D(uint2 inCoords, uint inDimensionsX)
+{
+    return inCoords.x + inCoords.y * inDimensionsX.x;
+}
+
+float Flatten3D(uint3 inCoords, uint2 inDimensionsXY)
+{
+    return inCoords.x + inCoords.y * inDimensionsXY.x + inCoords.z * inDimensionsXY.x * inDimensionsXY.y;
 }
 
 // SRGB Transfer functions
@@ -103,5 +121,24 @@ ModFuncionDef(float)
 ModFuncionDef(float2)
 ModFuncionDef(float3)
 ModFuncionDef(float4)
+
+// Convert clip space coordinates to view space, where
+// X, Y are [-1, 1], 
+// Z is [0, 1], where 0 -> near plane, 1 -> far plane, 
+// W is 1.
+float4 ClipToView(float4 inClipCoords, float4x4 inProjectionInv)
+{
+    float4 view = mul(inProjectionInv, inClipCoords);
+    return view / view.w;
+}
+
+// Convert screen space coordinates [0, width/height] to view space.
+float4 ScreenToView(float4 inScreenCoords, float2 inScreenDimensionsInv, float4x4 inProjectionInv)
+{
+    // Convert X and Y coords to [0, 1]
+    float2 uv = inScreenCoords.xy * inScreenDimensionsInv;
+    
+    return ClipToView(float4(float2(uv.x, 1.0 - uv.y) * 2.0 - 1.0, inScreenCoords.z, inScreenCoords.w), inProjectionInv);
+}
 
 #endif // __COMMON_HLSLI__

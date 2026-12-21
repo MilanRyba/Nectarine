@@ -21,7 +21,8 @@ public:
 	/// Insert a GPU-side wait using the fence and fence value inside of a sync point
 	void InsertWait(const SyncPoint& inSyncPoint);
 
-	/// Insert a GPU-side wait using the inQueue's latest sync point
+	/// Insert a GPU-side wait using the inQueue's latest sync point.
+	/// (Make this queue wait for another queue)
 	void InsertWait(CommandQueue* inQueue);
 
 	/// Block on the CPU-side until all the work submitted on this queue is done

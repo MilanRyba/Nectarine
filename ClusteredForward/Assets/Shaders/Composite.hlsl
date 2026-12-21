@@ -13,15 +13,6 @@ struct Constants
 
 ConstantBuffer<Constants> ConstantsCB : register(b0);
 
-// TODO: Add comments
-struct ComputeShaderInput
-{
-    uint3 GroupID          : SV_GroupID;
-    uint3 GroupThreadID    : SV_GroupThreadID;
-    uint3 DispatchThreadID : SV_DispatchThreadID;
-    uint GroupIndex        : SV_GroupIndex;
-};
-
 [numthreads(16, 16, 1)]
 void CSMain(ComputeShaderInput inInput)
 {

@@ -8,7 +8,7 @@ struct PassConstants
     int VisibilityTerm;
     int BRDF_DIFFUSE;
 };
-ConstantBuffer<PassConstants> gPassConstants : register(b1);
+ConstantBuffer<PassConstants> cPass : register(b1);
 
 #include "Surface_Shading.hlsli"
 
@@ -26,8 +26,7 @@ struct InstanceConstants
 {
     uint Idx;
 };
-
-ConstantBuffer<InstanceConstants> gInstanceConstants : register(b0);
+ConstantBuffer<InstanceConstants> cInstance : register(b0);
 
 struct Vertex
 {
@@ -55,7 +54,7 @@ PixelShaderInputs GetPixelShaderInputs(MeshData inMesh, uint inVertexId, float4x
     PixelShaderInputs psi;
     float4 positionWS = mul(inLocalToWorld, float4(v.Position, 1.0));
     psi.PositionWS = positionWS.xyz;
-    psi.PositionH = mul(gViewConstants.WorldToClip, positionWS);
+    psi.PositionH = mul(cView.WorldToClip, positionWS);
     
     psi.Normal = normalize(mul((float3x3)inLocalToWorld, v.Normal));
     psi.Tangent = float4(normalize(mul((float3x3)inLocalToWorld, v.Tangent.xyz)), v.Tangent.w);
@@ -67,7 +66,7 @@ PixelShaderInputs GetPixelShaderInputs(MeshData inMesh, uint inVertexId, float4x
 
 PixelShaderInputs VSMain(uint inVertexId : SV_VertexID)
 {
-    InstanceData instance = GetInstance(gInstanceConstants.Idx);
+    InstanceData instance = GetInstance(cInstance.Idx);
     MeshData mesh = GetMesh(instance.MeshIdx);
 
     PixelShaderInputs psi = GetPixelShaderInputs(mesh, inVertexId, instance.LocalToWorld, 1);
@@ -85,7 +84,7 @@ void MSMain(
     out vertices PixelShaderInputs vertices[cMeshletMaxVertices]
 )
 {
-    InstanceData instance = GetInstance(gInstanceConstants.Idx);
+    InstanceData instance = GetInstance(cInstance.Idx);
     MeshData mesh = GetMesh(instance.MeshIdx);
     
     Meshlet meshlet = mesh.DataBuffer.LoadObject<Meshlet>(groupId, mesh.MeshletsOffset);
@@ -135,12 +134,12 @@ void GetMaterialInputs(const MaterialData inMaterialData, float2 inUV, out Mater
 
 float4 PSMain(PixelShaderInputs inPSI) : SV_Target
 {
-    InstanceData instance = GetInstance(gInstanceConstants.Idx);
+    InstanceData instance = GetInstance(cInstance.Idx);
     MaterialData material = GetMaterial(instance.MaterialIdx);
     
     // Setup shading params 
     Shading.WorldPosition = inPSI.PositionWS;
-    Shading.View = normalize(gViewConstants.CameraPosition - inPSI.PositionWS);
+    Shading.View = normalize(cView.CameraPosition - inPSI.PositionWS);
     Shading.GeometricNormal = normalize(inPSI.Normal);
     
     MaterialInputs material_inputs;
@@ -150,7 +149,7 @@ float4 PSMain(PixelShaderInputs inPSI) : SV_Target
     float3 T = inPSI.Tangent.xyz * inPSI.Tangent.w;
     float3 B = cross(Shading.GeometricNormal, T);
     float3x3 TBN = float3x3(T, B, Shading.GeometricNormal);
-    if (gPassConstants.EnableNormalMaps)
+    if (cPass.EnableNormalMaps)
         Shading.Normal = normalize(mul(material_inputs.Normal, TBN));
     else
         Shading.Normal = Shading.GeometricNormal;

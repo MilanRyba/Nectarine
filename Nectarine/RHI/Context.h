@@ -133,6 +133,10 @@ public:
 	}
 
 	TempBuffer AllocateTempBuffer(uint64_t inSize, uint32_t inAlignment = 16);
+	TempBuffer AllocateConstantBuffer(uint64_t inSize)
+	{
+		return AllocateTempBuffer(inSize, D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
+	}
 
 	void RecordTimestamp(ID3D12QueryHeap* inHeap, uint32_t inQueryIndex);
 

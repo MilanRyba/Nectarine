@@ -55,10 +55,11 @@ public:
 
 	Ref<Buffer> CreateBuffer(const BufferSettings& inSettings, const char* inName, const void* inInitData = nullptr);
 
-	ResourceView CreateSRV(Texture* inTexture, TextureSRVSettings inSRVSettings);
-	ResourceView CreateSRV(Buffer* inBuffer, const BufferSRVSettings& inSettings);
-	ResourceView CreateUAV(Texture* inTexture, TextureUAVSettings inUAVSettings);
-	ResourceView CreateUAV(Buffer* inBuffer);
+	// TODO: At the moment we create a 'generic' SRV and UAV (spanning the entire resource, only first mip for UAVs...).
+	//       In the future we should allow for a finer control over creating these views,  
+	//       especially when we start dealing with mip maps for textures.
+	void CreateTextureViews(Texture* inTexture);
+	void CreateBufferViews(Buffer* inBuffer);
 
 	void FreeResourceDescriptor(ResourceView& inResourceView);
 	Descriptor GetResourceDescriptor(ResourceView inResourceView);

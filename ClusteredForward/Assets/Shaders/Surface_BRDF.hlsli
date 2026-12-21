@@ -106,11 +106,11 @@ float Fd_Frostbite(float inRoughness, float inNoV, float inNoL, float inLoH)
 
 float Diffuse(float inRoughness, float inNoV, float inNoL, float inLoH)
 {
-    if (gPassConstants.BRDF_DIFFUSE == DIFFUSE_LAMBERT)
+    if (cPass.BRDF_DIFFUSE == DIFFUSE_LAMBERT)
         return Fd_Lambert();
-    else if (gPassConstants.BRDF_DIFFUSE == DIFFUSE_BURLEY)
+    else if (cPass.BRDF_DIFFUSE == DIFFUSE_BURLEY)
         return Fd_Burley(inRoughness, inNoV, inNoL, inLoH);
-    else if (gPassConstants.BRDF_DIFFUSE == DIFFUSE_FROSTBITE)
+    else if (cPass.BRDF_DIFFUSE == DIFFUSE_FROSTBITE)
         return Fd_Frostbite(inRoughness, inNoV, inNoL, inLoH);
 
     return 0.0;

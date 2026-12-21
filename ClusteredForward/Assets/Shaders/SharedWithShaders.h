@@ -87,23 +87,31 @@ namespace SharedWithShaders {
 		float4x4 ClipToWorld;
 
 		float3 CameraPosition;
+		float Pad0;
 		float2 ViewDimensions;
 		float2 ViewDimensionsInv;
 
-		float3 LightDirection;
-		float Pad0;
-		float3 LightColor;
-		float LightIntensity;
-
 		float NearPlane;
 		float FarPlane;
+		float2 Pad1;
+	};
+
+	struct FrameConstants
+	{
+		float3 LightDirection;
+		float LightIntensity;
+		float3 LightColor;
 
 		uint NumLights;
 
 		StructuredBufferHandle<InstanceData> InstancesBuffer;
+		float3 Pad0;
 		StructuredBufferHandle<MeshData> MeshesBuffer;
+		float3 Pad1;
 		StructuredBufferHandle<MaterialData> MaterialsBuffer;
+		float3 Pad2;
 		StructuredBufferHandle<Light> LightsBuffer;
+		float3 Pad3;
 	};
 
 #ifdef __cplusplus

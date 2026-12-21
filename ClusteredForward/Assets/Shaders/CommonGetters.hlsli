@@ -4,32 +4,32 @@
 #include "Bindless.hlsli"
 #include "SharedWithShaders.h"
 
-StructuredBuffer<ViewConstants> gViewBuffer : register(t2);
-static const ViewConstants gViewConstants = gViewBuffer[0];
+ConstantBuffer<ViewConstants> cView : register(b2);
+ConstantBuffer<FrameConstants> cFrame : register(b3);
 
 InstanceData GetInstance(uint inIdx)
 {
-    return gViewConstants.InstancesBuffer[inIdx];
+    return cFrame.InstancesBuffer[inIdx];
 }
 
 MeshData GetMesh(uint inIdx)
 {
-    return gViewConstants.MeshesBuffer[inIdx];
+    return cFrame.MeshesBuffer[inIdx];
 }
 
 MaterialData GetMaterial(uint inIdx)
 {
-    return gViewConstants.MaterialsBuffer[inIdx];
+    return cFrame.MaterialsBuffer[inIdx];
 }
 
 Light GetLight(uint inIdx)
 {
-    return gViewConstants.LightsBuffer[inIdx];
+    return cFrame.LightsBuffer[inIdx];
 }
 
 uint GetNumLights()
 {
-    return gViewConstants.NumLights;
+    return cFrame.NumLights;
 }
 
 #endif // __COMMON_GETTERS_HLSLI__

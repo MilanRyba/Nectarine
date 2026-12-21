@@ -6,8 +6,9 @@
 #include "Nectarine/RHI/Texture.h"
 #include "Nectarine/RHI/RootSignature.h"
 #include "Nectarine/RHI/PipelineState.h"
+#include "Nectarine/RHI/RHI.h"
+#include "Nectarine/RHI/Device.h"
 
-#include "Nectarine/Graphics/Camera/Camera.h"
 #include "Nectarine/Graphics/Camera/FreeFlightManipulator.h"
 #include "Nectarine/Graphics/Camera/OrbitManipulator.h"
 
@@ -15,27 +16,8 @@
 
 #include "World.h"
 
-enum MainPass_RootParameters
-{
-	MainPass_PerInstance = 0,
-	MainPass_PerPass,
-	MainPass_PerView,
-
-	NumMainPassRootParameters
-};
-
-struct RenderView
-{
-	Camera Camera;
-	Uint2 ViewportDimensions;
-	Ref<Buffer> ViewBuffer; ///< GPU buffer that holds data for a view.
-
-	void Resize(uint32_t inWidth, uint32_t inHeight)
-	{
-		Camera.SetAspect((float)inWidth / inHeight);
-		ViewportDimensions = Uint2(inWidth, inHeight);
-	}
-};
+#include "GraphicsCommon.h"
+#include "Froxelizer.h"
 
 struct PassConstants
 {
@@ -43,21 +25,6 @@ struct PassConstants
 	int32_t VisibilityTerm = 0;
 	int BRDF_DIFFUSE = 2;
 };
-
-struct Renderable
-{
-	uint32_t InstanceId;
-	const Mesh* Mesh;
-	const Material* Material;
-
-	enum class Blending
-	{
-		Opaque = 0,
-		AlphaMask,
-		AlphaBlend
-	} BlendMode;
-};
-DECLARE_ENUM_CLASS_OPERATORS(Renderable::Blending)
 
 class NectarineRenderer : public Application
 {
@@ -78,9 +45,10 @@ private:
 
 	void UploadWorldData(CommandContext& inContext);
 
-	/// Convert contents of a RenderView into ViewContents and copy them into a GPU buffer.
-	void UploadViewConstants(CommandContext& inContext, RenderView& inView);
-	void GetViewConstants(SharedWithShaders::ViewConstants& outConstants, const RenderView& inView);
+	/// Upload contents of the mMainView and FrameConstants into a GPU buffer.
+	void UploadViewsAndFrameContext(CommandContext& inContext);
+
+	Vector3 GetSunDirection() const;
 
 	RenderView mMainView;
 	FreeFlightManipulator* mFreeFlightMan;
@@ -92,7 +60,11 @@ private:
 	Ref<Buffer> mMaterialBuffer;
 	Ref<Buffer> mLightBuffer;
 
+	FrameContext mFrameContext;
+
 	std::vector<Renderable> mRenderables;
+
+	Froxelizer mFroxelizer;
 
 	Ref<RootSignature> mRootSignature;
 	Ref<PipelineState> mPSOStandard;
@@ -102,15 +74,12 @@ private:
 
 	DXGI_FORMAT mRTFormat[1] = { DXGI_FORMAT_R16G16B16A16_FLOAT };
 
-	Ref<RootSignature> mCompositeRS;
 	Ref<PipelineState> mPSOComposite;
 	Ref<Texture> mCompositeTarget;
 
-	Vector4 mTintColor = Vector4::One;
-
 	PassConstants mPassConstants;
 
-	float mSunAzimuth = 0.0f;
+	float mSunAzimuth = 45.0f;
 	float mSunElevation = 45.0f;
 	float mExposure = 1.69f;
 	bool mFastSRGB = false;

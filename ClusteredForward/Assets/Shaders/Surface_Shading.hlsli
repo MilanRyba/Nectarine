@@ -131,9 +131,9 @@ void EvaluatePunctualLights(const SurfaceParams inSurface, inout float3 outColor
 void EvaluateDirectionalLight(const SurfaceParams inSurface, inout float3 outColor)
 {
     LightParams light;
-    light.ColorIntensity.rgb = gViewConstants.LightColor;
-    light.ColorIntensity.a = gViewConstants.LightIntensity;
-    light.L = gViewConstants.LightDirection;
+    light.ColorIntensity.rgb = cFrame.LightColor;
+    light.ColorIntensity.a = cFrame.LightIntensity;
+    light.L = cFrame.LightDirection;
     light.Attenuation = 1.0;
     light.NoL = saturate(dot(Shading.Normal, light.L));
 

@@ -17,7 +17,7 @@ struct TempBuffer
 	template<typename T>
 	T& As()
 	{
-		NCR_ASSERT(sizeof(T) < Size);
+		NCR_ASSERT(sizeof(T) <= Size);
 		return *static_cast<T*>(MappedMemory);
 	}
 

@@ -98,21 +98,6 @@ private:
 	ResourceView mUAV;
 };
 
-/// Structure describing how a shader resource view should be created for a buffer resource.
-struct BufferSRVSettings
-{
-	BufferSRVSettings(DXGI_FORMAT inFormat = DXGI_FORMAT_UNKNOWN, bool inRaw = false, uint32_t inFirstElement = 0, uint32_t inNumElements = 0)
-		: Format(inFormat), Raw(inRaw), FirstElement(inFirstElement), NumElements(inNumElements)
-	{}
-
-	/// Specifies the viewing format. When data in the buffer are not described by a format, 
-	/// such as structured buffers, set this to DXGI_FORMAT_UNKNOWN.
-	DXGI_FORMAT Format;
-	bool Raw;              ///< The buffer is to be used as a byte address buffer.
-	uint32_t FirstElement; ///< Index of the first element to be accessed by the view.
-	uint32_t NumElements;  ///< Number of elements accessible by the view.
-};
-
 struct VertexBufferView
 {
 	VertexBufferView()

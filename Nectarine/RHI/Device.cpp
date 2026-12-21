@@ -292,15 +292,7 @@ Ref<Texture> Device::CreateTexture(const TextureSettings& inSettings, const char
         mUploadRingBuffer->SubmitUpload(allocation);
     }
 
-    if (EnumHasAllFlags(inSettings.Flags, ETextureFlags::ShaderResource))
-    {
-        texture->mSRV = CreateSRV(texture, TextureSRVSettings(0, inSettings.NumMips));
-    }
-    if (EnumHasAllFlags(inSettings.Flags, ETextureFlags::UnorderedAccess))
-    {
-        // TODO: For now hard coded to the first mip
-        texture->mUAV = CreateUAV(texture, TextureUAVSettings(0));
-    }
+    CreateTextureViews(texture);
 
     texture->SetResourceState(initial_state);
 
@@ -376,13 +368,14 @@ Ref<Texture> Device::CreateTextureForSwapChain(ID3D12ResourceX* inResource, uint
     settings.Format = desc.Format;
     settings.NumMips = desc.MipLevels;
     settings.SampleCount = desc.SampleDesc.Count;
-    settings.Flags = ETextureFlags::RenderTarget;
+    settings.Flags = ETextureFlags::RenderTarget | ETextureFlags::ShaderResource;
     settings.Type = ETextureType::Texture2D;
     settings.ClearValue = TextureClearValue(Color(DirectX::Colors::Black));
     Texture* texture = new Texture(this, inResource, settings);
     texture->GetResource()->SetName(TO_WSTRING(std::format("Back Buffer {}", inIndex).c_str()));
 
-    texture->mSRV = CreateSRV(texture, TextureSRVSettings(0, 1));
+    // texture->mSRV = CreateSRV(texture, TextureSRVSettings(0, 1));
+    CreateTextureViews(texture);
 
     // DescriptorAllocation rtv = mRtvHeap->Allocate();
     // mDevice->CreateRenderTargetView(texture->GetResource(), nullptr, rtv.CPUHandle);
@@ -399,7 +392,7 @@ Ref<Buffer> Device::CreateBuffer(const BufferSettings& inSettings, const char* i
     D3D12_RESOURCE_DESC desc = DX12::GetResourceDesc(inSettings);
     D3D12_HEAP_TYPE heap_type = D3D12_HEAP_TYPE_DEFAULT;
     D3D12_RESOURCE_STATES initial_state = D3D12_RESOURCE_STATE_COMMON;
-    
+
     if (EnumHasAllFlags(inSettings.Flags, EBufferFlags::Upload))
     {
         heap_type = D3D12_HEAP_TYPE_UPLOAD;
@@ -426,7 +419,7 @@ Ref<Buffer> Device::CreateBuffer(const BufferSettings& inSettings, const char* i
     {
         NCR_VERIFY_HR(resource->Map(0, nullptr, reinterpret_cast<void**>(&buffer->mMappedData)));
     }
-    
+
     if (inInitData)
     {
         if (EnumHasAllFlags(inSettings.Flags, EBufferFlags::Upload))
@@ -443,149 +436,225 @@ Ref<Buffer> Device::CreateBuffer(const BufferSettings& inSettings, const char* i
         }
     }
 
-    bool raw = EnumHasAllFlags(inSettings.Flags, EBufferFlags::Raw);
-    if (EnumHasAllFlags(inSettings.Flags, EBufferFlags::ShaderResource))
-    {
-        buffer->mSRV = CreateSRV(buffer, BufferSRVSettings(inSettings.Format, raw));
-    }
-    if (EnumHasAllFlags(inSettings.Flags, EBufferFlags::UnorderedAccess))
-    {
-        buffer->mUAV = CreateUAV(buffer);
-    }
+    CreateBufferViews(buffer);
 
     buffer->SetResourceState(initial_state);
 
     return buffer;
 }
 
-ResourceView Device::CreateSRV(Texture* inTexture, TextureSRVSettings inSRVSettings)
+void Device::CreateTextureViews(Texture* inTexture)
 {
-    const TextureSettings& settings = inTexture->GetSettings();
+    const TextureSettings& Settings = inTexture->GetSettings();
 
-    D3D12_SHADER_RESOURCE_VIEW_DESC srv_desc = {};
-    srv_desc.Format = settings.Format;
-    srv_desc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+    const bool HasSRV = EnumHasAllFlags(Settings.Flags, ETextureFlags::ShaderResource);
+    const bool HasUAV = EnumHasAllFlags(Settings.Flags, ETextureFlags::UnorderedAccess);
 
-    switch (settings.Type)
+    if (HasSRV)
     {
-    case ETextureType::Texture1D:
-    {
-        srv_desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE1D;
-        srv_desc.Texture1D.MostDetailedMip = inSRVSettings.MostDetailedMip;
-        srv_desc.Texture1D.MipLevels = inSRVSettings.NumMipLevels;
-        srv_desc.Texture1D.ResourceMinLODClamp = 0.0f;
-        break;
-    }
-    case ETextureType::Texture2D:
-    {
-        srv_desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-        srv_desc.Texture2D.MostDetailedMip = inSRVSettings.MostDetailedMip;
-        srv_desc.Texture2D.MipLevels = inSRVSettings.NumMipLevels;
-        srv_desc.Texture2D.PlaneSlice = 0;
-        srv_desc.Texture2D.ResourceMinLODClamp = 0.0f;
-        break;
-    }
-    case ETextureType::Texture3D:
-    {
-        srv_desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE3D;
-        srv_desc.Texture3D.MostDetailedMip = inSRVSettings.MostDetailedMip;
-        srv_desc.Texture3D.MipLevels = inSRVSettings.NumMipLevels;
-        srv_desc.Texture3D.ResourceMinLODClamp = 0.0f;
-        break;
-    }
-    default:
-        break;
+        D3D12_SHADER_RESOURCE_VIEW_DESC desc = {};
+
+        desc.Format = Settings.Format;
+        desc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+
+        switch (Settings.Type)
+        {
+        case ETextureType::Texture1D:
+            if (Settings.ArraySize > 1)
+            {
+                desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE1DARRAY;
+                desc.Texture1DArray.MostDetailedMip = 0;
+                desc.Texture1DArray.MipLevels = Settings.NumMips;
+                desc.Texture1DArray.FirstArraySlice = 0;
+                desc.Texture1DArray.ArraySize = Settings.ArraySize;
+            }
+            else
+            {
+                desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE1D;
+                desc.Texture1D.MostDetailedMip = 0;
+                desc.Texture1D.MipLevels = Settings.NumMips;
+            }
+            break;
+
+        case ETextureType::Texture2D:
+            if (Settings.SampleCount > 1)
+            {
+                if (Settings.ArraySize > 1)
+                {
+                    desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DMSARRAY;
+                    desc.Texture2DMSArray.FirstArraySlice = 0;
+                    desc.Texture2DMSArray.ArraySize = Settings.ArraySize;
+                }
+                else
+                {
+                    desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DMS;
+                }
+            }
+            else if (Settings.ArraySize > 1)
+            {
+                desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
+                desc.Texture2DArray.MostDetailedMip = 0;
+                desc.Texture2DArray.MipLevels = Settings.NumMips;
+                desc.Texture2DArray.FirstArraySlice = 0;
+                desc.Texture2DArray.ArraySize = Settings.ArraySize;
+            }
+            else
+            {
+                desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+                desc.Texture2D.MostDetailedMip = 0;
+                desc.Texture2D.MipLevels = Settings.NumMips;
+            }
+            break;
+
+        case ETextureType::Texture3D:
+            desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE3D;
+            desc.Texture3D.MostDetailedMip = 0;
+            desc.Texture3D.MipLevels = Settings.NumMips;
+            break;
+
+        case ETextureType::TextureCube:
+            if (Settings.ArraySize > 1)
+            {
+                desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBEARRAY;
+                desc.TextureCubeArray.MostDetailedMip = 0;
+                desc.TextureCubeArray.MipLevels = Settings.NumMips;
+                desc.TextureCubeArray.First2DArrayFace = 0;
+                desc.TextureCubeArray.NumCubes = Settings.ArraySize;
+            }
+            else
+            {
+                desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
+                desc.TextureCube.MostDetailedMip = 0;
+                desc.TextureCube.MipLevels = Settings.NumMips;
+            }
+            break;
+        }
+
+        Descriptor descriptor = mResourceHeap->Allocate();
+        mDevice->CreateShaderResourceView(inTexture->GetResource(), &desc, descriptor.CPUOnlyHandle);
+        mDevice->CopyDescriptorsSimple(1, descriptor.CPUHandle, descriptor.CPUOnlyHandle, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+
+        inTexture->mSRV = ResourceView(descriptor);
     }
 
-    Descriptor descriptor = mResourceHeap->Allocate();
-    mDevice->CreateShaderResourceView(inTexture->GetResource(), &srv_desc, descriptor.CPUOnlyHandle);
-    mDevice->CopyDescriptorsSimple(1, descriptor.CPUHandle, descriptor.CPUOnlyHandle, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+    if (HasUAV)
+    {
+        NCR_ASSERT_MSG(Settings.SampleCount == 1, "Multisampled textures cannot have UAVs.");
 
-    return ResourceView(descriptor);
+        D3D12_UNORDERED_ACCESS_VIEW_DESC desc = {};
+        desc.Format = Settings.Format;
+
+        switch (Settings.Type)
+        {
+        case ETextureType::Texture1D:
+            if (Settings.ArraySize > 1)
+            {
+                desc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE1DARRAY;
+                desc.Texture1DArray.MipSlice = 0;
+                desc.Texture1DArray.FirstArraySlice = 0;
+                desc.Texture1DArray.ArraySize = Settings.ArraySize;
+            }
+            else
+            {
+                desc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE1D;
+                desc.Texture1D.MipSlice = 0;
+            }
+            break;
+
+        case ETextureType::Texture2D:
+            if (Settings.ArraySize > 1)
+            {
+                desc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2DARRAY;
+                desc.Texture2DArray.MipSlice = 0;
+                desc.Texture2DArray.FirstArraySlice = 0;
+                desc.Texture2DArray.ArraySize = Settings.ArraySize;
+            }
+            else
+            {
+                desc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
+                desc.Texture2D.MipSlice = 0;
+            }
+            break;
+
+        case ETextureType::Texture3D:
+            desc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE3D;
+            desc.Texture3D.MipSlice = 0;
+            desc.Texture3D.FirstWSlice = 0;
+            desc.Texture3D.WSize = Settings.Depth;
+            break;
+
+        case ETextureType::TextureCube:
+            // UAVs do not support TEXTURECUBE dimensions.
+            // Use a 2D array UAV instead.
+            desc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2DARRAY;
+            desc.Texture2DArray.MipSlice = 0;
+            desc.Texture2DArray.FirstArraySlice = 0;
+            desc.Texture2DArray.ArraySize = Settings.ArraySize * 6;
+            break;
+        }
+
+        Descriptor descriptor = mResourceHeap->Allocate();
+        mDevice->CreateUnorderedAccessView(inTexture->GetResource(), nullptr, &desc, descriptor.CPUOnlyHandle);
+        mDevice->CopyDescriptorsSimple(1, descriptor.CPUHandle, descriptor.CPUOnlyHandle, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+
+        inTexture->mUAV = ResourceView(descriptor);
+    }
 }
 
-ResourceView Device::CreateSRV(Buffer* inBuffer, const BufferSRVSettings& inSettings)
+void Device::CreateBufferViews(Buffer* inBuffer)
 {
     NCR_ASSERT(inBuffer);
 
-    const BufferSettings& BufferSettings = inBuffer->GetSettings();
+    const BufferSettings& settings = inBuffer->GetSettings();
+    const bool IsRaw = EnumHasAllFlags(settings.Flags, EBufferFlags::Raw);
 
-    D3D12_SHADER_RESOURCE_VIEW_DESC srv_desc = {};
-    srv_desc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-    srv_desc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
+    const bool HasSRV = EnumHasAllFlags(settings.Flags, EBufferFlags::ShaderResource);
+    const bool HasUAV = EnumHasAllFlags(settings.Flags, EBufferFlags::UnorderedAccess);
 
-    if (inSettings.Raw)
+    // For buffers, there are three important view types:
+    // - Structured buffer : DXGI_FORMAT_UNKNOWN, with StructureByteStride.
+    // - Raw buffer        : DXGI_FORMAT_R32_TYPELESS, with D3D12_BUFFER_SRV_FLAG_RAW / D3D12_BUFFER_UAV_FLAG_RAW.
+    // - Typed buffer      : Uses the specified DXGI_FORMAT, with StructureByteStride = 0.
+
+    if (HasSRV)
     {
-        srv_desc.Format = DXGI_FORMAT_R32_TYPELESS;
-        srv_desc.Buffer.StructureByteStride = 0;
-
-        // Raw buffers can only be accessed through 4 (to 16) byte chunks
-        srv_desc.Buffer.FirstElement = inSettings.FirstElement / 4;
-        srv_desc.Buffer.NumElements = inSettings.NumElements > 0 ? inSettings.NumElements / 4 : uint32_t(BufferSettings.Size / 4);
-        srv_desc.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_RAW;
-    }
-    else
-    {
-        // TODO: This is really sus. I think that the format from inSettings cannot be anything else than
-        // what the resource was created with.
-        srv_desc.Format = inSettings.Format;
-        srv_desc.Buffer.StructureByteStride = inSettings.Format == DXGI_FORMAT_UNKNOWN ? BufferSettings.ElementSize : 0;
-        srv_desc.Buffer.FirstElement = inSettings.FirstElement;
-        srv_desc.Buffer.NumElements = inSettings.NumElements > 0 ? inSettings.NumElements : BufferSettings.NumElements();
-    }
+        D3D12_SHADER_RESOURCE_VIEW_DESC desc = {};
     
+        desc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+        desc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
 
-    Descriptor descriptor = mResourceHeap->Allocate();
-    mDevice->CreateShaderResourceView(inBuffer->GetResource(), &srv_desc, descriptor.CPUOnlyHandle);
-    mDevice->CopyDescriptorsSimple(1, descriptor.CPUHandle, descriptor.CPUOnlyHandle, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+        desc.Format = IsRaw ? DXGI_FORMAT_R32_TYPELESS : settings.Format;
+    
+        desc.Buffer.FirstElement = 0;
+        desc.Buffer.NumElements = IsRaw ? static_cast<uint32_t>(settings.Size / 4) : settings.NumElements();
+        desc.Buffer.StructureByteStride = IsRaw || settings.Format != DXGI_FORMAT_UNKNOWN ? 0 : settings.ElementSize;
+        desc.Buffer.Flags = IsRaw ? D3D12_BUFFER_SRV_FLAG_RAW : D3D12_BUFFER_SRV_FLAG_NONE;
 
-    return ResourceView(descriptor);
-}
+        Descriptor descriptor = mResourceHeap->Allocate();
+        mDevice->CreateShaderResourceView(inBuffer->GetResource(), &desc, descriptor.CPUOnlyHandle);
+        mDevice->CopyDescriptorsSimple(1, descriptor.CPUHandle, descriptor.CPUOnlyHandle, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 
-ResourceView Device::CreateUAV(Texture* inTexture, TextureUAVSettings inUAVSettings)
-{
-    const TextureSettings& settings = inTexture->GetSettings();
-
-    D3D12_UNORDERED_ACCESS_VIEW_DESC uav_desc = {};
-    uav_desc.Format = settings.Format;
-    switch (settings.Type)
-    {
-    case ETextureType::Texture1D:
-    {
-        uav_desc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE1D;
-        uav_desc.Texture1D.MipSlice = inUAVSettings.MipLevel;
-        break;
-    }
-    case ETextureType::Texture2D:
-    {
-        uav_desc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
-        uav_desc.Texture2D.MipSlice = inUAVSettings.MipLevel;
-        uav_desc.Texture2D.PlaneSlice = 0;
-        break;
-    }
-    case ETextureType::Texture3D:
-    {
-        uav_desc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE3D;
-        uav_desc.Texture3D.MipSlice = inUAVSettings.MipLevel;
-        // TODO: Finish
-        break;
-    }
-    default:
-        break;
+        inBuffer->mSRV = ResourceView(descriptor);
     }
 
-    Descriptor descriptor = mResourceHeap->Allocate();
-    mDevice->CreateUnorderedAccessView(inTexture->GetResource(), nullptr, &uav_desc, descriptor.CPUOnlyHandle);
-    mDevice->CopyDescriptorsSimple(1, descriptor.CPUHandle, descriptor.CPUOnlyHandle, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+    if (HasUAV)
+    {
+        D3D12_UNORDERED_ACCESS_VIEW_DESC desc = {};
+        desc.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
+        desc.Format = IsRaw ? DXGI_FORMAT_R32_TYPELESS : settings.Format;
 
-    return ResourceView(descriptor);
-}
+        desc.Buffer.FirstElement = 0;
+        desc.Buffer.NumElements = IsRaw ? static_cast<uint32_t>(settings.Size / 4) : settings.NumElements();
+        desc.Buffer.StructureByteStride = IsRaw || settings.Format != DXGI_FORMAT_UNKNOWN ? 0 : settings.ElementSize;
+        desc.Buffer.CounterOffsetInBytes = 0;
+        desc.Buffer.Flags = IsRaw ? D3D12_BUFFER_UAV_FLAG_RAW : D3D12_BUFFER_UAV_FLAG_NONE;
 
-ResourceView Device::CreateUAV(Buffer* inBuffer)
-{
-    // We will create UAV's for buffers when we need them
-    NCR_UNREACHABLE_POINT;
-    return ResourceView::cInvalidIndex;
+        Descriptor descriptor = mResourceHeap->Allocate();
+        mDevice->CreateUnorderedAccessView(inBuffer->GetResource(), nullptr, &desc, descriptor.CPUOnlyHandle);
+        mDevice->CopyDescriptorsSimple(1, descriptor.CPUHandle, descriptor.CPUOnlyHandle, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+
+        inBuffer->mUAV = ResourceView(descriptor);
+    }
 }
 
 void Device::FreeResourceDescriptor(ResourceView& inResourceView)
@@ -610,13 +679,9 @@ SyncPoint Device::SubmitContextWork(CommandContext* inContext)
     switch (inContext->GetContextType())
     {
     case D3D12_COMMAND_LIST_TYPE_DIRECT:
-    {
         return mGraphicsQueue->ExecuteCommandList(inContext);
-        break;
-    }
     case D3D12_COMMAND_LIST_TYPE_COMPUTE:
-        NCR_UNREACHABLE_POINT;
-        break;
+        return mComputeQueue->ExecuteCommandList(inContext);
     case D3D12_COMMAND_LIST_TYPE_COPY:
         NCR_UNREACHABLE_POINT;
         break;
