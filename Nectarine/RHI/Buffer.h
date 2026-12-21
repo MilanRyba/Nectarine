@@ -65,6 +65,7 @@ public:
 	uint8_t* GetMappedData() const { return mMappedData; }
 	uint64_t GetSize() const { return mSettings.Size; }
 	uint32_t GetElementSize() const { return mSettings.ElementSize; }
+	uint32_t GetNumElements() const { return mSettings.NumElements(); }
 
 	D3D12_VERTEX_BUFFER_VIEW GetVertexBufferView() const
 	{

@@ -30,30 +30,30 @@ void Froxelizer::FroxelizeFrustum(CommandContext& inContext, const FrameContext&
 
 	const uint32_t FroxelGridDimX = Math::DivideAndRoundUp(inView.ViewportDimensions.x, mFroxelScreenSize);
 	const uint32_t FroxelGridDimY = Math::DivideAndRoundUp(inView.ViewportDimensions.y, mFroxelScreenSize);
-
+	
 	uint32_t num_froxels = FroxelGridDimX * FroxelGridDimY * mNumFroxelsZ;
-	if (mFroxelAABBs == nullptr || mFroxelAABBs->GetSize() != num_froxels)
+	if (mFroxelAABBs == nullptr || mFroxelAABBs->GetNumElements() != num_froxels)
 	{
 		BufferSettings settings = BufferSettings::CreateStructured(num_froxels, sizeof(Vector4) * 2, EBufferFlags::ShaderResource | EBufferFlags::UnorderedAccess);
 		mFroxelAABBs = mDevice->CreateBuffer(settings, "Froxel AABBs");
 	}
-
+	
 	inContext.AddBarrier(mFroxelAABBs, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-
+	
 	inContext.SetPipelineState(mPSOFroxelizeFrustum->Get());
 	inContext.SetComputeRootSignature(mCommonRootSignature);
-
+	
 	struct FroxelizeConstants
 	{
-		Uint2 FroxelSize;
 		Uint3 FroxelGridDimensions;
 		uint32_t FroxelAABBsUAV;
+		Uint2 FroxelSize;
 	} constants;
 	constants.FroxelSize = Uint2(mFroxelScreenSize);
 	constants.FroxelGridDimensions = Uint3(FroxelGridDimX, FroxelGridDimY, mNumFroxelsZ);
 	constants.FroxelAABBsUAV= mFroxelAABBs->GetUAV();
 	inContext.SetRootCBV(ResourceBinding::PerInstance, constants);
-
+	
 	inView.BindViewConstants(inContext);
 	inFrameContext.BindFrameConstants(inContext);
 

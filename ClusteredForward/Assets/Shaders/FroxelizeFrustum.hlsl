@@ -6,11 +6,11 @@
 
 struct FroxelizeConstants
 {
-    uint2 FroxelSize; // Size of a froxel in screen space
     uint3 FroxelGridDim; // Dimensions of the froxel grid
     uint FroxelAABBsUAV;
+    uint2 FroxelSize; // Size of a froxel in screen space
 };
-ConstantBuffer<FroxelizeConstants> cFroxelize : register(b1);
+ConstantBuffer<FroxelizeConstants> cFroxelize : register(b0);
 
 struct AABB
 {

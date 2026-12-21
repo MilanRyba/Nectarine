@@ -238,7 +238,7 @@ void NectarineRenderer::Render()
 		// This should only be done when we resize the screen (or other parameters change like the near plane).
 		// However for simplicity and benchmarking we do it always.
 		// TODO: Do not do this every frame.
-		// mFroxelizer.FroxelizeFrustum(*context, mFrameContext, mMainView);
+		mFroxelizer.FroxelizeFrustum(*context, mFrameContext, mMainView);
 
 		// Render Opaque
 		{
