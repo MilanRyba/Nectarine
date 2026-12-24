@@ -23,6 +23,8 @@ struct ShadingParams
     float3 GeometricNormal;   // Normalized geometric normal in world space.
     float3 Reflected;         // Normalized reflection of view about normal.
     float NoV;                // dot(Normal, View). 0 <= Nov <= 1.
+    
+    uint FroxelIdx;
 };
 static ShadingParams Shading;
 
@@ -117,14 +119,56 @@ LightParams GetLightParams(Light inLight)
 
 void EvaluatePunctualLights(const SurfaceParams inSurface, inout float3 outColor)
 {
-    for (uint i = 0; i < GetNumLights(); i++)
+    StructuredBuffer<uint> FroxelLightCount = ResourceDescriptorHeap[cPass.FroxelLightCountSRV];
+    uint num_lights = FroxelLightCount[Shading.FroxelIdx];
+    
+    uint froxel_offset = Shading.FroxelIdx * 64; // 64 is the maximum number of lights per froxel
+    StructuredBuffer<uint> FroxelLightIndices = ResourceDescriptorHeap[cPass.FroxelLightIndicesSRV];
+    
+    for (uint i = froxel_offset; i < froxel_offset + num_lights; i++)
     {
-        LightParams light = GetLightParams(GetLight(i));
-
+        uint light_idx = FroxelLightIndices[i];
+        LightParams light = GetLightParams(GetLight(light_idx));
+    
         if (light.Attenuation <= 0.0 || light.NoL <= 0.0)
             continue;
         
         outColor += SurfaceShading(inSurface, light);
+    }
+    
+    // for (uint i = 0; i < GetNumLights(); i++)
+    // {
+    //     LightParams light = GetLightParams(GetLight(i));
+    // 
+    //     if (light.Attenuation <= 0.0 || light.NoL <= 0.0)
+    //         continue;
+    //     
+    //     outColor += SurfaceShading(inSurface, light);
+    // }
+    
+    if (num_lights > 0u && cPass.EnableFroxelViz != 0)
+    {
+        const float3 debugColors[17] =
+        {
+            float3(0.0, 0.0, 0.0), // black
+            float3(0.0, 0.0, 0.1647), // darkest blue
+            float3(0.0, 0.0, 0.3647), // darker blue
+            float3(0.0, 0.0, 0.6647), // dark blue
+            float3(0.0, 0.0, 0.9647), // blue
+            float3(0.0, 0.9255, 0.9255), // cyan
+            float3(0.0, 0.5647, 0.0), // dark green
+            float3(0.0, 0.7843, 0.0), // green
+            float3(1.0, 1.0, 0.0), // yellow
+            float3(0.90588, 0.75294, 0.0), // yellow-orange
+            float3(1.0, 0.5647, 0.0), // orange
+            float3(1.0, 0.0, 0.0), // bright red
+            float3(0.8392, 0.0, 0.0), // red
+            float3(1.0, 0.0, 1.0), // magenta
+            float3(0.6, 0.3333, 0.7882), // purple
+            float3(1.0, 1.0, 1.0), // white
+            float3(1.0, 1.0, 1.0) // white
+        };
+        outColor = lerp(outColor, debugColors[clamp(num_lights, 0u, 16u)], 0.7);
     }
 }
 

@@ -21,16 +21,21 @@
 
 struct PassConstants
 {
-	uint32_t EnableNormalMaps = 1;
-	int32_t VisibilityTerm = 0;
-	int BRDF_DIFFUSE = 2;
+	Uint3 FroxelGridDim; // Dimensions of the froxel grid
+	uint32_t FroxelLightCountSRV;
+	Uint2 FroxelSize; // Size in pixels of a froxel in screen space
+	Vector2 FroxelGridParams; // X = scale, Y = bias for calculating the a slice from depth. See Froxelizer.
+
+	uint32_t FroxelLightIndicesSRV;
+	uint32_t EnableNormalMaps = true;
+	uint32_t EnableFroxelViz = false;
 };
 
-class NectarineRenderer : public Application
+class ClusteredForwardApp : public Application
 {
 public:
-	NectarineRenderer();
-	~NectarineRenderer();
+	ClusteredForwardApp();
+	~ClusteredForwardApp();
 
 private:
 	void Initialize() override;
@@ -77,7 +82,7 @@ private:
 	Ref<PipelineState> mPSOComposite;
 	Ref<Texture> mCompositeTarget;
 
-	PassConstants mPassConstants;
+	PassConstants mMainPassConstants;
 
 	float mSunAzimuth = 45.0f;
 	float mSunElevation = 45.0f;

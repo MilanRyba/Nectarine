@@ -7,7 +7,7 @@
 #define DIFFUSE_BURLEY 1
 #define DIFFUSE_FROSTBITE 2
 
-// #define BRDF_DIFFUSE DIFFUSE_LAMBERT
+#define BRDF_DIFFUSE DIFFUSE_FROSTBITE
 
 float D_GGX(float inRoughness, float inNoH)
 {
@@ -106,12 +106,13 @@ float Fd_Frostbite(float inRoughness, float inNoV, float inNoL, float inLoH)
 
 float Diffuse(float inRoughness, float inNoV, float inNoL, float inLoH)
 {
-    if (cPass.BRDF_DIFFUSE == DIFFUSE_LAMBERT)
-        return Fd_Lambert();
-    else if (cPass.BRDF_DIFFUSE == DIFFUSE_BURLEY)
-        return Fd_Burley(inRoughness, inNoV, inNoL, inLoH);
-    else if (cPass.BRDF_DIFFUSE == DIFFUSE_FROSTBITE)
-        return Fd_Frostbite(inRoughness, inNoV, inNoL, inLoH);
-
+#if BRDF_DIFFUSE == DIFFUSE_LAMBERT
+    return Fd_Lambert();
+#elif BRDF_DIFFUSE == DIFFUSE_BURLEY
+    return Fd_Burley(inRoughness, inNoV, inNoL, inLoH);
+#elif BRDF_DIFFUSE == DIFFUSE_FROSTBITE
+    return Fd_Frostbite(inRoughness, inNoV, inNoL, inLoH);
+#else
     return 0.0;
+#endif
 }

@@ -2,11 +2,22 @@
 #include "CommonGetters.hlsli"
 #include "Samplers.hlsli"
 
+struct InstanceConstants
+{
+    uint Idx;
+};
+ConstantBuffer<InstanceConstants> cInstance : register(b0);
+
 struct PassConstants
 {
+    uint3 FroxelGridDim; // Dimensions of the froxel grid
+    uint FroxelLightCountSRV;
+    uint2 FroxelSize; // Size in pixels of a froxel in screen space
+    float2 FroxelGridParams; // X = scale, Y = bias for calculating the a slice from depth. See Froxelizer.
+    
+    uint FroxelLightIndicesSRV;
     uint EnableNormalMaps;
-    int VisibilityTerm;
-    int BRDF_DIFFUSE;
+    uint EnableFroxelViz;
 };
 ConstantBuffer<PassConstants> cPass : register(b1);
 
@@ -14,19 +25,13 @@ ConstantBuffer<PassConstants> cPass : register(b1);
 
 struct PixelShaderInputs
 {
-    float4 PositionH : SV_POSITION;
+    float4 Position : SV_POSITION;
     float3 PositionWS : POSITION_WS;
     float3 Normal : NORMAL;
     float4 Tangent : TANGENT;
     float2 UV : UV;
     nointerpolation uint MeshletIdx : MESHLET_IDX;
 };
-
-struct InstanceConstants
-{
-    uint Idx;
-};
-ConstantBuffer<InstanceConstants> cInstance : register(b0);
 
 struct Vertex
 {
@@ -54,7 +59,7 @@ PixelShaderInputs GetPixelShaderInputs(MeshData inMesh, uint inVertexId, float4x
     PixelShaderInputs psi;
     float4 positionWS = mul(inLocalToWorld, float4(v.Position, 1.0));
     psi.PositionWS = positionWS.xyz;
-    psi.PositionH = mul(cView.WorldToClip, positionWS);
+    psi.Position = mul(cView.WorldToClip, positionWS);
     
     psi.Normal = normalize(mul((float3x3)inLocalToWorld, v.Normal));
     psi.Tangent = float4(normalize(mul((float3x3)inLocalToWorld, v.Tangent.xyz)), v.Tangent.w);
@@ -132,6 +137,21 @@ void GetMaterialInputs(const MaterialData inMaterialData, float2 inUV, out Mater
     outMaterial.Reflectance = 0.5;
 }
 
+// Convert device depth to a linear view space depth.
+float LinearizeDepth(float inDeviceDepth, float inNearPlane, float inFarPlane)
+{
+    return (inNearPlane * inFarPlane) / (inFarPlane - inDeviceDepth * (inFarPlane - inNearPlane));
+}
+
+uint GetFroxelIndex(const float2 inScreenPos, float inViewDepth)
+{
+    uint3 froxel_coord;
+    froxel_coord.xy = uint2(floor(inScreenPos / cPass.FroxelSize));
+    froxel_coord.z = floor(log(inViewDepth) * cPass.FroxelGridParams.x - cPass.FroxelGridParams.y);
+
+    return Flatten3D(froxel_coord, cPass.FroxelGridDim.xy);
+}
+
 float4 PSMain(PixelShaderInputs inPSI) : SV_Target
 {
     InstanceData instance = GetInstance(cInstance.Idx);
@@ -156,6 +176,8 @@ float4 PSMain(PixelShaderInputs inPSI) : SV_Target
         
     Shading.NoV = ClampNoV(dot(Shading.Normal, Shading.View));
     Shading.Reflected = reflect(-Shading.View, Shading.Normal);
+    
+    Shading.FroxelIdx = GetFroxelIndex(inPSI.Position.xy, LinearizeDepth(inPSI.Position.z, cView.NearPlane, cView.FarPlane));
     
     float4 color = EvaluateMaterial(material_inputs);
     return color;

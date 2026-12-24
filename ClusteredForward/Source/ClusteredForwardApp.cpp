@@ -1,5 +1,5 @@
 #include "Nectarine/Pch.h"
-#include "NectarineRenderer.h"
+#include "ClusteredForwardApp.h"
 
 #include "Nectarine/Core/Timer.h"
 #include "Nectarine/Core/Profiler.h"
@@ -11,15 +11,15 @@
 #include <imgui.h>
 #include "Mesh/MeshLoader.h"
 
-NectarineRenderer::NectarineRenderer()
+ClusteredForwardApp::ClusteredForwardApp()
 {
 }
 
-NectarineRenderer::~NectarineRenderer()
+ClusteredForwardApp::~ClusteredForwardApp()
 {
 }
 
-void NectarineRenderer::Initialize()
+void ClusteredForwardApp::Initialize()
 {
 	mWindow.SetTitle("Clustered Forward");
 
@@ -30,11 +30,11 @@ void NectarineRenderer::Initialize()
 	float aspect = (float)width / height;
 
 	{
-		mMainView.Camera.SetProjection(45, aspect, 0.1f, 1000.0f);
+		mMainView.Camera.SetProjection(45, aspect, 0.1f, 100.0f);
 
 		ManipulatorSettings man;
-		man.Position = Vector3(6.5f, 9.0f, 0.0f);
-		man.TargetPosition = Vector3(-3.0f, 5.0f, 0.0f);
+		man.Position = Vector3(7.5f, 2.0f, 0.0f);
+		man.TargetPosition = Vector3(-3.0f, 2.0f, 0.0f);
 		mFreeFlightMan = new FreeFlightManipulator(man);
 
 		OrbitSettings orbit;
@@ -53,18 +53,18 @@ void NectarineRenderer::Initialize()
 		mWorld.Sunlight.Direction = GetSunDirection();
 		mWorld.Sunlight.Direction.Normalize();
 		mWorld.Sunlight.Color = Colors::Lavender;
-		mWorld.Sunlight.Intensity = 1.5f;
+		mWorld.Sunlight.Intensity = 0.75f;
 
-		{
-			Light& light = mWorld.Lights.emplace_back();
-			light.Type = LightType::Point;
-			light.Color = Colors::GhostWhite;
-			light.Intensity = 13.0f;
-			light.Position = Vector3(0, 8, 0);
-			light.Range = 15.0f;
-		}
+		// {
+		// 	Light& light = mWorld.Lights.emplace_back();
+		// 	light.Type = LightType::Point;
+		// 	light.Color = Colors::GhostWhite;
+		// 	light.Intensity = 13.0f;
+		// 	light.Position = Vector3(0, 8, 0);
+		// 	light.Range = 15.0f;
+		// }
 		
-		float range = 15.0f;
+		float range = 5.8f;
 		float intensity = 12.0f;
 		{
 			Light& light = mWorld.Lights.emplace_back();
@@ -74,6 +74,25 @@ void NectarineRenderer::Initialize()
 			light.Position = Vector3(-6.5, 2, 0);
 			light.Range = range;
 		}
+		{
+			Light& light = mWorld.Lights.emplace_back();
+			light.Type = LightType::Point;
+			light.Color = Colors::FloralWhite;
+			light.Intensity = intensity;
+			light.Position = Vector3(-6.5, 2, 0);
+			light.Range = range;
+		}
+		{
+			Light& light = mWorld.Lights.emplace_back();
+			light.Type = LightType::Point;
+			light.Color = Colors::FloralWhite;
+			light.Intensity = intensity;
+			light.Position = Vector3(-6.5, 2, 0);
+			light.Range = range;
+		}
+
+
+
 		
 		{
 			Light& light = mWorld.Lights.emplace_back();
@@ -83,7 +102,112 @@ void NectarineRenderer::Initialize()
 			light.Position = Vector3(0, 2, 0);
 			light.Range = range;
 		}
+		{
+			Light& light = mWorld.Lights.emplace_back();
+			light.Type = LightType::Point;
+			light.Color = Colors::FloralWhite;
+			light.Intensity = intensity;
+			light.Position = Vector3(0, 2, 0);
+			light.Range = range;
+		}
+		{
+			Light& light = mWorld.Lights.emplace_back();
+			light.Type = LightType::Point;
+			light.Color = Colors::FloralWhite;
+			light.Intensity = intensity;
+			light.Position = Vector3(0, 2, 0);
+			light.Range = range;
+		}
+		{
+			Light& light = mWorld.Lights.emplace_back();
+			light.Type = LightType::Point;
+			light.Color = Colors::FloralWhite;
+			light.Intensity = intensity;
+			light.Position = Vector3(0, 2, 0);
+			light.Range = range;
+		}
+		{
+			Light& light = mWorld.Lights.emplace_back();
+			light.Type = LightType::Point;
+			light.Color = Colors::FloralWhite;
+			light.Intensity = intensity;
+			light.Position = Vector3(0, 2, 0);
+			light.Range = range;
+		}
+		{
+			Light& light = mWorld.Lights.emplace_back();
+			light.Type = LightType::Point;
+			light.Color = Colors::FloralWhite;
+			light.Intensity = intensity;
+			light.Position = Vector3(0, 2, 0);
+			light.Range = range;
+		}
+		{
+			Light& light = mWorld.Lights.emplace_back();
+			light.Type = LightType::Point;
+			light.Color = Colors::FloralWhite;
+			light.Intensity = intensity;
+			light.Position = Vector3(0, 2, 0);
+			light.Range = range;
+		}
+		{
+			Light& light = mWorld.Lights.emplace_back();
+			light.Type = LightType::Point;
+			light.Color = Colors::FloralWhite;
+			light.Intensity = intensity;
+			light.Position = Vector3(0, 2, 0);
+			light.Range = range;
+		}
+		{
+			Light& light = mWorld.Lights.emplace_back();
+			light.Type = LightType::Point;
+			light.Color = Colors::FloralWhite;
+			light.Intensity = intensity;
+			light.Position = Vector3(0, 2, 0);
+			light.Range = range;
+		}
+		{
+			Light& light = mWorld.Lights.emplace_back();
+			light.Type = LightType::Point;
+			light.Color = Colors::FloralWhite;
+			light.Intensity = intensity;
+			light.Position = Vector3(0, 2, 0);
+			light.Range = range;
+		}
+
 		
+		{
+			Light& light = mWorld.Lights.emplace_back();
+			light.Type = LightType::Point;
+			light.Color = Colors::FloralWhite;
+			light.Intensity = intensity;
+			light.Position = Vector3(6.5, 2, 0);
+			light.Range = range;
+		}
+		{
+			Light& light = mWorld.Lights.emplace_back();
+			light.Type = LightType::Point;
+			light.Color = Colors::FloralWhite;
+			light.Intensity = intensity;
+			light.Position = Vector3(6.5, 2, 0);
+			light.Range = range;
+		}
+		{
+			Light& light = mWorld.Lights.emplace_back();
+			light.Type = LightType::Point;
+			light.Color = Colors::FloralWhite;
+			light.Intensity = intensity;
+			light.Position = Vector3(6.5, 2, 0);
+			light.Range = range;
+		}
+		{
+			Light& light = mWorld.Lights.emplace_back();
+			light.Type = LightType::Point;
+			light.Color = Colors::FloralWhite;
+			light.Intensity = intensity;
+			light.Position = Vector3(6.5, 2, 0);
+			light.Range = range;
+		}
 		{
 			Light& light = mWorld.Lights.emplace_back();
 			light.Type = LightType::Point;
@@ -126,16 +250,17 @@ void NectarineRenderer::Initialize()
 		mPSOComposite = new PipelineState(mDevice, settings);
 	}
 
-	mFroxelizer.Initialize(mDevice, mRootSignature);
+	mFroxelizer.Initialize(mDevice, mRootSignature, &mMainView);
+	mWindow.Maximize();
 }
 
-void NectarineRenderer::Shutdown()
+void ClusteredForwardApp::Shutdown()
 {
 	delete mFreeFlightMan;
 	delete mOrbitMan;
 }
 
-void NectarineRenderer::Update()
+void ClusteredForwardApp::Update()
 {
 	NCR_PROFILE_CPU_SCOPE("Update");
 
@@ -190,15 +315,14 @@ void NectarineRenderer::Update()
 		// TODO: Using the standard pipeline causes a crash for now
 		ImGui::Checkbox("Use Mesh Shaders", (bool*)(&mUseMeshShaders));
 		ImGui::EndDisabled();
-		ImGui::Checkbox("Enable Normal Maps", (bool*)(&mPassConstants.EnableNormalMaps));
+		ImGui::Checkbox("Enable Normal Maps", (bool*)(&mMainPassConstants.EnableNormalMaps));
+		ImGui::Checkbox("Enable Froxel Visualization", (bool*)(&mMainPassConstants.EnableFroxelViz));
 
 		ImGui::Checkbox("Fast SRGB", &mFastSRGB);
 		ImGui::SliderFloat("Exposure", &mExposure, 0.0f, 7.0f);
 	}
 	if (ImGui::CollapsingHeader("Shading"))
 	{
-		ImGui::SliderInt("Visibility Term", &mPassConstants.VisibilityTerm, 0, 3);
-		ImGui::SliderInt("Diffuse BRDF", &mPassConstants.BRDF_DIFFUSE, 0, 2);
 	}
 	if (ImGui::CollapsingHeader("Atmosphere"))
 	{
@@ -220,7 +344,7 @@ void NectarineRenderer::Update()
 	mFreeFlightMan->SetCameraWorldMatrix(mMainView.Camera);
 }
 
-void NectarineRenderer::Render()
+void ClusteredForwardApp::Render()
 {
 	NCR_PROFILE_CPU_SCOPE("Render");
 
@@ -238,9 +362,9 @@ void NectarineRenderer::Render()
 		// This should only be done when we resize the screen (or other parameters change like the near plane).
 		// However for simplicity and benchmarking we do it always.
 		// TODO: Do not do this every frame.
-		mFroxelizer.FroxelizeFrustum(*context, mFrameContext, mMainView);
+		mFroxelizer.FroxelizeFrustum(*context, mFrameContext);
 
-		mFroxelizer.AssignLightsToFroxels(*context, mFrameContext, mMainView);
+		mFroxelizer.AssignLightsToFroxels(*context, mFrameContext);
 
 		// Render Opaque
 		{
@@ -255,7 +379,14 @@ void NectarineRenderer::Render()
 			context->SetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
 			context->SetGraphicsRootSignature(mRootSignature);
-			context->SetRootCBV(ResourceBinding::PerPass, mPassConstants);
+
+			mMainPassConstants.FroxelGridDim = mFroxelizer.GetFroxelGridDim();
+			mMainPassConstants.FroxelSize = mFroxelizer.GetFroxelScreenSize();
+			mMainPassConstants.FroxelGridParams = mFroxelizer.GetFroxelGridParams();
+			mMainPassConstants.FroxelLightIndicesSRV = mFroxelizer.GetLightIndexBufferSRV();
+			mMainPassConstants.FroxelLightCountSRV = mFroxelizer.GetFroxelLightCountsSRV();
+			context->SetRootCBV(ResourceBinding::PerPass, mMainPassConstants);
+
 			mMainView.BindViewConstants(*context);
 			mFrameContext.BindFrameConstants(*context);
 
@@ -330,16 +461,18 @@ void NectarineRenderer::Render()
 	mDevice->SubmitContextWork(context);
 }
 
-void NectarineRenderer::AfterResize()
+void ClusteredForwardApp::AfterResize()
 {
 	uint32_t width = mWindow.GetWidth();
 	uint32_t height = mWindow.GetHeight();
 
 	mMainView.Resize(width, height);
 	CreateRenderTargets(width, height);
+
+	mFroxelizer.Update();
 }
 
-void NectarineRenderer::CreateRenderTargets(uint32_t inWidth, uint32_t inHeight)
+void ClusteredForwardApp::CreateRenderTargets(uint32_t inWidth, uint32_t inHeight)
 {
 	mRenderTarget = mDevice->CreateTexture(
 		TextureSettings::Create2D(inWidth, inHeight, mRTFormat[0], 1, ETextureFlags::RenderTarget | ETextureFlags::ShaderResource,
@@ -354,7 +487,7 @@ void NectarineRenderer::CreateRenderTargets(uint32_t inWidth, uint32_t inHeight)
 		TextureSettings::Create2D(inWidth, inHeight, format, 1, ETextureFlags::UnorderedAccess), "Composite Target");
 }
 
-void NectarineRenderer::UploadWorldData(CommandContext& inContext)
+void ClusteredForwardApp::UploadWorldData(CommandContext& inContext)
 {
 	auto UploadBufferData = [&](const void* inSource, uint32_t inStride, uint32_t inNumElements, Ref<Buffer>& inTarget, const char* inName)
 		{
@@ -474,7 +607,7 @@ void NectarineRenderer::UploadWorldData(CommandContext& inContext)
 	}
 }
 
-void NectarineRenderer::UploadViewsAndFrameContext(CommandContext& inContext)
+void ClusteredForwardApp::UploadViewsAndFrameContext(CommandContext& inContext)
 {
 	mMainView.AllocateViewConstants(inContext);
 
@@ -493,10 +626,10 @@ void NectarineRenderer::UploadViewsAndFrameContext(CommandContext& inContext)
 	data.LightsBuffer = mLightBuffer ? mLightBuffer->GetSRV() : cInvalidResourceView;
 }
 
-Vector3 NectarineRenderer::GetSunDirection() const
+Vector3 ClusteredForwardApp::GetSunDirection() const
 {
 	using namespace DirectX;
 	return Math::SphericalToCartesian(XMConvertToRadians(mSunAzimuth), XMConvertToRadians(mSunElevation));
 }
 
-ENTRY_POINT(NectarineRenderer)
+ENTRY_POINT(ClusteredForwardApp)

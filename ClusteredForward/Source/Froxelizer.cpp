@@ -10,10 +10,11 @@
 
 #include "Nectarine/Core/Profiler.h"
 
-void Froxelizer::Initialize(Device* inDevice, RootSignature* inCommonRootSignature)
+void Froxelizer::Initialize(Device* inDevice, RootSignature* inCommonRootSignature, const RenderView* inView)
 {
 	mDevice = inDevice;
 	mCommonRootSignature = inCommonRootSignature;
+	mView = inView;
 
 	PipelineStateSettings settings = {};
 	settings.SetRootSignature(mCommonRootSignature->GetRootSignature());
@@ -24,21 +25,37 @@ void Froxelizer::Initialize(Device* inDevice, RootSignature* inCommonRootSignatu
 	settings.SetComputeShader("Assets/Shaders/AssignLights.hlsl", "AssignLightsCS");
 	settings.SetName("PSO Assign Lights To Froxels");
 	mPSOAssignLights = new PipelineState(mDevice, settings);
+
+	Update();
 }
 
-void Froxelizer::FroxelizeFrustum(CommandContext& inContext, const FrameContext& inFrameContext, const RenderView& inView)
+void Froxelizer::Update()
+{
+	uint32_t froxel_gridX = Math::DivideAndRoundUp(mView->ViewportDimensions.x, mFroxelScreenSize);
+	uint32_t froxel_gridY = Math::DivideAndRoundUp(mView->ViewportDimensions.y, mFroxelScreenSize);
+	mFroxelGridDim = Uint3(froxel_gridX, froxel_gridY, mNumFroxelsZ);
+
+	uint32_t num_froxels_prev = mNumFroxels;
+	mNumFroxels = mFroxelGridDim.x * mFroxelGridDim.y * mFroxelGridDim.z;
+	if (mNumFroxels == 0 || mNumFroxels == num_froxels_prev)
+		return;
+
+	BufferSettings settings;
+
+	settings = BufferSettings::CreateStructured(mNumFroxels, sizeof(Vector4) * 2, EBufferFlags::ShaderResource | EBufferFlags::UnorderedAccess);
+	mFroxelAABBs = mDevice->CreateBuffer(settings, "Froxel AABBs");
+
+	settings = BufferSettings::CreateStructured(mNumFroxels * cMaxFroxelLightCount, sizeof(uint32_t), EBufferFlags::ShaderResource | EBufferFlags::UnorderedAccess);
+	mLightIndexBuffer = mDevice->CreateBuffer(settings, "Light Index Buffer");
+
+	settings = BufferSettings::CreateStructured(mNumFroxels, sizeof(uint32_t), EBufferFlags::ShaderResource | EBufferFlags::UnorderedAccess);
+	mFroxelLightCounts = mDevice->CreateBuffer(settings, "Froxel Light Counts");
+}
+
+void Froxelizer::FroxelizeFrustum(CommandContext& inContext, const FrameContext& inFrameContext)
 {
 	NCR_PROFILE_GPU_SCOPE("Froxelize Frustum", inContext);
 
-	const Uint3 FroxelGridDim = GetFroxelGridDimensions(inView);
-	uint32_t num_froxels = FroxelGridDim.x * FroxelGridDim.y * FroxelGridDim.z;
-
-	if (mFroxelAABBs == nullptr || mFroxelAABBs->GetNumElements() != num_froxels)
-	{
-		BufferSettings settings = BufferSettings::CreateStructured(num_froxels, sizeof(Vector4) * 2, EBufferFlags::ShaderResource | EBufferFlags::UnorderedAccess);
-		mFroxelAABBs = mDevice->CreateBuffer(settings, "Froxel AABBs");
-	}
-	
 	inContext.AddBarrier(mFroxelAABBs, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 	
 	inContext.SetPipelineState(mPSOFroxelizeFrustum->Get());
@@ -51,33 +68,19 @@ void Froxelizer::FroxelizeFrustum(CommandContext& inContext, const FrameContext&
 		Uint2 FroxelSize;
 	} constants;
 	constants.FroxelSize = Uint2(mFroxelScreenSize);
-	constants.FroxelGridDimensions = FroxelGridDim;
+	constants.FroxelGridDimensions = mFroxelGridDim;
 	constants.FroxelAABBsUAV= mFroxelAABBs->GetUAV();
 	inContext.SetRootCBV(ResourceBinding::PerInstance, constants);
 	
-	inView.BindViewConstants(inContext);
+	mView->BindViewConstants(inContext);
 	inFrameContext.BindFrameConstants(inContext);
 
-	inContext.Dispatch(Math::NumberOfThreadGroups(FroxelGridDim.x, 4, FroxelGridDim.y, 4, FroxelGridDim.z, 4));
+	inContext.Dispatch(Math::NumberOfThreadGroups(mFroxelGridDim.x, 4, mFroxelGridDim.y, 4, mFroxelGridDim.z, 4));
 }
 
-void Froxelizer::AssignLightsToFroxels(CommandContext& inContext, const FrameContext& inFrameContext, const RenderView& inView)
+void Froxelizer::AssignLightsToFroxels(CommandContext& inContext, const FrameContext& inFrameContext)
 {
 	NCR_PROFILE_GPU_SCOPE("Assign Lights", inContext);
-
-	const Uint3 FroxelGridDim = GetFroxelGridDimensions(inView);
-	uint32_t num_froxels = FroxelGridDim.x * FroxelGridDim.y * FroxelGridDim.z;
-
-	if (mLightIndexBuffer == nullptr || mFroxelLightCounts == nullptr || 
-		mFroxelLightCounts->GetNumElements() != num_froxels)
-	{
-		BufferSettings settings = BufferSettings::CreateStructured(
-			num_froxels * cMaxFroxelLightCount, sizeof(uint32_t), EBufferFlags::ShaderResource | EBufferFlags::UnorderedAccess);
-		mLightIndexBuffer = mDevice->CreateBuffer(settings, "Light Index Buffer");
-
-		settings = BufferSettings::CreateStructured(num_froxels, sizeof(uint32_t), EBufferFlags::ShaderResource | EBufferFlags::UnorderedAccess);
-		mFroxelLightCounts = mDevice->CreateBuffer(settings, "Froxel Light Counts");
-	}
 
 	inContext.AddBarrier(mFroxelAABBs, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 	inContext.AddBarrier(mLightIndexBuffer, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
@@ -93,21 +96,25 @@ void Froxelizer::AssignLightsToFroxels(CommandContext& inContext, const FrameCon
 		uint32_t LightIndicesUAV;
 		uint32_t FroxelLightCountsUAV;
 	} params;
-	params.FroxelGridDim = FroxelGridDim;
+	params.FroxelGridDim = mFroxelGridDim;
 	params.FroxelAABBsSRV = mFroxelAABBs->GetSRV();
 	params.LightIndicesUAV = mLightIndexBuffer->GetUAV();
 	params.FroxelLightCountsUAV = mFroxelLightCounts->GetUAV();
 	inContext.SetRootCBV(ResourceBinding::PerInstance, params);
 
-	inView.BindViewConstants(inContext);
+	mView->BindViewConstants(inContext);
 	inFrameContext.BindFrameConstants(inContext);
 
-	inContext.Dispatch(FroxelGridDim.x, FroxelGridDim.y, FroxelGridDim.z);
+	inContext.Dispatch(mFroxelGridDim.x, mFroxelGridDim.y, mFroxelGridDim.z);
 }
 
-Uint3 Froxelizer::GetFroxelGridDimensions(const RenderView& inView) const
+Vector2 Froxelizer::GetFroxelGridParams() const
 {
-	uint32_t froxel_gridX = Math::DivideAndRoundUp(inView.ViewportDimensions.x, mFroxelScreenSize);
-	uint32_t froxel_gridY = Math::DivideAndRoundUp(inView.ViewportDimensions.y, mFroxelScreenSize);
-	return Uint3(froxel_gridX, froxel_gridY, mNumFroxelsZ);
+	const float Near = mView->Camera.GetNear();
+	const float Far = mView->Camera.GetFar();
+
+	Vector2 params;
+	params.x = (float)mNumFroxelsZ / log(Far / Near);
+	params.y = ((float)mNumFroxelsZ * log(Near)) / log(Far / Near);
+	return params;
 }
