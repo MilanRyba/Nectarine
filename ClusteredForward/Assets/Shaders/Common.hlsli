@@ -9,6 +9,24 @@ struct ComputeShaderInput
     uint GroupIndex        : SV_GroupIndex;        // Flattened local index of the thread within a thread group.
 };
 
+struct AABB
+{
+    // TODO: This can probably be a float3
+    float4 Min;
+    float4 Max;
+};
+
+bool SphereAABBIntersection(float3 sphereCenter, float sphereRadius, float3 aabbMin, float3 aabbMax)
+{
+    // Find the closest point on the box to the center of the sphere
+    float3 closestPoint = clamp(sphereCenter, aabbMin, aabbMax);
+
+    // Compare the squared distance of that point to the center of the sphere against the squared radius
+    float3 difference = sphereCenter - closestPoint;
+    float distanceSquared = dot(difference, difference);
+    return distanceSquared <= sphereRadius * sphereRadius;
+}
+
 float Square(float inV)
 {
     return inV * inV;
@@ -47,7 +65,7 @@ float Flatten2D(uint2 inCoords, uint inDimensionsX)
 
 float Flatten3D(uint3 inCoords, uint2 inDimensionsXY)
 {
-    return inCoords.x + inCoords.y * inDimensionsXY.x + inCoords.z * inDimensionsXY.x * inDimensionsXY.y;
+    return inCoords.x + (inCoords.y * inDimensionsXY.x) + (inCoords.z * inDimensionsXY.x * inDimensionsXY.y);
 }
 
 // SRGB Transfer functions

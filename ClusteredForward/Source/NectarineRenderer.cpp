@@ -240,6 +240,8 @@ void NectarineRenderer::Render()
 		// TODO: Do not do this every frame.
 		mFroxelizer.FroxelizeFrustum(*context, mFrameContext, mMainView);
 
+		mFroxelizer.AssignLightsToFroxels(*context, mFrameContext, mMainView);
+
 		// Render Opaque
 		{
 			NCR_PROFILE_GPU_SCOPE("Render Opaque", *context);

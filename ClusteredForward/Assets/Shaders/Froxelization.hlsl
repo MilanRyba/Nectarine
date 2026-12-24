@@ -12,12 +12,6 @@ struct FroxelizeConstants
 };
 ConstantBuffer<FroxelizeConstants> cFroxelize : register(b0);
 
-struct AABB
-{
-    float4 Min;
-    float4 Max;
-};
-
 // Compute the staring depth of a froxel.
 // Tiago Sousa & Jean Geffroy 2016, "The devil is in the details:  idTech 666"
 // https://advances.realtimerendering.com/s2016/Siggraph2016_idTech6.pdf
@@ -34,7 +28,7 @@ float3 RayFromOriginIntersectZ(float3 inDirection, float inZ)
 }
 
 [numthreads(4, 4, 4)]
-void CSMain(ComputeShaderInput In)
+void FroxelizationCS(ComputeShaderInput In)
 {
     // Bottom-left and top-right corners of the froxel in screen space
     float2 aabb_min_ss = In.DispatchThreadID.xy * cFroxelize.FroxelSize.xy;

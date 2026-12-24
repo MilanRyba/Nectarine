@@ -2,6 +2,7 @@
 
 #include "Nectarine/Core/Reference.h"
 #include "Nectarine/RHI/RHI.h"
+#include "Nectarine/Math/MathTypes.h"
 
 class CommandContext;
 struct RenderView;
@@ -20,16 +21,25 @@ public:
 	/// TODO: What if we want to use a different render view...
 	void FroxelizeFrustum(CommandContext& inContext, const FrameContext& inFrameContext, const RenderView& inView);
 
-	void AssignLightsToFroxels(CommandContext* inContext);
+	void AssignLightsToFroxels(CommandContext& inContext, const FrameContext& inFrameContext, const RenderView& inView);
 
 private:
+	Uint3 GetFroxelGridDimensions(const RenderView& inView) const;
+
 	Device* mDevice = nullptr;
 	RootSignature* mCommonRootSignature = nullptr;
 
 	uint32_t mFroxelScreenSize = 64; ///< Screen block size in pixels of a single froxel.
-	uint32_t mNumFroxelsZ = 32; ///< Number of froxels along the Z axis.
+	uint32_t mNumFroxelsZ = 32;      ///< Number of froxels along the Z axis.
+
+	const uint32_t cMaxFroxelLightCount = 64; ///< Maximum number of lights that will be assigned to a froxel.
+	                                          ///< (Must match MAX_FROXEL_LIGHT_COUNT in shader)
 
 	Ref<PipelineState> mPSOFroxelizeFrustum;
-
 	Ref<Buffer> mFroxelAABBs;
+
+	Ref<PipelineState> mPSOAssignLights;
+	Ref<Buffer> mLightIndexBuffer; ///< Contains indices of visible lights for each froxel.
+	                               ///< There are cMaxFroxelLightCount indices reserved for each froxel.
+	Ref<Buffer> mFroxelLightCounts; ///< Stores the number of visible lights in each froxel.
 };
