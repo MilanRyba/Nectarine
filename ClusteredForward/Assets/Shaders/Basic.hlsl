@@ -148,8 +148,9 @@ uint GetFroxelIndex(const float2 inScreenPos, float inViewDepth)
 {
     uint3 froxel_coord;
     froxel_coord.xy = uint2(floor(inScreenPos / cPass.FroxelSize));
-    froxel_coord.z = floor(log(inViewDepth) * cPass.FroxelGridParams.x - cPass.FroxelGridParams.y);
+    froxel_coord.z = (uint)floor(log(max(inViewDepth, cView.NearPlane)) * cPass.FroxelGridParams.x - cPass.FroxelGridParams.y);
 
+    froxel_coord = min(froxel_coord, cPass.FroxelGridDim - 1);
     return Flatten3D(froxel_coord, cPass.FroxelGridDim.xy);
 }
 

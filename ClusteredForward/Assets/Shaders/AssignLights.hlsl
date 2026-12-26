@@ -40,23 +40,19 @@ void AssignLightsCS(ComputeShaderInput In)
             // Load the world-space light
             Light light = GetLight(i);
             
-            // TODO: Get rid of this if statement
-            if (light.IsPoint)
+            // Transform its position into view space
+            float3 positionVS = mul(cView.WorldToView, float4(light.Position, 1.0f)).xyz;
+
+            if (SphereAABBIntersection(positionVS, light.Range, froxel_aabb.Min.xyz, froxel_aabb.Max.xyz))
             {
-                // Transform its position into view space
-                float3 positionVS = mul(cView.WorldToView, float4(light.Position, 1.0f)).xyz;
+                // Reserve a slot in the shared light index array
+                uint slot;
 
-                if (SphereAABBIntersection(positionVS, light.Range, froxel_aabb.Min.xyz, froxel_aabb.Max.xyz))
-                {
-                    // Reserve a slot in the shared light index array
-                    uint slot;
+                InterlockedAdd(gsVisibleLightCount, 1, slot);
 
-                    InterlockedAdd(gsVisibleLightCount, 1, slot);
-
-                    // Avoid writing outside the allocated array.
-                    if (slot < MAX_FROXEL_LIGHT_COUNT)
-                        gsVisibleLightIndices[slot] = i;
-                }
+                // Avoid writing outside the allocated array.
+                if (slot < MAX_FROXEL_LIGHT_COUNT)
+                    gsVisibleLightIndices[slot] = i;
             }
         }
     }
@@ -73,9 +69,9 @@ void AssignLightsCS(ComputeShaderInput In)
     uint cluster_offset = froxel_idx * MAX_FROXEL_LIGHT_COUNT;
     
     // Store visible light indices into a global light index buffer
-    for (uint i = In.GroupIndex; i < visible_count; i += THREAD_GROUP_SIZE)
+    for (uint j = In.GroupIndex; j < visible_count; j += THREAD_GROUP_SIZE)
     {
-        LightIndices[cluster_offset + i] = gsVisibleLightIndices[i];
+        LightIndices[cluster_offset + j] = gsVisibleLightIndices[j];
     }
 
     // Store the number of lights assigned to this cluster

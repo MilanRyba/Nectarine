@@ -9,6 +9,7 @@
 #include "Nectarine/RHI/RootSignature.h"
 
 #include "Nectarine/Core/Profiler.h"
+#include "imgui.h"
 
 void Froxelizer::Initialize(Device* inDevice, RootSignature* inCommonRootSignature, const RenderView* inView)
 {
@@ -106,6 +107,24 @@ void Froxelizer::AssignLightsToFroxels(CommandContext& inContext, const FrameCon
 	inFrameContext.BindFrameConstants(inContext);
 
 	inContext.Dispatch(mFroxelGridDim.x, mFroxelGridDim.y, mFroxelGridDim.z);
+}
+
+void Froxelizer::DrawUI()
+{
+	if (ImGui::CollapsingHeader("Froxelizer"))
+	{
+		bool dirty = false;
+
+		dirty |= ImGui::SliderInt("Froxel Screen Size", &mFroxelScreenSize, 8, 64);
+		dirty |= ImGui::SliderInt("Num Froxels Z", &mNumFroxelsZ, 8, 64);
+
+		if (dirty)
+			Update();
+
+		ImGui::Separator();
+		ImGui::Text("Grid Dimensions: (%u, %u, %u)", mFroxelGridDim.x, mFroxelGridDim.y, mFroxelGridDim.z);
+		ImGui::Text("Total Number Of Froxels: %u", mNumFroxels);
+	}
 }
 
 Vector2 Froxelizer::GetFroxelGridParams() const

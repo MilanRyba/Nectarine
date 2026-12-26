@@ -30,6 +30,9 @@ float3 RayFromOriginIntersectZ(float3 inDirection, float inZ)
 [numthreads(4, 4, 4)]
 void FroxelizationCS(ComputeShaderInput In)
 {
+    if (any(In.DispatchThreadID >= cFroxelize.FroxelGridDim))
+        return;
+    
     // Bottom-left and top-right corners of the froxel in screen space
     float2 aabb_min_ss = In.DispatchThreadID.xy * cFroxelize.FroxelSize.xy;
     float2 aabb_max_ss = (In.DispatchThreadID.xy + 1) * cFroxelize.FroxelSize.xy;

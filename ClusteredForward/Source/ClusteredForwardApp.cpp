@@ -172,6 +172,8 @@ void ClusteredForwardApp::Update()
 
 	DrawGenerateLightsSettings();
 
+	mFroxelizer.DrawUI();
+
 	if (ImGui::CollapsingHeader("Atmosphere"))
 	{
 		ImGui::SliderFloat("Sun Azimuth", &mSunAzimuth, 0.0f, 360.0f);
@@ -221,6 +223,11 @@ void ClusteredForwardApp::Render()
 			// Render scene
 			context->AddBarrier(mRenderTarget, D3D12_RESOURCE_STATE_RENDER_TARGET);
 
+			Buffer* light_index_buffer = mFroxelizer.GetLightIndexBuffer();
+			Buffer* froxel_light_counts = mFroxelizer.GetFroxelLightCounts();
+			context->AddBarrier(light_index_buffer, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+			context->AddBarrier(froxel_light_counts, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+
 			RenderPassSettings render_pass(mRenderTarget, ERenderPassColorFlags::Clear, mDepthBuffer, ERenderPassDepthFlags::ClearDepth);
 			context->BeginRenderPass(render_pass);
 
@@ -231,8 +238,8 @@ void ClusteredForwardApp::Render()
 			mMainPassConstants.FroxelGridDim = mFroxelizer.GetFroxelGridDim();
 			mMainPassConstants.FroxelSize = mFroxelizer.GetFroxelScreenSize();
 			mMainPassConstants.FroxelGridParams = mFroxelizer.GetFroxelGridParams();
-			mMainPassConstants.FroxelLightIndicesSRV = mFroxelizer.GetLightIndexBufferSRV();
-			mMainPassConstants.FroxelLightCountSRV = mFroxelizer.GetFroxelLightCountsSRV();
+			mMainPassConstants.FroxelLightIndicesSRV = light_index_buffer->GetSRV();
+			mMainPassConstants.FroxelLightCountSRV = froxel_light_counts->GetSRV();
 			context->SetRootCBV(ResourceBinding::PerPass, mMainPassConstants);
 
 			mMainView.BindViewConstants(*context);

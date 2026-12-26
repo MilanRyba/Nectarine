@@ -105,7 +105,7 @@ LightParams GetLightParams(Light inLight)
     light.L = normalize(pos_to_light);
     light.Attenuation = GetDistanceAttenuation(pos_to_light, inLight.Range);
     light.WorldPosition = inLight.Position;
-    light.Direction = light.Direction;
+    light.Direction = inLight.Direction;
     light.NoL = saturate(dot(Shading.Normal, light.L));
     
     // if (inLight.Type == SPOT_LIGHT)
@@ -143,9 +143,6 @@ void EvaluatePunctualLights(const SurfaceParams inSurface, inout float3 outColor
     uint num_lights;
     if (cPass.EnableClusteredForward)
     {
-        // outColor = IdToColor(Shading.FroxelIdx);
-        // return;
-        
         StructuredBuffer<uint> FroxelLightCount = ResourceDescriptorHeap[cPass.FroxelLightCountSRV];
         num_lights = FroxelLightCount[Shading.FroxelIdx];
     

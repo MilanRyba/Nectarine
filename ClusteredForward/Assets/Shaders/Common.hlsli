@@ -58,12 +58,12 @@ float3 TexelToUV(uint3 inTexel, float3 inTexelSize)
     return ((float3) inTexel + 0.5f) * inTexelSize;
 }
 
-float Flatten2D(uint2 inCoords, uint inDimensionsX)
+uint Flatten2D(uint2 inCoords, uint inDimensionsX)
 {
     return inCoords.x + inCoords.y * inDimensionsX.x;
 }
 
-float Flatten3D(uint3 inCoords, uint2 inDimensionsXY)
+uint Flatten3D(uint3 inCoords, uint2 inDimensionsXY)
 {
     return inCoords.x + (inCoords.y * inDimensionsXY.x) + (inCoords.z * inDimensionsXY.x * inDimensionsXY.y);
 }

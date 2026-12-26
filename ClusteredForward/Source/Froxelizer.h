@@ -26,8 +26,10 @@ public:
 
 	void AssignLightsToFroxels(CommandContext& inContext, const FrameContext& inFrameContext);
 
-	uint32_t GetLightIndexBufferSRV() const { return mLightIndexBuffer->GetSRV(); }
-	uint32_t GetFroxelLightCountsSRV() const { return mFroxelLightCounts->GetSRV(); }
+	void DrawUI();
+
+	Buffer* GetLightIndexBuffer() const { return mLightIndexBuffer; }
+	Buffer* GetFroxelLightCounts() const { return mFroxelLightCounts; }
 
 	Uint2 GetFroxelScreenSize() const { return Uint2(mFroxelScreenSize, mFroxelScreenSize); }
 	Uint3 GetFroxelGridDim() const { return mFroxelGridDim; }
@@ -38,8 +40,8 @@ private:
 	RootSignature* mCommonRootSignature = nullptr;
 	const RenderView* mView;
 
-	uint32_t mFroxelScreenSize = 64; ///< Screen block size in pixels of a single froxel.
-	uint32_t mNumFroxelsZ = 32;      ///< Number of froxels along the Z axis.
+	int mFroxelScreenSize = 64; ///< Screen block size in pixels of a single froxel.
+	int mNumFroxelsZ = 32;      ///< Number of froxels along the Z axis.
 
 	const uint32_t cMaxFroxelLightCount = 64; ///< Maximum number of lights that will be assigned to a froxel.
 	                                          ///< (Must match MAX_FROXEL_LIGHT_COUNT in shader)
