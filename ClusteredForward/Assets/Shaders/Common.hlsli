@@ -159,4 +159,17 @@ float4 ScreenToView(float4 inScreenCoords, float2 inScreenDimensionsInv, float4x
     return ClipToView(float4(float2(uv.x, 1.0 - uv.y) * 2.0 - 1.0, inScreenCoords.z, inScreenCoords.w), inProjectionInv);
 }
 
+float3 IdToColor(uint inId)
+{
+    uint hash = inId;
+
+    hash ^= hash >> 16;
+    hash *= 0x7feb352d;
+    hash ^= hash >> 15;
+    hash *= 0x846ca68b;
+    hash ^= hash >> 16;
+
+    return float3((hash & 0xFF), ((hash >> 8) & 0xFF), ((hash >> 16) & 0xFF)) / 255.0;
+}
+
 #endif // __COMMON_HLSLI__

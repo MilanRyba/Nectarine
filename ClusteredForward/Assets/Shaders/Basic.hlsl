@@ -18,6 +18,7 @@ struct PassConstants
     uint FroxelLightIndicesSRV;
     uint EnableNormalMaps;
     uint EnableFroxelViz;
+    uint EnableClusteredForward;
 };
 ConstantBuffer<PassConstants> cPass : register(b1);
 
@@ -169,10 +170,10 @@ float4 PSMain(PixelShaderInputs inPSI) : SV_Target
     float3 T = inPSI.Tangent.xyz * inPSI.Tangent.w;
     float3 B = cross(Shading.GeometricNormal, T);
     float3x3 TBN = float3x3(T, B, Shading.GeometricNormal);
-    if (cPass.EnableNormalMaps)
-        Shading.Normal = normalize(mul(material_inputs.Normal, TBN));
-    else
-        Shading.Normal = Shading.GeometricNormal;
+    Shading.Normal = normalize(mul(material_inputs.Normal, TBN));
+    // if (cPass.EnableNormalMaps)
+    // else
+    //     Shading.Normal = Shading.GeometricNormal;
         
     Shading.NoV = ClampNoV(dot(Shading.Normal, Shading.View));
     Shading.Reflected = reflect(-Shading.View, Shading.Normal);

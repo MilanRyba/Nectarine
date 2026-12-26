@@ -132,6 +132,11 @@ static void UploadMesh(Device* inDevice, const MeshData& inMeshData, Mesh& outMe
             data_offset = Math::AlignUp(data_offset + inSize, BufferAlignment);
         };
 
+    DirectX::BoundingBox bounds;
+    bounds.CreateFromPoints(bounds, inMeshData.PositionsStream.size(), (DirectX::XMFLOAT3*)inMeshData.PositionsStream.data(), sizeof(Vector3));
+
+    outMesh.AABox = bounds;
+
     {
         outMesh.PositionsStream = VertexBufferView(geometry_buffer->GetGPUAddress() + data_offset,
             (uint32_t)inMeshData.PositionsStream.size(), sizeof(VertexPositionStream), (uint32_t)data_offset);
@@ -372,6 +377,9 @@ void MeshLoader::LoadGltf(const char* inFilePath)
 
                 // Need to invert along the z axis otherwise gltf models have front faces culled
                 instance.LocalToWorld = local_to_world * Matrix::CreateScale(1.0f, 1.0f, -1.0f);
+
+                Mesh& mesh = mWorld.Meshes[instance.MeshIdx];
+                mesh.AABox.Transform(mesh.AABox, instance.LocalToWorld);
             }
         }
     }

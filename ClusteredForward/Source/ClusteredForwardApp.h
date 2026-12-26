@@ -19,6 +19,22 @@
 #include "GraphicsCommon.h"
 #include "Froxelizer.h"
 
+struct ClusteredForwardSettings
+{
+	static const uint32_t cMaxLightCount = 1024; ///< The maximum number of lights that can be in a scene
+
+	uint32_t NumPointLights = 1024;
+
+	// World-space position bounds
+	DirectX::BoundingBox Bounds;
+
+	float MinRange = 2.9f;
+	float MaxRange = 3.1f;
+
+	// Reproducible random generation
+	uint32_t RandomSeed = 12345;
+};
+
 struct PassConstants
 {
 	Uint3 FroxelGridDim; // Dimensions of the froxel grid
@@ -29,6 +45,7 @@ struct PassConstants
 	uint32_t FroxelLightIndicesSRV;
 	uint32_t EnableNormalMaps = true;
 	uint32_t EnableFroxelViz = false;
+	uint32_t EnableClusteredForward = true;
 };
 
 class ClusteredForwardApp : public Application
@@ -54,6 +71,9 @@ private:
 	void UploadViewsAndFrameContext(CommandContext& inContext);
 
 	Vector3 GetSunDirection() const;
+
+	void GeneratePointLights();
+	void DrawGenerateLightsSettings();
 
 	RenderView mMainView;
 	FreeFlightManipulator* mFreeFlightMan;
@@ -82,6 +102,7 @@ private:
 	Ref<PipelineState> mPSOComposite;
 	Ref<Texture> mCompositeTarget;
 
+	ClusteredForwardSettings mSettings;
 	PassConstants mMainPassConstants;
 
 	float mSunAzimuth = 45.0f;

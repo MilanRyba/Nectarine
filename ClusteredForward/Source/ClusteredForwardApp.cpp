@@ -10,6 +10,7 @@
 
 #include <imgui.h>
 #include "Mesh/MeshLoader.h"
+#include <random>
 
 ClusteredForwardApp::ClusteredForwardApp()
 {
@@ -30,7 +31,7 @@ void ClusteredForwardApp::Initialize()
 	float aspect = (float)width / height;
 
 	{
-		mMainView.Camera.SetProjection(45, aspect, 0.1f, 100.0f);
+		mMainView.Camera.SetProjection(45, aspect, 0.1f, 69.0f);
 
 		ManipulatorSettings man;
 		man.Position = Vector3(7.5f, 2.0f, 0.0f);
@@ -47,6 +48,13 @@ void ClusteredForwardApp::Initialize()
 	{
 		MeshLoader loader(mDevice, mWorld);
 		loader.Load("Assets/Models/Sponza/Sponza.gltf");
+
+		mSettings.Bounds = mWorld.Meshes[0].AABox;
+		for (uint32_t i = 1; i < mWorld.Meshes.size(); i++)
+		{
+			const DirectX::BoundingBox& bounds = mWorld.Meshes[i].AABox;
+			DirectX::BoundingBox::CreateMerged(mSettings.Bounds, mSettings.Bounds, bounds);
+		}
 	}
 
 	{
@@ -54,168 +62,6 @@ void ClusteredForwardApp::Initialize()
 		mWorld.Sunlight.Direction.Normalize();
 		mWorld.Sunlight.Color = Colors::Lavender;
 		mWorld.Sunlight.Intensity = 0.75f;
-
-		// {
-		// 	Light& light = mWorld.Lights.emplace_back();
-		// 	light.Type = LightType::Point;
-		// 	light.Color = Colors::GhostWhite;
-		// 	light.Intensity = 13.0f;
-		// 	light.Position = Vector3(0, 8, 0);
-		// 	light.Range = 15.0f;
-		// }
-		
-		float range = 5.8f;
-		float intensity = 12.0f;
-		{
-			Light& light = mWorld.Lights.emplace_back();
-			light.Type = LightType::Point;
-			light.Color = Colors::FloralWhite;
-			light.Intensity = intensity;
-			light.Position = Vector3(-6.5, 2, 0);
-			light.Range = range;
-		}
-		{
-			Light& light = mWorld.Lights.emplace_back();
-			light.Type = LightType::Point;
-			light.Color = Colors::FloralWhite;
-			light.Intensity = intensity;
-			light.Position = Vector3(-6.5, 2, 0);
-			light.Range = range;
-		}
-		{
-			Light& light = mWorld.Lights.emplace_back();
-			light.Type = LightType::Point;
-			light.Color = Colors::FloralWhite;
-			light.Intensity = intensity;
-			light.Position = Vector3(-6.5, 2, 0);
-			light.Range = range;
-		}
-
-
-
-		
-		{
-			Light& light = mWorld.Lights.emplace_back();
-			light.Type = LightType::Point;
-			light.Color = Colors::FloralWhite;
-			light.Intensity = intensity;
-			light.Position = Vector3(0, 2, 0);
-			light.Range = range;
-		}
-		{
-			Light& light = mWorld.Lights.emplace_back();
-			light.Type = LightType::Point;
-			light.Color = Colors::FloralWhite;
-			light.Intensity = intensity;
-			light.Position = Vector3(0, 2, 0);
-			light.Range = range;
-		}
-		{
-			Light& light = mWorld.Lights.emplace_back();
-			light.Type = LightType::Point;
-			light.Color = Colors::FloralWhite;
-			light.Intensity = intensity;
-			light.Position = Vector3(0, 2, 0);
-			light.Range = range;
-		}
-		{
-			Light& light = mWorld.Lights.emplace_back();
-			light.Type = LightType::Point;
-			light.Color = Colors::FloralWhite;
-			light.Intensity = intensity;
-			light.Position = Vector3(0, 2, 0);
-			light.Range = range;
-		}
-		{
-			Light& light = mWorld.Lights.emplace_back();
-			light.Type = LightType::Point;
-			light.Color = Colors::FloralWhite;
-			light.Intensity = intensity;
-			light.Position = Vector3(0, 2, 0);
-			light.Range = range;
-		}
-		{
-			Light& light = mWorld.Lights.emplace_back();
-			light.Type = LightType::Point;
-			light.Color = Colors::FloralWhite;
-			light.Intensity = intensity;
-			light.Position = Vector3(0, 2, 0);
-			light.Range = range;
-		}
-		{
-			Light& light = mWorld.Lights.emplace_back();
-			light.Type = LightType::Point;
-			light.Color = Colors::FloralWhite;
-			light.Intensity = intensity;
-			light.Position = Vector3(0, 2, 0);
-			light.Range = range;
-		}
-		{
-			Light& light = mWorld.Lights.emplace_back();
-			light.Type = LightType::Point;
-			light.Color = Colors::FloralWhite;
-			light.Intensity = intensity;
-			light.Position = Vector3(0, 2, 0);
-			light.Range = range;
-		}
-		{
-			Light& light = mWorld.Lights.emplace_back();
-			light.Type = LightType::Point;
-			light.Color = Colors::FloralWhite;
-			light.Intensity = intensity;
-			light.Position = Vector3(0, 2, 0);
-			light.Range = range;
-		}
-		{
-			Light& light = mWorld.Lights.emplace_back();
-			light.Type = LightType::Point;
-			light.Color = Colors::FloralWhite;
-			light.Intensity = intensity;
-			light.Position = Vector3(0, 2, 0);
-			light.Range = range;
-		}
-
-		
-		{
-			Light& light = mWorld.Lights.emplace_back();
-			light.Type = LightType::Point;
-			light.Color = Colors::FloralWhite;
-			light.Intensity = intensity;
-			light.Position = Vector3(6.5, 2, 0);
-			light.Range = range;
-		}
-		{
-			Light& light = mWorld.Lights.emplace_back();
-			light.Type = LightType::Point;
-			light.Color = Colors::FloralWhite;
-			light.Intensity = intensity;
-			light.Position = Vector3(6.5, 2, 0);
-			light.Range = range;
-		}
-		{
-			Light& light = mWorld.Lights.emplace_back();
-			light.Type = LightType::Point;
-			light.Color = Colors::FloralWhite;
-			light.Intensity = intensity;
-			light.Position = Vector3(6.5, 2, 0);
-			light.Range = range;
-		}
-		{
-			Light& light = mWorld.Lights.emplace_back();
-			light.Type = LightType::Point;
-			light.Color = Colors::FloralWhite;
-			light.Intensity = intensity;
-			light.Position = Vector3(6.5, 2, 0);
-			light.Range = range;
-		}
-		{
-			Light& light = mWorld.Lights.emplace_back();
-			light.Type = LightType::Point;
-			light.Color = Colors::FloralWhite;
-			light.Intensity = intensity;
-			light.Position = Vector3(6.5, 2, 0);
-			light.Range = range;
-		}
 	}
 
 	// Create root signature
@@ -316,14 +162,16 @@ void ClusteredForwardApp::Update()
 		ImGui::Checkbox("Use Mesh Shaders", (bool*)(&mUseMeshShaders));
 		ImGui::EndDisabled();
 		ImGui::Checkbox("Enable Normal Maps", (bool*)(&mMainPassConstants.EnableNormalMaps));
-		ImGui::Checkbox("Enable Froxel Visualization", (bool*)(&mMainPassConstants.EnableFroxelViz));
+		ImGui::SliderInt("Light Complex Color", (int*)&mMainPassConstants.EnableNormalMaps, 0, 16);
+		ImGui::Checkbox("Froxel Visualization", (bool*)(&mMainPassConstants.EnableFroxelViz));
+		ImGui::Checkbox("Clustered Forward", (bool*)(&mMainPassConstants.EnableClusteredForward));
 
 		ImGui::Checkbox("Fast SRGB", &mFastSRGB);
 		ImGui::SliderFloat("Exposure", &mExposure, 0.0f, 7.0f);
 	}
-	if (ImGui::CollapsingHeader("Shading"))
-	{
-	}
+
+	DrawGenerateLightsSettings();
+
 	if (ImGui::CollapsingHeader("Atmosphere"))
 	{
 		ImGui::SliderFloat("Sun Azimuth", &mSunAzimuth, 0.0f, 360.0f);
@@ -494,7 +342,7 @@ void ClusteredForwardApp::UploadWorldData(CommandContext& inContext)
 			if (inNumElements == 0)
 				return;
 
-			if (inTarget == nullptr)
+			if (inTarget == nullptr || inTarget->GetNumElements() != inNumElements)
 			{
 				BufferSettings settings = BufferSettings::CreateStructured(inNumElements, inStride, EBufferFlags::ShaderResource);
 				inTarget = mDevice->CreateBuffer(settings, inName);
@@ -630,6 +478,81 @@ Vector3 ClusteredForwardApp::GetSunDirection() const
 {
 	using namespace DirectX;
 	return Math::SphericalToCartesian(XMConvertToRadians(mSunAzimuth), XMConvertToRadians(mSunElevation));
+}
+
+void ClusteredForwardApp::GeneratePointLights()
+{
+	std::mt19937 rng(mSettings.RandomSeed);
+
+	auto RandomFloat = [&](float inMin, float inMax)
+		{
+			return std::uniform_real_distribution<float>(inMin, inMax)(rng);
+		};
+
+	auto RandomVector3 = [&](const Vector3& inMin, const Vector3& inMax)
+		{
+			return Vector3(RandomFloat(inMin.x, inMax.x), RandomFloat(inMin.y, inMax.y), RandomFloat(inMin.z, inMax.z));
+		};
+
+	mWorld.Lights.clear();
+
+	const Vector3 PositionMin = mSettings.Bounds.Center - mSettings.Bounds.Extents;
+	const Vector3 PositionMax = mSettings.Bounds.Center + mSettings.Bounds.Extents;
+
+	for (uint32_t i = 0; i < mSettings.NumPointLights; ++i)
+	{
+		Light& light = mWorld.Lights.emplace_back();
+
+		light.Type = LightType::Point;
+		light.Position = RandomVector3(PositionMin, PositionMax);
+		light.Color = DirectX::XMColorHSVToRGB(Vector3(RandomFloat(0.0f, 360.0f), RandomFloat(0.0f, 1.0f), 1.0f));
+		light.Intensity = 1.5f;
+		light.Range = RandomFloat(mSettings.MinRange, mSettings.MaxRange);
+	}
+}
+
+void ClusteredForwardApp::DrawGenerateLightsSettings()
+{
+	if (ImGui::CollapsingHeader("Light Generator"))
+	{
+		ImGui::Indent();
+
+		int num_point_lights = static_cast<int>(mSettings.NumPointLights);
+
+		if (ImGui::SliderInt("Num Point Lights", &num_point_lights, 0, mSettings.cMaxLightCount))
+		{
+			mSettings.NumPointLights = static_cast<uint32_t>(num_point_lights);
+		}
+
+		ImGui::DragFloat3("Center", &mSettings.Bounds.Center.x, 0.1f);
+		ImGui::DragFloat3("Extents", &mSettings.Bounds.Extents.x, 0.1f);
+
+		if (ImGui::DragFloat("Min Range", &mSettings.MinRange, 0.01f, 0.0f, FLT_MAX))
+		{
+			mSettings.MaxRange = std::max(mSettings.MinRange, mSettings.MaxRange);
+		}
+		if (ImGui::DragFloat("Max Range", &mSettings.MaxRange, 0.01f, 0.0f, FLT_MAX))
+		{
+			mSettings.MinRange = std::min(mSettings.MinRange, mSettings.MaxRange);
+		}
+		if (ImGui::Button("Normalize Light Ranges"))
+		{
+			Vector3 side_lengths = mSettings.Bounds.Extents * 2.0f;
+			float volume = side_lengths.x * side_lengths.y * side_lengths.z;
+			mSettings.MaxRange = powf(volume / mSettings.NumPointLights, 1.0f / 3.0f);
+			mSettings.MinRange = mSettings.MaxRange - (mSettings.MaxRange * 0.1f);
+		}
+
+		// Random seed.
+		ImGui::InputInt("Random Seed", (int*)&mSettings.RandomSeed);
+
+		if (ImGui::Button("Generate Lights"))
+		{
+			GeneratePointLights();
+		}
+
+		ImGui::Unindent();
+	}
 }
 
 ENTRY_POINT(ClusteredForwardApp)
