@@ -210,6 +210,8 @@ void CommandContext::CopyBuffer(const Buffer* inDestination, uint64_t inDestinat
 	NCR_ASSERT(inDestination && inDestination->GetResource());
 	NCR_ASSERT(inSource && inSource->GetResource());
 
+	FlushBarriers();
+
 	mCommandList->CopyBufferRegion(inDestination->GetResource(), inDestinationOffset, inSource->GetResource(), inSourceOffset, inSize);
 }
 
@@ -279,7 +281,7 @@ void CommandContext::ClearBufferUint(const Buffer* inBuffer, const Uint4& inValu
 
 	FlushBarriers();
 
-	mCommandList->ClearUnorderedAccessViewUint(descriptor.GPUHandle, descriptor.CPUHandle, inBuffer->GetResource(), &inValues.x, 0, nullptr);
+	mCommandList->ClearUnorderedAccessViewUint(descriptor.GPUHandle, descriptor.CPUOnlyHandle, inBuffer->GetResource(), &inValues.x, 0, nullptr);
 }
 
 void CommandContext::SetDefaultViewportAndScissor(uint32_t inWidth, uint32_t inHeight)

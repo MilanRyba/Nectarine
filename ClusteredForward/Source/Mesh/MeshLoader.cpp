@@ -262,9 +262,9 @@ void MeshLoader::LoadGltf(const char* inFilePath)
             {
                 switch (inMode)
                 {
-                case cgltf_alpha_mode_opaque: MaterialAlphaMode::Opaque; break;
-                case cgltf_alpha_mode_mask: MaterialAlphaMode::Masked; break;
-                case cgltf_alpha_mode_blend: MaterialAlphaMode::Blend; break;
+                case cgltf_alpha_mode_opaque: return MaterialAlphaMode::Opaque;
+                case cgltf_alpha_mode_mask: return MaterialAlphaMode::Masked;
+                case cgltf_alpha_mode_blend: return MaterialAlphaMode::Blend;
                 }
                 return MaterialAlphaMode::Opaque;
             };
