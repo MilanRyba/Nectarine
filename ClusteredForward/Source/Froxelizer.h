@@ -41,7 +41,7 @@ private:
 	int mFroxelScreenSize = 64; ///< Screen block size in pixels of a single froxel.
 	int mNumFroxelsZ = 32;      ///< Number of froxels along the Z axis.
 
-	const uint32_t cAverageNumLightsPerFroxel = 64; ///< An estimate of the average number of intersecting lights per froxel's AABB.
+	const uint32_t cAverageNumLightsPerFroxel = 32; ///< An estimate of the average number of intersecting lights per froxel's AABB.
 
 	Uint3 mFroxelGridDim = {};
 	uint32_t mNumFroxels = 0;

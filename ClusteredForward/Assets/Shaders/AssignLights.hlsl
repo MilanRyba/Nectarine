@@ -89,6 +89,8 @@ void AssignLightsCS(ComputeShaderInput In)
         FroxelRecords[froxel_idx] = record;
     }
     
+    GroupMemoryBarrierWithGroupSync();
+    
     // Store visible light indices into a global light index buffer
     for (uint j = In.GroupIndex; j < visible_light_count; j += THREAD_GROUP_SIZE)
     {

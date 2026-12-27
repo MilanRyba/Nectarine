@@ -107,7 +107,7 @@ private:
 
 	float mSunAzimuth = 45.0f;
 	float mSunElevation = 45.0f;
-	float mExposure = 1.69f;
+	float mExposure = 2.0f;
 	bool mFastSRGB = false;
 	bool mUseMeshShaders = true;
 };
