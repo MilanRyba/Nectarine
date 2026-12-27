@@ -35,7 +35,6 @@ struct SurfaceParams
     float3 F0;
     float PerceptualRoughness;
     float Roughness;
-    // float3 EnergyCompensation;
 };
 
 struct LightParams
@@ -138,18 +137,24 @@ float3 GetLightComplexityColor(float lightCount)
     return lerp(colors[index], colors[index + 1], blend);
 }
 
+struct FroxelRecord
+{
+    uint Offset;
+    uint NumLights;
+};
+
 void EvaluatePunctualLights(const SurfaceParams inSurface, inout float3 outColor)
 {
     uint num_lights;
     if (cPass.EnableClusteredForward)
     {
-        StructuredBuffer<uint> FroxelLightCount = ResourceDescriptorHeap[cPass.FroxelLightCountSRV];
-        num_lights = FroxelLightCount[Shading.FroxelIdx];
+        StructuredBuffer<FroxelRecord> FroxelRecords = ResourceDescriptorHeap[cPass.FroxelRecordsSRV];
+        FroxelRecord record = FroxelRecords[Shading.FroxelIdx];
+        num_lights = record.NumLights;
     
-        uint froxel_offset = Shading.FroxelIdx * 64; // 64 is the maximum number of lights per froxel
         StructuredBuffer<uint> FroxelLightIndices = ResourceDescriptorHeap[cPass.FroxelLightIndicesSRV];
     
-        for (uint i = froxel_offset; i < froxel_offset + num_lights; i++)
+        for (uint i = record.Offset; i < record.Offset + record.NumLights; i++)
         {
             uint light_idx = FroxelLightIndices[i];
             LightParams light = GetLightParams(GetLight(light_idx));

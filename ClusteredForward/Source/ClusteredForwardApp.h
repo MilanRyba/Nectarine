@@ -38,7 +38,7 @@ struct ClusteredForwardSettings
 struct PassConstants
 {
 	Uint3 FroxelGridDim; // Dimensions of the froxel grid
-	uint32_t FroxelLightCountSRV;
+	uint32_t FroxelRecordsSRV;
 	Uint2 FroxelSize; // Size in pixels of a froxel in screen space
 	Vector2 FroxelGridParams; // X = scale, Y = bias for calculating the a slice from depth. See Froxelizer.
 

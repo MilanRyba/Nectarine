@@ -100,8 +100,8 @@ public:
 	void ClearTextureFloat(const Texture* inTexture, const Vector4& inValues = Vector4::Zero);
 	void ClearRenderTarget(D3D12_CPU_DESCRIPTOR_HANDLE inRTV, Color inColor);
 	void ClearDepthStencil(D3D12_CPU_DESCRIPTOR_HANDLE inDSV, float inDepth, uint8_t inStencil);
+	void ClearBufferUint(const Buffer* inBuffer, const Uint4& inValues = Uint4(0u));
 
-	void SetRenderTargets(D3D12_CPU_DESCRIPTOR_HANDLE inRTV, D3D12_CPU_DESCRIPTOR_HANDLE inDSV);
 	void SetDefaultViewportAndScissor(uint32_t inWidth, uint32_t inHeight);
 	void SetViewport(const D3D12_VIEWPORT& inViewport);
 	void SetScissorRect(const D3D12_RECT& inRect);

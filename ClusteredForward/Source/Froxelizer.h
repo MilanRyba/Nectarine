@@ -20,8 +20,6 @@ public:
 	/// These AABB's are defined in view space so they only need to be recomputed 
 	/// when the size of the froxel grid or the screen dimensions change.
 	/// @param inContext Context for recording commands.
-	/// @param inView The render view that was used in the last call to UploadViewConstants().
-	/// TODO: What if we want to use a different render view...
 	void FroxelizeFrustum(CommandContext& inContext, const FrameContext& inFrameContext);
 
 	void AssignLightsToFroxels(CommandContext& inContext, const FrameContext& inFrameContext);
@@ -29,7 +27,7 @@ public:
 	void DrawUI();
 
 	Buffer* GetLightIndexBuffer() const { return mLightIndexBuffer; }
-	Buffer* GetFroxelLightCounts() const { return mFroxelLightCounts; }
+	Buffer* GetFroxelRecords() const { return mFroxelRecords; }
 
 	Uint2 GetFroxelScreenSize() const { return Uint2(mFroxelScreenSize, mFroxelScreenSize); }
 	Uint3 GetFroxelGridDim() const { return mFroxelGridDim; }
@@ -43,8 +41,7 @@ private:
 	int mFroxelScreenSize = 64; ///< Screen block size in pixels of a single froxel.
 	int mNumFroxelsZ = 32;      ///< Number of froxels along the Z axis.
 
-	const uint32_t cMaxFroxelLightCount = 64; ///< Maximum number of lights that will be assigned to a froxel.
-	                                          ///< (Must match MAX_FROXEL_LIGHT_COUNT in shader)
+	const uint32_t cAverageNumLightsPerFroxel = 64; ///< An estimate of the average number of intersecting lights per froxel's AABB.
 
 	Uint3 mFroxelGridDim = {};
 	uint32_t mNumFroxels = 0;
@@ -52,8 +49,14 @@ private:
 	Ref<PipelineState> mPSOFroxelizeFrustum;
 	Ref<Buffer> mFroxelAABBs;
 
+	struct FroxelRecord
+	{
+		uint32_t Offset;
+		uint32_t NumLights;
+	};
+
 	Ref<PipelineState> mPSOAssignLights;
 	Ref<Buffer> mLightIndexBuffer; ///< Contains indices of visible lights for each froxel.
-	                               ///< There are cMaxFroxelLightCount indices reserved for each froxel.
-	Ref<Buffer> mFroxelLightCounts; ///< Stores the number of visible lights in each froxel.
+	Ref<Buffer> mFroxelRecords; //< Stores the number of visible lights in each froxel.
+	Ref<Buffer> mLightListIndexCounter;
 };

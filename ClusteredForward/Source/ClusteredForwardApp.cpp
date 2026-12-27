@@ -26,12 +26,8 @@ void ClusteredForwardApp::Initialize()
 
 	using namespace DirectX;
 
-	int width = mWindow.GetWidth();
-	int height = mWindow.GetHeight();
-	float aspect = (float)width / height;
-
 	{
-		mMainView.Camera.SetProjection(45, aspect, 0.1f, 69.0f);
+		mMainView.Camera.SetProjection(45, (float)mWindow.GetWidth() / mWindow.GetHeight(), 0.1f, 69.0f);
 
 		ManipulatorSettings man;
 		man.Position = Vector3(7.5f, 2.0f, 0.0f);
@@ -61,7 +57,7 @@ void ClusteredForwardApp::Initialize()
 		mWorld.Sunlight.Direction = GetSunDirection();
 		mWorld.Sunlight.Direction.Normalize();
 		mWorld.Sunlight.Color = Colors::Lavender;
-		mWorld.Sunlight.Intensity = 0.75f;
+		mWorld.Sunlight.Intensity = 1.2f;
 	}
 
 	// Create root signature
@@ -116,20 +112,6 @@ void ClusteredForwardApp::Update()
 
 	if (ImGui::BeginMainMenuBar())
 	{
-		if (ImGui::BeginMenu("File"))
-		{
-			if (ImGui::MenuItem("Profiler", "Ctrl+P")) {}
-			ImGui::EndMenu();
-		}
-		if (ImGui::BeginMenu("Edit"))
-		{
-			if (ImGui::MenuItem("Undo", "Ctrl+Z")) {}
-			if (ImGui::MenuItem("Redo", "Ctrl+Y", false, false)) {} // Disabled item
-			ImGui::Separator();
-			if (ImGui::MenuItem("Cut", "Ctrl+X")) {}
-			ImGui::EndMenu();
-		}
-
 		if (ImGui::BeginMenu("Camera"))
 		{
 			ImGui::MenuItem("Camera Settings", nullptr, &sShowCameraSettings);
@@ -209,9 +191,8 @@ void ClusteredForwardApp::Render()
 			UploadViewsAndFrameContext(*context);
 		}
 
-		// This should only be done when we resize the screen (or other parameters change like the near plane).
-		// However for simplicity and benchmarking we do it always.
-		// TODO: Do not do this every frame.
+		// This should only be done when we resize the screen (or other parameters change, e.g. the near plane).
+		// However for simplicity and benchmarking, we do it always.
 		mFroxelizer.FroxelizeFrustum(*context, mFrameContext);
 
 		mFroxelizer.AssignLightsToFroxels(*context, mFrameContext);
@@ -224,9 +205,9 @@ void ClusteredForwardApp::Render()
 			context->AddBarrier(mRenderTarget, D3D12_RESOURCE_STATE_RENDER_TARGET);
 
 			Buffer* light_index_buffer = mFroxelizer.GetLightIndexBuffer();
-			Buffer* froxel_light_counts = mFroxelizer.GetFroxelLightCounts();
+			Buffer* froxel_records = mFroxelizer.GetFroxelRecords();
 			context->AddBarrier(light_index_buffer, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-			context->AddBarrier(froxel_light_counts, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+			context->AddBarrier(froxel_records, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
 			RenderPassSettings render_pass(mRenderTarget, ERenderPassColorFlags::Clear, mDepthBuffer, ERenderPassDepthFlags::ClearDepth);
 			context->BeginRenderPass(render_pass);
@@ -239,7 +220,7 @@ void ClusteredForwardApp::Render()
 			mMainPassConstants.FroxelSize = mFroxelizer.GetFroxelScreenSize();
 			mMainPassConstants.FroxelGridParams = mFroxelizer.GetFroxelGridParams();
 			mMainPassConstants.FroxelLightIndicesSRV = light_index_buffer->GetSRV();
-			mMainPassConstants.FroxelLightCountSRV = froxel_light_counts->GetSRV();
+			mMainPassConstants.FroxelRecordsSRV = froxel_records->GetSRV();
 			context->SetRootCBV(ResourceBinding::PerPass, mMainPassConstants);
 
 			mMainView.BindViewConstants(*context);

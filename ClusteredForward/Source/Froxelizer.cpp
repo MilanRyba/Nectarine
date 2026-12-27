@@ -46,11 +46,14 @@ void Froxelizer::Update()
 	settings = BufferSettings::CreateStructured(mNumFroxels, sizeof(Vector4) * 2, EBufferFlags::ShaderResource | EBufferFlags::UnorderedAccess);
 	mFroxelAABBs = mDevice->CreateBuffer(settings, "Froxel AABBs");
 
-	settings = BufferSettings::CreateStructured(mNumFroxels * cMaxFroxelLightCount, sizeof(uint32_t), EBufferFlags::ShaderResource | EBufferFlags::UnorderedAccess);
+	settings = BufferSettings::CreateStructured(mNumFroxels * cAverageNumLightsPerFroxel, sizeof(uint32_t), EBufferFlags::ShaderResource | EBufferFlags::UnorderedAccess);
 	mLightIndexBuffer = mDevice->CreateBuffer(settings, "Light Index Buffer");
 
-	settings = BufferSettings::CreateStructured(mNumFroxels, sizeof(uint32_t), EBufferFlags::ShaderResource | EBufferFlags::UnorderedAccess);
-	mFroxelLightCounts = mDevice->CreateBuffer(settings, "Froxel Light Counts");
+	settings = BufferSettings::CreateStructured(mNumFroxels, sizeof(FroxelRecord), EBufferFlags::ShaderResource | EBufferFlags::UnorderedAccess);
+	mFroxelRecords = mDevice->CreateBuffer(settings, "Froxel Records");
+
+	settings = BufferSettings::CreateStructured(1, sizeof(uint32_t), EBufferFlags::UnorderedAccess);
+	mLightListIndexCounter = mDevice->CreateBuffer(settings, "Light List Index Counter");
 }
 
 void Froxelizer::FroxelizeFrustum(CommandContext& inContext, const FrameContext& inFrameContext)
@@ -85,22 +88,27 @@ void Froxelizer::AssignLightsToFroxels(CommandContext& inContext, const FrameCon
 
 	inContext.AddBarrier(mFroxelAABBs, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 	inContext.AddBarrier(mLightIndexBuffer, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-	inContext.AddBarrier(mFroxelLightCounts, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+	inContext.AddBarrier(mFroxelRecords, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+	inContext.AddBarrier(mLightListIndexCounter, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
 	inContext.SetPipelineState(mPSOAssignLights->Get());
 	inContext.SetComputeRootSignature(mCommonRootSignature);
+
+	inContext.ClearBufferUint(mLightListIndexCounter);
 
 	struct
 	{
 		Uint3 FroxelGridDim;
 		uint32_t FroxelAABBsSRV;
 		uint32_t LightIndicesUAV;
-		uint32_t FroxelLightCountsUAV;
+		uint32_t FroxelRecordsUAV;
+		uint32_t LightListIndexCounterUAV;
 	} params;
 	params.FroxelGridDim = mFroxelGridDim;
 	params.FroxelAABBsSRV = mFroxelAABBs->GetSRV();
 	params.LightIndicesUAV = mLightIndexBuffer->GetUAV();
-	params.FroxelLightCountsUAV = mFroxelLightCounts->GetUAV();
+	params.FroxelRecordsUAV = mFroxelRecords->GetUAV();
+	params.LightListIndexCounterUAV = mLightListIndexCounter->GetUAV();
 	inContext.SetRootCBV(ResourceBinding::PerInstance, params);
 
 	mView->BindViewConstants(inContext);
