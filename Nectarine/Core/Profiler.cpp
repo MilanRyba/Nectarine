@@ -129,17 +129,6 @@ void GPUProfiler::DrawUI()
 
 		ImGui::EndTable();
 	}
-
-	// ImGui::Checkbox("Pause Profiler", &mIsPaused);
-	// 
-	// ImGui::Text("GPU Timing");
-	// ImGui::Separator();
-	// 
-	// for (uint32_t i = 0; i < mNumEvents; i++)
-	// {
-	// 	const EventData& event = mEvents[i];
-	// 	ImGui::Text("%s: %.2f ms (%.2f ms max)", event.mName.c_str(), event.mHistory.GetAverage(), event.mHistory.GetMaximum());
-	// }
 	
 	ImGui::End();
 }

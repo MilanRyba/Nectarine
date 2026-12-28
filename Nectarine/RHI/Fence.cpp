@@ -64,5 +64,5 @@ void SyncPoint::Wait() const
 
 bool SyncPoint::IsComplete() const
 {
-	return mFence->IsComplete(mFenceValue);
+	return mFence && mFence->IsComplete(mFenceValue);
 }

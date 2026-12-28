@@ -3,6 +3,7 @@
 #include "Nectarine/Core/Reference.h"
 #include "Nectarine/RHI/RHI.h"
 #include "Nectarine/RHI/Buffer.h"
+#include "Nectarine/RHI/Fence.h"
 #include "Nectarine/Math/MathTypes.h"
 
 class CommandContext;
@@ -23,6 +24,8 @@ public:
 	void FroxelizeFrustum(CommandContext& inContext, const FrameContext& inFrameContext);
 
 	void AssignLightsToFroxels(CommandContext& inContext, const FrameContext& inFrameContext);
+
+	void ResolveReadback(const SyncPoint& inSyncPoint);
 
 	void DrawUI();
 
@@ -59,4 +62,28 @@ private:
 	Ref<Buffer> mLightIndexBuffer; ///< Contains indices of visible lights for each froxel.
 	Ref<Buffer> mFroxelRecords; //< Stores the number of visible lights in each froxel.
 	Ref<Buffer> mLightListIndexCounter;
+
+	static const int cFrameLatency = 2;
+
+	struct FroxelReadbackSlot
+	{
+		Ref<Buffer> ReadbackBuffer;
+		SyncPoint Sync;
+	};
+	FroxelReadbackSlot mReadbackSlots[cFrameLatency];
+	uint32_t mCurrentSlot = 0;
+	uint32_t mSlotToReadback = 0;
+
+	struct Statistics
+	{
+		std::vector<float> Histogram;
+		uint32_t TotalLightIndices = 0;
+		uint32_t TotalLightIndicesUsed = 0;
+		float AverageLightsPerFroxel = 0.0f;
+		uint32_t MaximumLightsPerFroxel = 0;
+		uint32_t NumEmptyFroxels = 0;
+	};
+	Statistics mStats;
+
+	int mNumHistogramBins = 64;
 };

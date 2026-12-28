@@ -70,7 +70,7 @@ void AssignLightsCS(ComputeShaderInput In)
     // Clamp the number of visible lights in case of overflow
     uint visible_light_count = min(gsVisibleLightCount, MAX_FROXEL_LIGHT_COUNT);
     
-    RWStructuredBuffer<uint> LightListIndexCounter = ResourceDescriptorHeap[cPass.LightListIndexCounterUAV];
+    RWByteAddressBuffer LightListIndexCounter = ResourceDescriptorHeap[cPass.LightListIndexCounterUAV];
     RWStructuredBuffer<FroxelRecord> FroxelRecords = ResourceDescriptorHeap[cPass.FroxelRecordsUAV];
     RWStructuredBuffer<uint> LightIndices = ResourceDescriptorHeap[cPass.LightIndicesUAV];
     
@@ -78,7 +78,7 @@ void AssignLightsCS(ComputeShaderInput In)
     {
         // LightListIndexCounter serves as a global counter where groups add their number of visible lights.
         // By reading the original value, a group gets the offset for writing their light indices into LightIndices buffer.
-        InterlockedAdd(LightListIndexCounter[0], visible_light_count, gsLightStartOffset);
+        LightListIndexCounter.InterlockedAdd(0, visible_light_count, gsLightStartOffset);
 
         // Store a froxel record for the current froxel.
         // Froxel records are used during the shading pass to read the correct light indices of a froxel 

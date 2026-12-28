@@ -93,7 +93,6 @@ void ClusteredForwardApp::Initialize()
 	}
 
 	mFroxelizer.Initialize(mDevice, mRootSignature, &mMainView);
-	mWindow.Maximize();
 }
 
 void ClusteredForwardApp::Shutdown()
@@ -294,7 +293,9 @@ void ClusteredForwardApp::Render()
 	}
 
 	// Submit the context on the appropriate queue
-	mDevice->SubmitContextWork(context);
+	SyncPoint sync = mDevice->SubmitContextWork(context);
+
+	mFroxelizer.ResolveReadback(sync);
 }
 
 void ClusteredForwardApp::AfterResize()
