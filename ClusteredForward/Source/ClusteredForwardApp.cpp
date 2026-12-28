@@ -295,7 +295,7 @@ void ClusteredForwardApp::Render()
 	// Submit the context on the appropriate queue
 	SyncPoint sync = mDevice->SubmitContextWork(context);
 
-	mFroxelizer.ResolveReadback(sync);
+	mFroxelizer.StashReadbackSync(sync);
 }
 
 void ClusteredForwardApp::AfterResize()
@@ -306,7 +306,7 @@ void ClusteredForwardApp::AfterResize()
 	mMainView.Resize(width, height);
 	CreateRenderTargets(width, height);
 
-	mFroxelizer.Update();
+	mFroxelizer.UpdateResources();
 }
 
 void ClusteredForwardApp::CreateRenderTargets(uint32_t inWidth, uint32_t inHeight)

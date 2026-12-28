@@ -9,6 +9,7 @@
 #include "Nectarine/RHI/RootSignature.h"
 
 #include "Nectarine/Core/Profiler.h"
+#include "Nectarine/Graphics/ImGuiHelper.h"
 #include "imgui.h"
 
 void Froxelizer::Initialize(Device* inDevice, RootSignature* inCommonRootSignature, const RenderView* inView)
@@ -27,10 +28,10 @@ void Froxelizer::Initialize(Device* inDevice, RootSignature* inCommonRootSignatu
 	settings.SetName("PSO Assign Lights To Froxels");
 	mPSOAssignLights = new PipelineState(mDevice, settings);
 
-	Update();
+	UpdateResources();
 }
 
-void Froxelizer::Update()
+void Froxelizer::UpdateResources()
 {
 	uint32_t froxel_gridX = Math::DivideAndRoundUp(mView->ViewportDimensions.x, mFroxelScreenSize);
 	uint32_t froxel_gridY = Math::DivideAndRoundUp(mView->ViewportDimensions.y, mFroxelScreenSize);
@@ -135,11 +136,81 @@ void Froxelizer::AssignLightsToFroxels(CommandContext& inContext, const FrameCon
 	}
 }
 
-void Froxelizer::ResolveReadback(const SyncPoint& inSyncPoint)
+void Froxelizer::StashReadbackSync(const SyncPoint& inSyncPoint)
 {
 	mReadbackSlots[mCurrentSlot % cFrameLatency].Sync = inSyncPoint;
 	mCurrentSlot++;
+}
 
+void Froxelizer::DrawUI()
+{
+	GatherStatistics();
+
+	if (ImGui::CollapsingHeader("Froxelizer", ImGuiTreeNodeFlags_DefaultOpen))
+	{
+		ImGui::Indent();
+
+		bool dirty = false;
+
+		dirty |= ImGui::SliderInt("Froxel Screen Size", &mFroxelScreenSize, 8, 64);
+		dirty |= ImGui::SliderInt("Num Froxels Z", &mNumFroxelsZ, 8, 64);
+
+		if (dirty)
+			UpdateResources();
+
+		ImGui::Checkbox("Gather Statistics", &mReadbackFroxelRecords);
+		ImGui::SameLine();
+		ImGuiHelper::HelpMarker(
+			"Enabling this setting reads back data from the GPU to calculate statistics about the light assignment pass.");
+
+		ImGui::SeparatorText("Statistics");
+		ImGui::Spacing();
+
+		// Buffer utilizations
+		float bufferUtilization = mStats.TotalLightIndices > 0
+			? 100.0f * static_cast<float>(mStats.TotalLightIndicesUsed) / static_cast<float>(mStats.TotalLightIndices) : 0.0f;
+
+		float emptyFroxelPercentage = mNumFroxels > 0
+			? 100.0f * static_cast<float>(mStats.EmptyFroxels) / static_cast<float>(mNumFroxels) : 0.0f;
+
+		// Light index buffer statistics
+		ImGui::SeparatorText("Light Index Buffer");
+
+		ImGui::Text("Used/Total: %u/%u", mStats.TotalLightIndicesUsed, mStats.TotalLightIndices);
+		ImGui::ProgressBar(bufferUtilization / 100.0f, ImVec2(-1.0f, 0.0f), nullptr);
+
+		ImGui::Spacing();
+
+		// Froxel statistics
+		ImGui::SeparatorText("Froxel Statistics");
+
+		ImGui::Text("Grid Dimensions: (%u, %u, %u)", mFroxelGridDim.x, mFroxelGridDim.y, mFroxelGridDim.z);
+		ImGui::Text("Total Froxels: %u", mNumFroxels);
+		ImGui::Text("Average Lights per Froxel: %.2f", mStats.AverageLightsPerFroxel);
+		ImGui::Text("Maximum Lights in a Froxel: %u", mStats.MaxLightsInFroxel);
+		ImGui::Text("Empty Froxels: %u (%.1f%%)", mStats.EmptyFroxels, emptyFroxelPercentage);
+
+		ImGui::PlotHistogram("Lights per froxel", mStats.Histogram.data(), mStats.Histogram.size(), 0, nullptr, 0.0f, FLT_MAX, ImVec2(0, 125));
+
+		ImGui::SliderInt("Histogram Bins", &mNumHistogramBins, 32, 256);
+
+		ImGui::Unindent();
+	}
+}
+
+Vector2 Froxelizer::GetFroxelGridParams() const
+{
+	const float Near = mView->Camera.GetNear();
+	const float Far = mView->Camera.GetFar();
+
+	Vector2 params;
+	params.x = (float)mNumFroxelsZ / log(Far / Near);
+	params.y = ((float)mNumFroxelsZ * log(Near)) / log(Far / Near);
+	return params;
+}
+
+void Froxelizer::GatherStatistics()
+{
 	while (mSlotToReadback < mCurrentSlot)
 	{
 		FroxelReadbackSlot& readback = mReadbackSlots[mSlotToReadback % cFrameLatency];
@@ -148,8 +219,7 @@ void Froxelizer::ResolveReadback(const SyncPoint& inSyncPoint)
 
 		const FroxelRecord* data = (const FroxelRecord*)readback.ReadbackBuffer->GetMappedData();
 
-		constexpr uint32_t MAX_LIGHTS_IN_SCENE = 1024;
-		std::array<uint32_t, MAX_LIGHTS_IN_SCENE + 1> histogram{};
+		std::array<uint32_t, cMaxLightsPerFroxel + 1> histogram{};
 
 		mStats.TotalLightIndicesUsed = 0;
 		mStats.MaxLightsInFroxel = 0;
@@ -161,7 +231,7 @@ void Froxelizer::ResolveReadback(const SyncPoint& inSyncPoint)
 			const uint32_t lightCount = record.NumLights;
 
 			// Protect against unexpected values.
-			if (lightCount > MAX_LIGHTS_IN_SCENE)
+			if (lightCount > cMaxLightsPerFroxel)
 				continue;
 
 			histogram[lightCount]++;
@@ -180,65 +250,4 @@ void Froxelizer::ResolveReadback(const SyncPoint& inSyncPoint)
 
 		mSlotToReadback++;
 	}
-}
-
-void Froxelizer::DrawUI()
-{
-	if (ImGui::CollapsingHeader("Froxelizer", ImGuiTreeNodeFlags_DefaultOpen))
-	{
-		bool dirty = false;
-
-		dirty |= ImGui::SliderInt("Froxel Screen Size", &mFroxelScreenSize, 8, 64);
-		dirty |= ImGui::SliderInt("Num Froxels Z", &mNumFroxelsZ, 8, 64);
-
-		if (dirty)
-			Update();
-
-		ImGui::Text("Grid Dimensions: (%u, %u, %u)", mFroxelGridDim.x, mFroxelGridDim.y, mFroxelGridDim.z);
-
-		ImGui::SeparatorText("Statistics");
-
-		// Buffer utilizations
-		float bufferUtilization = mStats.TotalLightIndices > 0
-			? 100.0f * static_cast<float>(mStats.TotalLightIndicesUsed) / static_cast<float>(mStats.TotalLightIndices) : 0.0f;
-
-		float emptyFroxelPercentage = mNumFroxels > 0
-			? 100.0f * static_cast<float>(mStats.EmptyFroxels) / static_cast<float>(mNumFroxels) : 0.0f;
-
-		ImGui::Spacing();
-		ImGui::Indent();
-
-		// Light index buffer statistics
-		ImGui::SeparatorText("Light Index Buffer");
-
-		ImGui::Text("Used/Total: %u/%u", mStats.TotalLightIndicesUsed, mStats.TotalLightIndices);
-		ImGui::ProgressBar(bufferUtilization / 100.0f, ImVec2(-1.0f, 0.0f), nullptr);
-
-		ImGui::Spacing();
-
-		// Froxel statistics
-		ImGui::SeparatorText("Froxel Statistics");
-
-		ImGui::Text("Total Froxels: %u", mNumFroxels);
-		ImGui::Text("Average Lights per Froxel: %.2f", mStats.AverageLightsPerFroxel);
-		ImGui::Text("Maximum Lights in a Froxel: %u", mStats.MaxLightsInFroxel);
-		ImGui::Text("Empty Froxels: %u (%.1f%%)", mStats.EmptyFroxels, emptyFroxelPercentage);
-
-		ImGui::PlotHistogram("Lights per froxel", mStats.Histogram.data(), mStats.Histogram.size(), 0, nullptr, 0.0f, FLT_MAX, ImVec2(0, 125));
-
-		ImGui::SliderInt("Histogram Bins", &mNumHistogramBins, 32, 1024);
-
-		ImGui::Unindent();
-	}
-}
-
-Vector2 Froxelizer::GetFroxelGridParams() const
-{
-	const float Near = mView->Camera.GetNear();
-	const float Far = mView->Camera.GetFar();
-
-	Vector2 params;
-	params.x = (float)mNumFroxelsZ / log(Far / Near);
-	params.y = ((float)mNumFroxelsZ * log(Near)) / log(Far / Near);
-	return params;
 }

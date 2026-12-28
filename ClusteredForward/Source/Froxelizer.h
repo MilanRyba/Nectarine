@@ -15,7 +15,8 @@ class Froxelizer
 public:
 	void Initialize(Device* inDevice, RootSignature* inCommonRootSignature, const RenderView* inView);
 
-	void Update();
+	/// Create Froxelizer's resources. These are actually created if and only if the number of froxels has changed.
+	void UpdateResources();
 
 	/// Divide frustum into froxels and store their AABB's into a buffer.
 	/// These AABB's are defined in view space so they only need to be recomputed 
@@ -23,9 +24,13 @@ public:
 	/// @param inContext Context for recording commands.
 	void FroxelizeFrustum(CommandContext& inContext, const FrameContext& inFrameContext);
 
+	/// Build a light index buffer containing indices for all visible lights per froxel.
+	/// @param inContext Context for recording commands.
 	void AssignLightsToFroxels(CommandContext& inContext, const FrameContext& inFrameContext);
 
-	void ResolveReadback(const SyncPoint& inSyncPoint);
+	/// Stash sync point for when the current readback operation completes.
+	/// @param inSyncPoint Synchronization point that is singaled after the most recent readback is completed.
+	void StashReadbackSync(const SyncPoint& inSyncPoint);
 
 	void DrawUI();
 
@@ -37,6 +42,9 @@ public:
 	Vector2 GetFroxelGridParams() const;
 
 private:
+	/// Go through any pending buffers that have their readbacks finished and gather statistics.
+	void GatherStatistics();
+
 	Device* mDevice = nullptr;
 	RootSignature* mCommonRootSignature = nullptr;
 	const RenderView* mView;
@@ -44,7 +52,8 @@ private:
 	int mFroxelScreenSize = 64; ///< Screen block size in pixels of a single froxel.
 	int mNumFroxelsZ = 32;      ///< Number of froxels along the Z axis.
 
-	const uint32_t cAverageNumLightsPerFroxel = 32; ///< An estimate of the average number of intersecting lights per froxel's AABB.
+	static const uint32_t cAverageNumLightsPerFroxel = 32; ///< An estimate of the average number of intersecting lights per froxel's AABB.
+	static const uint32_t cMaxLightsPerFroxel = 256; ///< The maximum number of lights any froxel can write. See MAX_FROXEL_LIGHT_COUNT in AssignLights.hlsl.
 
 	Uint3 mFroxelGridDim = {};
 	uint32_t mNumFroxels = 0;
@@ -64,6 +73,8 @@ private:
 	Ref<Buffer> mLightListIndexCounter;
 
 	static const int cFrameLatency = 2;
+
+	bool mReadbackFroxelRecords = true;
 
 	struct FroxelReadbackSlot
 	{
