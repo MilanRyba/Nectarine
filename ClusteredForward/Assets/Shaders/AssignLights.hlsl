@@ -2,7 +2,7 @@
 #include "CommonGetters.hlsli"
 
 #define THREAD_GROUP_SIZE 64
-#define MAX_FROXEL_LIGHT_COUNT 512
+#define MAX_FROXEL_LIGHT_COUNT 256
 
 struct PassConstants
 {
@@ -25,6 +25,7 @@ groupshared uint gsVisibleLightCount;
 groupshared uint gsVisibleLightIndices[MAX_FROXEL_LIGHT_COUNT];
 
 groupshared uint gsLightStartOffset;
+groupshared uint gsWritableLightCount;
 
 [numthreads(THREAD_GROUP_SIZE, 1, 1)]
 void AssignLightsCS(ComputeShaderInput In)
@@ -74,25 +75,35 @@ void AssignLightsCS(ComputeShaderInput In)
     RWStructuredBuffer<FroxelRecord> FroxelRecords = ResourceDescriptorHeap[cPass.FroxelRecordsUAV];
     RWStructuredBuffer<uint> LightIndices = ResourceDescriptorHeap[cPass.LightIndicesUAV];
     
+    uint num_light_indices, stride;
+    LightIndices.GetDimensions(num_light_indices, stride);
+    
     if (In.GroupIndex == 0)
     {
         // LightListIndexCounter serves as a global counter where groups add their number of visible lights.
         // By reading the original value, a group gets the offset for writing their light indices into LightIndices buffer.
         LightListIndexCounter.InterlockedAdd(0, visible_light_count, gsLightStartOffset);
 
+        // Calculate how many indices can actually be written.
+        gsWritableLightCount = 0;
+        if (gsLightStartOffset < num_light_indices)
+        {
+            gsWritableLightCount = min(visible_light_count, num_light_indices - gsLightStartOffset);
+        }
+
         // Store a froxel record for the current froxel.
         // Froxel records are used during the shading pass to read the correct light indices of a froxel 
         // using a starting offset and the number of lights to read.
         FroxelRecord record;
-        record.Offset = gsLightStartOffset;
-        record.NumLights = visible_light_count;
+        record.Offset = gsWritableLightCount > 0 ? gsLightStartOffset : 0;
+        record.NumLights = gsWritableLightCount;
         FroxelRecords[froxel_idx] = record;
     }
     
     GroupMemoryBarrierWithGroupSync();
     
     // Store visible light indices into a global light index buffer
-    for (uint j = In.GroupIndex; j < visible_light_count; j += THREAD_GROUP_SIZE)
+    for (uint j = In.GroupIndex; j < gsWritableLightCount; j += THREAD_GROUP_SIZE)
     {
         LightIndices[gsLightStartOffset + j] = gsVisibleLightIndices[j];
     }

@@ -77,11 +77,13 @@ private:
 	struct Statistics
 	{
 		std::vector<float> Histogram;
+
 		uint32_t TotalLightIndices = 0;
 		uint32_t TotalLightIndicesUsed = 0;
+
 		float AverageLightsPerFroxel = 0.0f;
-		uint32_t MaximumLightsPerFroxel = 0;
-		uint32_t NumEmptyFroxels = 0;
+		uint32_t MaxLightsInFroxel = 0;
+		uint32_t EmptyFroxels = 0;
 	};
 	Statistics mStats;
 

@@ -152,8 +152,8 @@ void Froxelizer::ResolveReadback(const SyncPoint& inSyncPoint)
 		std::array<uint32_t, MAX_LIGHTS_IN_SCENE + 1> histogram{};
 
 		mStats.TotalLightIndicesUsed = 0;
-		mStats.MaximumLightsPerFroxel = 0;
-		mStats.NumEmptyFroxels = 0;
+		mStats.MaxLightsInFroxel = 0;
+		mStats.EmptyFroxels = 0;
 
 		for (uint32_t i = 0; i < mNumFroxels; i++)
 		{
@@ -167,8 +167,8 @@ void Froxelizer::ResolveReadback(const SyncPoint& inSyncPoint)
 			histogram[lightCount]++;
 
 			mStats.TotalLightIndicesUsed += lightCount;
-			mStats.MaximumLightsPerFroxel = Math::Max(mStats.MaximumLightsPerFroxel, lightCount);
-			mStats.NumEmptyFroxels += lightCount == 0 ? 1 : 0;
+			mStats.MaxLightsInFroxel = Math::Max(mStats.MaxLightsInFroxel, lightCount);
+			mStats.EmptyFroxels += lightCount == 0 ? 1 : 0;
 		}
 		mStats.AverageLightsPerFroxel = (float)mStats.TotalLightIndicesUsed / (mNumFroxels);
 
@@ -194,23 +194,21 @@ void Froxelizer::DrawUI()
 		if (dirty)
 			Update();
 
-		ImGui::Separator();
 		ImGui::Text("Grid Dimensions: (%u, %u, %u)", mFroxelGridDim.x, mFroxelGridDim.y, mFroxelGridDim.z);
 
-		//======
 		ImGui::SeparatorText("Statistics");
 
-		// Buffer utilization.
+		// Buffer utilizations
 		float bufferUtilization = mStats.TotalLightIndices > 0
 			? 100.0f * static_cast<float>(mStats.TotalLightIndicesUsed) / static_cast<float>(mStats.TotalLightIndices) : 0.0f;
 
 		float emptyFroxelPercentage = mNumFroxels > 0
-			? 100.0f * static_cast<float>(mStats.NumEmptyFroxels) / static_cast<float>(mNumFroxels) : 0.0f;
+			? 100.0f * static_cast<float>(mStats.EmptyFroxels) / static_cast<float>(mNumFroxels) : 0.0f;
 
 		ImGui::Spacing();
 		ImGui::Indent();
 
-		// Light index buffer statistics.
+		// Light index buffer statistics
 		ImGui::SeparatorText("Light Index Buffer");
 
 		ImGui::Text("Used/Total: %u/%u", mStats.TotalLightIndicesUsed, mStats.TotalLightIndices);
@@ -218,13 +216,13 @@ void Froxelizer::DrawUI()
 
 		ImGui::Spacing();
 
-		// Froxel statistics.
+		// Froxel statistics
 		ImGui::SeparatorText("Froxel Statistics");
 
 		ImGui::Text("Total Froxels: %u", mNumFroxels);
 		ImGui::Text("Average Lights per Froxel: %.2f", mStats.AverageLightsPerFroxel);
-		ImGui::Text("Maximum Lights in a Froxel: %u", mStats.MaximumLightsPerFroxel);
-		ImGui::Text("Empty Froxels: %u (%.1f%%)", mStats.NumEmptyFroxels, emptyFroxelPercentage);
+		ImGui::Text("Maximum Lights in a Froxel: %u", mStats.MaxLightsInFroxel);
+		ImGui::Text("Empty Froxels: %u (%.1f%%)", mStats.EmptyFroxels, emptyFroxelPercentage);
 
 		ImGui::PlotHistogram("Lights per froxel", mStats.Histogram.data(), mStats.Histogram.size(), 0, nullptr, 0.0f, FLT_MAX, ImVec2(0, 125));
 
