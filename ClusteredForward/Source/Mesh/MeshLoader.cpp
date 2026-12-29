@@ -112,7 +112,7 @@ static void UploadMesh(Device* inDevice, const MeshData& inMeshData, Mesh& outMe
     buffer_size += Math::AlignUp<uint64_t>(inMeshData.Indices.size() * sizeof(uint32_t), BufferAlignment);
     buffer_size += Math::AlignUp<uint64_t>(inMeshData.PositionsStream.size() * sizeof(VertexPositionStream), BufferAlignment);
     buffer_size += Math::AlignUp<uint64_t>(inMeshData.NormalsStream.size() * sizeof(VertexNormalStream), BufferAlignment);
-    buffer_size += Math::AlignUp<uint64_t>(inMeshData.TangentsStream.size() * sizeof(VertexTangentStream), BufferAlignment);
+    buffer_size += Math::AlignUp<uint64_t>(inMeshData.PositionsStream.size() * sizeof(VertexTangentStream), BufferAlignment);
     buffer_size += Math::AlignUp<uint64_t>(inMeshData.UVsStream.size() * sizeof(VertexUVStream), BufferAlignment);
     buffer_size += Math::AlignUp<uint64_t>(inMeshData.Meshlets.size() * sizeof(SharedWithShaders::Meshlet), BufferAlignment);
     buffer_size += Math::AlignUp<uint64_t>(inMeshData.MeshletVertices.size() * sizeof(uint32_t), BufferAlignment);

@@ -118,7 +118,7 @@ LightParams GetLightParams(Light inLight)
 
 float3 GetLightComplexityColor(float lightCount)
 {
-    float t = saturate((lightCount - 1.0) / 15.0);
+    float t = saturate((lightCount - 1.0) / 31.0);
 
     const float3 colors[5] =
     {
@@ -126,7 +126,7 @@ float3 GetLightComplexityColor(float lightCount)
         float3(0.0, 1.0, 1.0), // Cyan
         float3(0.0, 1.0, 0.0), // Green
         float3(1.0, 1.0, 0.0), // Yellow
-        float3(1.0, 0.0, 0.0) // Red
+        float3(1.0, 0.0, 0.0)  // Red
     };
 
     float scaledT = t * 4.0;
@@ -181,7 +181,7 @@ void EvaluatePunctualLights(const SurfaceParams inSurface, inout float3 outColor
     
     if (num_lights > 0u && cPass.EnableFroxelViz != 0)
     {
-        outColor = lerp(outColor, GetLightComplexityColor(clamp(num_lights / 2 + 1, 1, 16)), 0.5);
+        outColor = lerp(outColor, GetLightComplexityColor(clamp(num_lights, 1, 32)), 0.5);
     }
 }
 

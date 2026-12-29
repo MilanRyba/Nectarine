@@ -85,9 +85,12 @@ void GPUProfiler::Update()
 
 void GPUProfiler::DrawUI()
 {
-	ImGui::Begin("GPU Profiler");
+	ImGui::Begin("Profiler");
+	ImGui::PushID("GPU");
 
-	ImGui::Checkbox("Pause Profiling", &mIsPaused);
+	ImGui::SeparatorText("GPU Profiler");
+
+	ImGui::Checkbox("Pause", &mIsPaused);
 
 	if (ImGui::BeginTable("ProfilerTable", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders))
 	{
@@ -130,6 +133,7 @@ void GPUProfiler::DrawUI()
 		ImGui::EndTable();
 	}
 	
+	ImGui::PopID();
 	ImGui::End();
 }
 
@@ -174,22 +178,41 @@ void CPUProfiler::Update()
 
 void CPUProfiler::DrawUI()
 {
-	// if (DrawProfiler)
-	{
-		ImGui::Begin("Profiler");
+	ImGui::Begin("Profiler");
+	ImGui::PushID("CPU");
 
-		ImGui::Checkbox("Pause", &mIsPaused);
-		ImGui::Text("CPU Timing");
-		ImGui::Separator();
+	ImGui::SeparatorText("CPU Profiler");
+
+	ImGui::Checkbox("Pause", &mIsPaused);
+
+	if (ImGui::BeginTable("ProfilerTable", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders))
+	{
+		ImGui::TableSetupColumn("Event");
+		ImGui::TableSetupColumn("Avg64 (ms)");
+		ImGui::TableSetupColumn("Max64 (ms)");
+		ImGui::TableHeadersRow();
 
 		for (uint32_t i = 0; i < mNumEvents; i++)
 		{
-			EventData& event = mEvents[i];
-			ImGui::Text("%s: %.2f ms (%.2f ms max)", event.mName.c_str(), event.mHistory.GetAverage(), event.mHistory.GetMaximum());
+			const EventData& event = mEvents[i];
+
+			ImGui::TableNextRow();
+
+			ImGui::TableSetColumnIndex(0);
+			ImGui::TextUnformatted(event.mName.c_str());
+
+			ImGui::TableSetColumnIndex(1);
+			ImGui::Text("%.2f", event.mHistory.GetAverage());
+
+			ImGui::TableSetColumnIndex(2);
+			ImGui::Text("%.2f", event.mHistory.GetMaximum());
 		}
 
-		ImGui::End();
+		ImGui::EndTable();
 	}
+
+	ImGui::PopID();
+	ImGui::End();
 }
 
 CPUProfileScope::CPUProfileScope(std::string_view inName)

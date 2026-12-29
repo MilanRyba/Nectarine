@@ -11,6 +11,7 @@
 #include <imgui.h>
 #include "Mesh/MeshLoader.h"
 #include <random>
+#include "Graphics/ImGuiHelper.h"
 
 ClusteredForwardApp::ClusteredForwardApp()
 {
@@ -32,11 +33,7 @@ void ClusteredForwardApp::Initialize()
 		ManipulatorSettings man;
 		man.Position = Vector3(7.5f, 2.0f, 0.0f);
 		man.TargetPosition = Vector3(-3.0f, 2.0f, 0.0f);
-		mFreeFlightMan = new FreeFlightManipulator(man);
-
-		OrbitSettings orbit;
-		orbit.Position = Vector3(0.0f, 1.25f, -10.0f);
-		mOrbitMan = new OrbitManipulator(orbit);
+		mFreeFlightMan = FreeFlightManipulator(man);
 	}
 
 	// Load world
@@ -48,8 +45,8 @@ void ClusteredForwardApp::Initialize()
 		mSettings.Bounds = mWorld.Meshes[0].AABox;
 		for (uint32_t i = 1; i < mWorld.Meshes.size(); i++)
 		{
-			const DirectX::BoundingBox& bounds = mWorld.Meshes[i].AABox;
-			DirectX::BoundingBox::CreateMerged(mSettings.Bounds, mSettings.Bounds, bounds);
+			const BoundingBox& bounds = mWorld.Meshes[i].AABox;
+			BoundingBox::CreateMerged(mSettings.Bounds, mSettings.Bounds, bounds);
 		}
 	}
 
@@ -97,8 +94,6 @@ void ClusteredForwardApp::Initialize()
 
 void ClusteredForwardApp::Shutdown()
 {
-	delete mFreeFlightMan;
-	delete mOrbitMan;
 }
 
 void ClusteredForwardApp::Update()
@@ -106,20 +101,21 @@ void ClusteredForwardApp::Update()
 	NCR_PROFILE_CPU_SCOPE("Update");
 
 	static bool sShowCameraSettings = false;
-	static bool sShowOrbitSettings = false;
 	static bool sShowFreeFlightSettings = false;
+	static bool sShowSettings = true;
 
 	if (ImGui::BeginMainMenuBar())
 	{
+		if (ImGui::BeginMenu("General"))
+		{
+			ImGui::MenuItem("Settings", nullptr, &sShowSettings);
+			ImGui::EndMenu();
+		}
+
 		if (ImGui::BeginMenu("Camera"))
 		{
 			ImGui::MenuItem("Camera Settings", nullptr, &sShowCameraSettings);
-
-			ImGui::Separator();
-
-			ImGui::MenuItem("Orbit", nullptr, &sShowOrbitSettings);
 			ImGui::MenuItem("Free Flight", nullptr, &sShowFreeFlightSettings);
-
 			ImGui::EndMenu();
 		}
 
@@ -129,50 +125,46 @@ void ClusteredForwardApp::Update()
 	if (sShowCameraSettings)
 		mMainView.Camera.DrawUI();
 
-	if (sShowOrbitSettings)
-		mOrbitMan->DrawUI();
-
 	if (sShowFreeFlightSettings)
-		mFreeFlightMan->DrawUI();
+		mFreeFlightMan.DrawUI();
 
-	ImGui::Begin("Settings");
-	if (ImGui::CollapsingHeader("Rendering"))
+	if (sShowSettings)
 	{
-		ImGui::BeginDisabled();
-		// TODO: Using the standard pipeline causes a crash for now
-		ImGui::Checkbox("Use Mesh Shaders", (bool*)(&mUseMeshShaders));
-		ImGui::EndDisabled();
-		ImGui::Checkbox("Enable Normal Maps", (bool*)(&mMainPassConstants.EnableNormalMaps));
-		ImGui::SliderInt("Light Complex Color", (int*)&mMainPassConstants.EnableNormalMaps, 0, 16);
-		ImGui::Checkbox("Froxel Visualization", (bool*)(&mMainPassConstants.EnableFroxelViz));
-		ImGui::Checkbox("Clustered Forward", (bool*)(&mMainPassConstants.EnableClusteredForward));
+		ImGui::Begin("Settings", &sShowSettings);
+		if (ImGui::CollapsingHeader("Rendering"))
+		{
+			ImGui::Checkbox("Use Mesh Shaders", (bool*)(&mUseMeshShaders));
 
-		ImGui::Checkbox("Fast SRGB", &mFastSRGB);
-		ImGui::SliderFloat("Exposure", &mExposure, 0.0f, 7.0f);
+			ImGui::Checkbox("Show Light Complexity", (bool*)(&mMainPassConstants.EnableFroxelViz));
+			ImGuiHelper::AddTooltip(
+				"Display a heatmap showing how many lights each point in the scene evaluated.\n"
+				"(Blue (1 light) -> Cyan -> Green -> Yellow -> Red (32+ lights))");
+
+			ImGui::Checkbox("Clustered Forward", (bool*)(&mMainPassConstants.EnableClusteredForward));
+			ImGuiHelper::AddTooltip(
+				"Disable the clusterd forward algotithm. This makes every fragment evaluate every light in the scene.");
+
+			ImGui::SliderFloat("Exposure", &mExposure, 0.0f, 7.0f);
+		}
+
+		DrawGenerateLightsSettings();
+
+		mFroxelizer.DrawUI();
+
+		if (ImGui::CollapsingHeader("Sun"))
+		{
+			ImGui::SliderFloat("Sun Azimuth", &mSunAzimuth, 0.0f, 360.0f);
+			ImGui::SliderFloat("Sun Elevation", &mSunElevation, -90.0f, 90.0f);
+
+			mWorld.Sunlight.Direction = GetSunDirection();
+			ImGui::ColorEdit3("Sun Color", &mWorld.Sunlight.Color.x);
+			ImGui::DragFloat("Sun Intensity", &mWorld.Sunlight.Intensity, 0.1f, 0.0f, 100.0f, "%.1f");
+		}
+		ImGui::End();
 	}
 
-	DrawGenerateLightsSettings();
-
-	mFroxelizer.DrawUI();
-
-	if (ImGui::CollapsingHeader("Atmosphere"))
-	{
-		ImGui::SliderFloat("Sun Azimuth", &mSunAzimuth, 0.0f, 360.0f);
-		ImGui::SliderFloat("Sun Elevation", &mSunElevation, -90.0f, 90.0f);
-
-		mWorld.Sunlight.Direction = GetSunDirection();
-		ImGui::ColorEdit3("Sun Color", &mWorld.Sunlight.Color.x);
-		ImGui::DragFloat("Sun Intensity", &mWorld.Sunlight.Intensity, 0.1f, 0.0f, 100.0f, "%.1f");
-	}
-	ImGui::End();
-
-	// if (mKeyboard.IsKeyDown(EKey::Alt))
-	// 	mOrbitMan->Update(mKeyboard, mMouse, Time::DeltaTime());
-	// mOrbitMan->SetCameraWorldMatrix(mMainView.Camera);
-
-	if (mMouse.IsButtonDown(EMouseButton::Right))
-		mFreeFlightMan->Update(mKeyboard, mMouse, Time::DeltaTime());
-	mFreeFlightMan->SetCameraWorldMatrix(mMainView.Camera);
+	mFreeFlightMan.Update(mKeyboard, mMouse, Time::DeltaTime());
+	mFreeFlightMan.SetCameraWorldMatrix(mMainView.Camera);
 }
 
 void ClusteredForwardApp::Render()
@@ -266,12 +258,10 @@ void ClusteredForwardApp::Render()
 				uint32_t InputSRV;
 				uint32_t OutputUAV;
 				float Exposure;
-				uint32_t FastSRGB;
 			} constants;
 			constants.InputSRV = mRenderTarget->GetSRV();
 			constants.OutputUAV = mCompositeTarget->GetUAV();
 			constants.Exposure = mExposure;
-			constants.FastSRGB = mFastSRGB;
 			context->SetRootCBV(ResourceBinding::PerInstance, constants);
 
 			mFrameContext.BindFrameConstants(*context);

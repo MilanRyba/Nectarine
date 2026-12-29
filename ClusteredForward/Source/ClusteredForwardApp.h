@@ -35,7 +35,7 @@ struct ClusteredForwardSettings
 	uint32_t RandomSeed = 12345;
 };
 
-struct PassConstants
+struct MainPassConstants
 {
 	Uint3 FroxelGridDim; // Dimensions of the froxel grid
 	uint32_t FroxelRecordsSRV;
@@ -43,7 +43,6 @@ struct PassConstants
 	Vector2 FroxelGridParams; // X = scale, Y = bias for calculating the a slice from depth. See Froxelizer.
 
 	uint32_t FroxelLightIndicesSRV;
-	uint32_t EnableNormalMaps = true;
 	uint32_t EnableFroxelViz = false;
 	uint32_t EnableClusteredForward = true;
 };
@@ -76,8 +75,7 @@ private:
 	void DrawGenerateLightsSettings();
 
 	RenderView mMainView;
-	FreeFlightManipulator* mFreeFlightMan;
-	OrbitManipulator* mOrbitMan;
+	FreeFlightManipulator mFreeFlightMan;
 
 	World mWorld;
 	Ref<Buffer> mInstanceBuffer;
@@ -103,11 +101,10 @@ private:
 	Ref<Texture> mCompositeTarget;
 
 	ClusteredForwardSettings mSettings;
-	PassConstants mMainPassConstants;
+	MainPassConstants mMainPassConstants;
 
 	float mSunAzimuth = 45.0f;
 	float mSunElevation = 45.0f;
 	float mExposure = 2.0f;
-	bool mFastSRGB = false;
 	bool mUseMeshShaders = true;
 };

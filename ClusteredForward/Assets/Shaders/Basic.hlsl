@@ -16,7 +16,6 @@ struct PassConstants
     float2 FroxelGridParams; // X = scale, Y = bias for calculating the a slice from depth. See Froxelizer.
     
     uint FroxelLightIndicesSRV;
-    uint EnableNormalMaps;
     uint EnableFroxelViz;
     uint EnableClusteredForward;
 };
