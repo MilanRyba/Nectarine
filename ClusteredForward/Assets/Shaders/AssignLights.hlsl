@@ -2,20 +2,30 @@
 #include "CommonGetters.hlsli"
 
 #define THREAD_GROUP_SIZE 64
-#define MAX_FROXEL_LIGHT_COUNT 64
+#define MAX_FROXEL_LIGHT_COUNT 256
 
 struct PassConstants
 {
     uint3 FroxelGridDim; // Dimensions of the froxel grid
     uint FroxelAABBsSRV;
     uint LightIndicesUAV;
-    uint FroxelLightCountsUAV;
+    uint FroxelRecordsUAV;
+    uint LightListIndexCounterUAV;
 };
 ConstantBuffer<PassConstants> cPass : register(b0);
+
+struct FroxelRecord
+{
+    uint Offset;
+    uint NumLights;
+};
 
 // Counter keeping track of how many lights intersect the cluster.
 groupshared uint gsVisibleLightCount;
 groupshared uint gsVisibleLightIndices[MAX_FROXEL_LIGHT_COUNT];
+
+groupshared uint gsLightStartOffset;
+groupshared uint gsWritableLightCount;
 
 [numthreads(THREAD_GROUP_SIZE, 1, 1)]
 void AssignLightsCS(ComputeShaderInput In)
@@ -33,27 +43,25 @@ void AssignLightsCS(ComputeShaderInput In)
     
     GroupMemoryBarrierWithGroupSync();
     
+    // Find all visible point lights and add their indices into a groupshared light index list
     for (uint i = In.GroupIndex; i < cFrame.NumLights; i += THREAD_GROUP_SIZE)
     {
-        if (i < cFrame.NumLights)
-        {
-            // Load the world-space light
-            Light light = GetLight(i);
+        // Load the world-space light
+        Light light = GetLight(i);
             
-            // Transform its position into view space
-            float3 positionVS = mul(cView.WorldToView, float4(light.Position, 1.0f)).xyz;
+        // Transform its position into view space
+        float3 positionVS = mul(cView.WorldToView, float4(light.Position, 1.0f)).xyz;
 
-            if (SphereAABBIntersection(positionVS, light.Range, froxel_aabb.Min.xyz, froxel_aabb.Max.xyz))
-            {
-                // Reserve a slot in the shared light index array
-                uint slot;
+        if (SphereAABBIntersection(positionVS, light.Range, froxel_aabb.Min.xyz, froxel_aabb.Max.xyz))
+        {
+            // Reserve a slot in the shared light index array
+            uint slot;
 
-                InterlockedAdd(gsVisibleLightCount, 1, slot);
+            InterlockedAdd(gsVisibleLightCount, 1, slot);
 
-                // Avoid writing outside the allocated array.
-                if (slot < MAX_FROXEL_LIGHT_COUNT)
-                    gsVisibleLightIndices[slot] = i;
-            }
+            // Avoid writing outside the allocated array
+            if (slot < MAX_FROXEL_LIGHT_COUNT)
+                gsVisibleLightIndices[slot] = i;
         }
     }
 
@@ -61,22 +69,42 @@ void AssignLightsCS(ComputeShaderInput In)
     GroupMemoryBarrierWithGroupSync();
     
     // Clamp the number of visible lights in case of overflow
-    uint visible_count = min(gsVisibleLightCount, MAX_FROXEL_LIGHT_COUNT);
+    uint visible_light_count = min(gsVisibleLightCount, MAX_FROXEL_LIGHT_COUNT);
     
+    RWByteAddressBuffer LightListIndexCounter = ResourceDescriptorHeap[cPass.LightListIndexCounterUAV];
+    RWStructuredBuffer<FroxelRecord> FroxelRecords = ResourceDescriptorHeap[cPass.FroxelRecordsUAV];
     RWStructuredBuffer<uint> LightIndices = ResourceDescriptorHeap[cPass.LightIndicesUAV];
-    RWStructuredBuffer<uint> FroxelLightCounts = ResourceDescriptorHeap[cPass.FroxelLightCountsUAV];
     
-    uint cluster_offset = froxel_idx * MAX_FROXEL_LIGHT_COUNT;
+    uint num_light_indices, stride;
+    LightIndices.GetDimensions(num_light_indices, stride);
     
-    // Store visible light indices into a global light index buffer
-    for (uint j = In.GroupIndex; j < visible_count; j += THREAD_GROUP_SIZE)
-    {
-        LightIndices[cluster_offset + j] = gsVisibleLightIndices[j];
-    }
-
-    // Store the number of lights assigned to this cluster
     if (In.GroupIndex == 0)
     {
-        FroxelLightCounts[froxel_idx] = visible_count;
+        // LightListIndexCounter serves as a global counter where groups add their number of visible lights.
+        // By reading the original value, a group gets the offset for writing their light indices into LightIndices buffer.
+        LightListIndexCounter.InterlockedAdd(0, visible_light_count, gsLightStartOffset);
+
+        // Calculate how many indices can actually be written.
+        gsWritableLightCount = 0;
+        if (gsLightStartOffset < num_light_indices)
+        {
+            gsWritableLightCount = min(visible_light_count, num_light_indices - gsLightStartOffset);
+        }
+
+        // Store a froxel record for the current froxel.
+        // Froxel records are used during the shading pass to read the correct light indices of a froxel 
+        // using a starting offset and the number of lights to read.
+        FroxelRecord record;
+        record.Offset = gsWritableLightCount > 0 ? gsLightStartOffset : 0;
+        record.NumLights = gsWritableLightCount;
+        FroxelRecords[froxel_idx] = record;
+    }
+    
+    GroupMemoryBarrierWithGroupSync();
+    
+    // Store visible light indices into a global light index buffer
+    for (uint j = In.GroupIndex; j < gsWritableLightCount; j += THREAD_GROUP_SIZE)
+    {
+        LightIndices[gsLightStartOffset + j] = gsVisibleLightIndices[j];
     }
 }

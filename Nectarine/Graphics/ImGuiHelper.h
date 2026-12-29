@@ -15,4 +15,6 @@ namespace ImGuiHelper {
 	// From ImGui code.
 	void HelpMarker(const char* inDesc);
 
+	void AddTooltip(const char* inDesc);
+
 }

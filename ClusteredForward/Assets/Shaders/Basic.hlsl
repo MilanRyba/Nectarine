@@ -11,12 +11,11 @@ ConstantBuffer<InstanceConstants> cInstance : register(b0);
 struct PassConstants
 {
     uint3 FroxelGridDim; // Dimensions of the froxel grid
-    uint FroxelLightCountSRV;
+    uint FroxelRecordsSRV;
     uint2 FroxelSize; // Size in pixels of a froxel in screen space
     float2 FroxelGridParams; // X = scale, Y = bias for calculating the a slice from depth. See Froxelizer.
     
     uint FroxelLightIndicesSRV;
-    uint EnableNormalMaps;
     uint EnableFroxelViz;
     uint EnableClusteredForward;
 };

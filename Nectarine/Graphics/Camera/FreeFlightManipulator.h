@@ -21,6 +21,7 @@ class FreeFlightManipulator
 {
 public:
 	/// Constructor.
+	FreeFlightManipulator() = default;
 	FreeFlightManipulator(const ManipulatorSettings& inSettings);
 
 	/// Process input.

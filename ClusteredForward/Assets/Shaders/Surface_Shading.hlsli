@@ -35,7 +35,6 @@ struct SurfaceParams
     float3 F0;
     float PerceptualRoughness;
     float Roughness;
-    // float3 EnergyCompensation;
 };
 
 struct LightParams
@@ -119,7 +118,7 @@ LightParams GetLightParams(Light inLight)
 
 float3 GetLightComplexityColor(float lightCount)
 {
-    float t = saturate((lightCount - 1.0) / 15.0);
+    float t = saturate((lightCount - 1.0) / 31.0);
 
     const float3 colors[5] =
     {
@@ -127,7 +126,7 @@ float3 GetLightComplexityColor(float lightCount)
         float3(0.0, 1.0, 1.0), // Cyan
         float3(0.0, 1.0, 0.0), // Green
         float3(1.0, 1.0, 0.0), // Yellow
-        float3(1.0, 0.0, 0.0) // Red
+        float3(1.0, 0.0, 0.0)  // Red
     };
 
     float scaledT = t * 4.0;
@@ -138,18 +137,24 @@ float3 GetLightComplexityColor(float lightCount)
     return lerp(colors[index], colors[index + 1], blend);
 }
 
+struct FroxelRecord
+{
+    uint Offset;
+    uint NumLights;
+};
+
 void EvaluatePunctualLights(const SurfaceParams inSurface, inout float3 outColor)
 {
     uint num_lights;
     if (cPass.EnableClusteredForward)
     {
-        StructuredBuffer<uint> FroxelLightCount = ResourceDescriptorHeap[cPass.FroxelLightCountSRV];
-        num_lights = FroxelLightCount[Shading.FroxelIdx];
+        StructuredBuffer<FroxelRecord> FroxelRecords = ResourceDescriptorHeap[cPass.FroxelRecordsSRV];
+        FroxelRecord record = FroxelRecords[Shading.FroxelIdx];
+        num_lights = record.NumLights;
     
-        uint froxel_offset = Shading.FroxelIdx * 64; // 64 is the maximum number of lights per froxel
         StructuredBuffer<uint> FroxelLightIndices = ResourceDescriptorHeap[cPass.FroxelLightIndicesSRV];
     
-        for (uint i = froxel_offset; i < froxel_offset + num_lights; i++)
+        for (uint i = record.Offset; i < record.Offset + record.NumLights; i++)
         {
             uint light_idx = FroxelLightIndices[i];
             LightParams light = GetLightParams(GetLight(light_idx));
@@ -176,7 +181,7 @@ void EvaluatePunctualLights(const SurfaceParams inSurface, inout float3 outColor
     
     if (num_lights > 0u && cPass.EnableFroxelViz != 0)
     {
-        outColor = lerp(outColor, GetLightComplexityColor(clamp(num_lights / 2 + 1, 1, 16)), 0.5);
+        outColor = lerp(outColor, GetLightComplexityColor(clamp(num_lights, 1, 32)), 0.5);
     }
 }
 

@@ -8,7 +8,6 @@ struct Constants
     uint InputSRV;
     uint OutputUAV;
     float Exposure;
-    bool FastSRGB;
 };
 
 ConstantBuffer<Constants> ConstantsCB : register(b0);

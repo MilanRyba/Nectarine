@@ -273,4 +273,15 @@ namespace ImGuiHelper {
 		}
 	}
 
+	void AddTooltip(const char* inDesc)
+	{
+		if (ImGui::BeginItemTooltip())
+		{
+			ImGui::PushTextWrapPos(ImGui::GetFontSize() * 40.0f);
+			ImGui::TextUnformatted(inDesc);
+			ImGui::PopTextWrapPos();
+			ImGui::EndTooltip();
+		}
+	}
+
 }

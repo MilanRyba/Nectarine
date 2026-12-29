@@ -21,7 +21,7 @@ struct Material
 	Texture* AlbedoTexture = nullptr;
 	Texture* NormalTexture = nullptr;
 	Texture* RoughnessMetalnessTexture = nullptr;
-	MaterialAlphaMode AlphaMode;
+	MaterialAlphaMode AlphaMode = MaterialAlphaMode::Opaque;
 };
 
 struct Mesh

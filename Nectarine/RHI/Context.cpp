@@ -210,6 +210,8 @@ void CommandContext::CopyBuffer(const Buffer* inDestination, uint64_t inDestinat
 	NCR_ASSERT(inDestination && inDestination->GetResource());
 	NCR_ASSERT(inSource && inSource->GetResource());
 
+	FlushBarriers();
+
 	mCommandList->CopyBufferRegion(inDestination->GetResource(), inDestinationOffset, inSource->GetResource(), inSourceOffset, inSize);
 }
 
@@ -249,6 +251,7 @@ void CommandContext::ClearTextureFloat(const Texture* inTexture, const Vector4& 
 {
 	NCR_ASSERT(inTexture);
 	ResourceView uav = inTexture->GetUAV();
+
 	NCR_ASSERT(uav.IsValid());
 	Descriptor descriptor = GetDevice()->GetResourceHeap()->DescriptorFromResourceView(uav);
 
@@ -268,10 +271,17 @@ void CommandContext::ClearDepthStencil(D3D12_CPU_DESCRIPTOR_HANDLE inDSV, float 
 	mCommandList->ClearDepthStencilView(inDSV, D3D12_CLEAR_FLAG_DEPTH, inDepth, inStencil, 0, nullptr);
 }
 
-void CommandContext::SetRenderTargets(D3D12_CPU_DESCRIPTOR_HANDLE inRTV, D3D12_CPU_DESCRIPTOR_HANDLE inDSV)
+void CommandContext::ClearBufferUint(const Buffer* inBuffer, const Uint4& inValues)
 {
-	// TODO: We only support one render target, which is ok, but in the future I'd like more
-	mCommandList->OMSetRenderTargets(1, &inRTV, false, &inDSV);
+	NCR_ASSERT(inBuffer);
+	ResourceView uav = inBuffer->GetUAV();
+
+	NCR_ASSERT(uav.IsValid());
+	Descriptor descriptor = GetDevice()->GetResourceHeap()->DescriptorFromResourceView(uav);
+
+	FlushBarriers();
+
+	mCommandList->ClearUnorderedAccessViewUint(descriptor.GPUHandle, descriptor.CPUOnlyHandle, inBuffer->GetResource(), &inValues.x, 0, nullptr);
 }
 
 void CommandContext::SetDefaultViewportAndScissor(uint32_t inWidth, uint32_t inHeight)
