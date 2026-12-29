@@ -1,4 +1,7 @@
 #pragma once
+
+#include "Nectarine/Core/Span.h"
+
 #include "ShaderCompiler.h"
 #include "GraphicsObject.h"
 
@@ -30,13 +33,14 @@ struct PipelineStateSettings
 	{
 		std::string Path;
 		std::string EntryPoint;
+		std::vector<ShaderDefine> Defines;
 	};
 
-	void SetVertexShader(const char* inShaderPath, const char* inEntryPoint);
-	void SetPixelShader(const char* inShaderPath, const char* inEntryPoint);
-	void SetComputeShader(const char* inShaderPath, const char* inEntryPoint);
-	void SetMeshShader(const char* inShaderPath, const char* inEntryPoint);
-	void SetAmplificationShader(const char* inShaderPath, const char* inEntryPoint);
+	void SetVertexShader(const char* inShaderPath, const char* inEntryPoint, Span<ShaderDefine> inDefines = {});
+	void SetPixelShader(const char* inShaderPath, const char* inEntryPoint, Span<ShaderDefine> inDefines = {});
+	void SetComputeShader(const char* inShaderPath, const char* inEntryPoint, Span<ShaderDefine> inDefines = {});
+	void SetMeshShader(const char* inShaderPath, const char* inEntryPoint, Span<ShaderDefine> inDefines = {});
+	void SetAmplificationShader(const char* inShaderPath, const char* inEntryPoint, Span<ShaderDefine> inDefines = {});
 
 private:
 	friend class PipelineState;

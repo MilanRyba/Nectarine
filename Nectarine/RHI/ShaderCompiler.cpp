@@ -2,6 +2,7 @@
 #include "ShaderCompiler.h"
 
 #include "Nectarine/Core/FileSystem.h"
+#include "Nectarine/Core/Span.h"
 
 #include "dxcapi.h"
 
@@ -82,7 +83,8 @@ ShaderCompiler::ShaderCompiler(uint8_t inShaderModelMajor, uint8_t inShaderModel
     NCR_VERIFY_HR(sDxcUtils->CreateDefaultIncludeHandler(&sDxcDefaultIncludeHandler));
 }
 
-ComPtr<ID3DBlob> ShaderCompiler::CompileFromFile(const char* inShaderPath, const char* inEntryPoint, EShaderType inType)
+ComPtr<ID3DBlob> ShaderCompiler::CompileFromFile(const char* inShaderPath, const char* inEntryPoint, EShaderType inType, 
+    Span<ShaderDefine> inDefines /* ={} */)
 {
     NCR_ASSERT_MSG(Path::FileExists(inShaderPath), "Shader file does not exist!");
 
@@ -115,6 +117,9 @@ ComPtr<ID3DBlob> ShaderCompiler::CompileFromFile(const char* inShaderPath, const
     arguments.AddArgument("-I", "Assets/Shaders");
     arguments.AddArgument("-I", "Assets");
     arguments.AddArgument("-I", "../");
+
+    for (const ShaderDefine& define : inDefines)
+        arguments.AddDefine(define.Value.c_str());
 
     ComPtr<IDxcResult> compile_result;
     NCR_VERIFY_HR(sDxcCompiler->Compile(&source_buffer, arguments.GetArguments(), (uint32_t)arguments.GetNumArguments(),

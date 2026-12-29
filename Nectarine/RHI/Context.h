@@ -56,6 +56,14 @@ struct RenderPassSettings
 		DepthStencilTarget.Flags = inDepthFlags;
 	}
 
+	static RenderPassSettings DepthOnly(Texture* inDepthBuffer, ERenderPassDepthFlags inDepthFlags)
+	{
+		RenderPassSettings settings;
+		settings.DepthStencilTarget.Target = inDepthBuffer;
+		settings.DepthStencilTarget.Flags = inDepthFlags;
+		return settings;
+	}
+
 	uint32_t NumRenderTargets = 0;
 	std::array<RenderTargetSettings, D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT> RenderTargets;
 	DepthTargetSettings DepthStencilTarget = {};

@@ -71,16 +71,23 @@ void ClusteredForwardApp::Initialize()
 	{
 		PipelineStateSettings settings = {};
 		settings.SetRootSignature(mRootSignature->GetRootSignature());
-		settings.SetVertexShader("Assets/Shaders/Basic.hlsl", "VSMain");
-		settings.SetPixelShader("Assets/Shaders/Basic.hlsl", "PSMain");
-		settings.SetRenderTargetFormats(mRTFormat, DXGI_FORMAT_D32_FLOAT);
-		settings.SetName("PSO Standard");
-		mPSOStandard = new PipelineState(mDevice, settings);
 
-		settings.SetVertexShader("", "");
+		settings.SetMeshShader("Assets/Shaders/Basic.hlsl", "MSMain", { "DEPTH_ONLY" });
+		settings.SetDepthOnlyTarget(mDepthFormat);
+		settings.SetDepthTest(D3D12_COMPARISON_FUNC_LESS);
+		settings.SetName("PSO Depth Prepass");
+		mPSODepthPrepass = new PipelineState(mDevice, settings);
+
 		settings.SetMeshShader("Assets/Shaders/Basic.hlsl", "MSMain");
-		settings.SetName("PSO Mesh");
-		mPSOMesh = new PipelineState(mDevice, settings);
+		settings.SetPixelShader("Assets/Shaders/Basic.hlsl", "PSMain");
+		settings.SetRenderTargetFormats(mRTFormat, mDepthFormat);
+		settings.SetName("PSO Forward");
+		mPSOForward = new PipelineState(mDevice, settings);
+		
+		settings.SetDepthTest(D3D12_COMPARISON_FUNC_EQUAL);
+		settings.SetDepthWrite(false);
+		settings.SetName("PSO Forward Depth Prepass");
+		mPSOForwardDepthPrepass = new PipelineState(mDevice, settings);
 
 		settings = {};
 		settings.SetRootSignature(mRootSignature->GetRootSignature());
@@ -133,7 +140,7 @@ void ClusteredForwardApp::Update()
 		ImGui::Begin("Settings", &sShowSettings);
 		if (ImGui::CollapsingHeader("Rendering"))
 		{
-			ImGui::Checkbox("Use Mesh Shaders", (bool*)(&mUseMeshShaders));
+			ImGui::Checkbox("Depht Prepass", &mDepthPrepass);
 
 			ImGui::Checkbox("Show Light Complexity", (bool*)(&mMainPassConstants.EnableFroxelViz));
 			ImGuiHelper::AddTooltip(
@@ -182,6 +189,28 @@ void ClusteredForwardApp::Render()
 			UploadViewsAndFrameContext(*context);
 		}
 
+		// Depth Prepass
+		if (mDepthPrepass)
+		{
+			NCR_PROFILE_GPU_SCOPE("Depth Prepass", *context);
+
+			context->AddBarrier(mDepthBuffer, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+
+			RenderPassSettings render_pass = RenderPassSettings::DepthOnly(mDepthBuffer, ERenderPassDepthFlags::ClearDepth);
+			context->BeginRenderPass(render_pass);
+
+			context->SetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+
+			context->SetGraphicsRootSignature(mRootSignature);
+			mMainView.BindViewConstants(*context);
+			mFrameContext.BindFrameConstants(*context);
+
+			context->SetPipelineState(mPSODepthPrepass->Get());
+			RenderScene(*context);
+
+			context->EndRenderPass();
+		}
+
 		// This should only be done when we resize the screen (or other parameters change, e.g. the near plane).
 		// However for simplicity and benchmarking, we do it always.
 		mFroxelizer.FroxelizeFrustum(*context, mFrameContext);
@@ -192,15 +221,17 @@ void ClusteredForwardApp::Render()
 		{
 			NCR_PROFILE_GPU_SCOPE("Render Opaque", *context);
 
-			// Render scene
 			context->AddBarrier(mRenderTarget, D3D12_RESOURCE_STATE_RENDER_TARGET);
+			D3D12_RESOURCE_STATES depth_buffer_state = mDepthPrepass ? D3D12_RESOURCE_STATE_DEPTH_READ : D3D12_RESOURCE_STATE_DEPTH_WRITE;
+			context->AddBarrier(mDepthBuffer, depth_buffer_state);
 
 			Buffer* light_index_buffer = mFroxelizer.GetLightIndexBuffer();
 			Buffer* froxel_records = mFroxelizer.GetFroxelRecords();
 			context->AddBarrier(light_index_buffer, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 			context->AddBarrier(froxel_records, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
-			RenderPassSettings render_pass(mRenderTarget, ERenderPassColorFlags::Clear, mDepthBuffer, ERenderPassDepthFlags::ClearDepth);
+			ERenderPassDepthFlags depth_flags = mDepthPrepass ? ERenderPassDepthFlags::None : ERenderPassDepthFlags::ClearDepth;
+			RenderPassSettings render_pass(mRenderTarget, ERenderPassColorFlags::Clear, mDepthBuffer, depth_flags);
 			context->BeginRenderPass(render_pass);
 
 			context->SetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
@@ -217,28 +248,10 @@ void ClusteredForwardApp::Render()
 			mMainView.BindViewConstants(*context);
 			mFrameContext.BindFrameConstants(*context);
 
-			context->SetPipelineState(mUseMeshShaders ? mPSOMesh->Get() : mPSOStandard->Get());
+			PipelineState* pipeline = mDepthPrepass ? mPSOForwardDepthPrepass : mPSOForward;
+			context->SetPipelineState(pipeline->Get());
 
-			for (const Renderable& r : mRenderables)
-			{
-				const Mesh* mesh = r.Mesh;
-				context->SetRootCBV(ResourceBinding::PerInstance, r.InstanceId);
-
-				if (mUseMeshShaders)
-				{
-					context->DispatchMesh(mesh->NumMeshlets, 1, 1);
-				}
-				else
-				{
-					D3D12_INDEX_BUFFER_VIEW view;
-					view.BufferLocation = mesh->Indices.Address;
-					view.Format = mesh->Indices.Format;
-					view.SizeInBytes = mesh->Indices.NumElements * sizeof(uint32_t); // Indices are uint32
-					context->SetIndexBuffer(view);
-
-					context->DrawIndexedInstanced(mesh->Indices.NumElements, 1, 0, 0, 0);
-				}
-			}
+			RenderScene(*context);
 
 			context->EndRenderPass();
 		}
@@ -306,12 +319,22 @@ void ClusteredForwardApp::CreateRenderTargets(uint32_t inWidth, uint32_t inHeigh
 			Color(0.0075f, 0.0086f, 0.4179f)), "Main Target");
 
 	mDepthBuffer = mDevice->CreateTexture(
-		TextureSettings::Create2D(inWidth, inHeight, DXGI_FORMAT_D32_FLOAT, 1, ETextureFlags::DepthStencil, TextureClearValue(1.0f, 0)),
-		"Main Depth Buffer");
+		TextureSettings::Create2D(inWidth, inHeight, DXGI_FORMAT_D32_FLOAT, 1, ETextureFlags::DepthStencil | ETextureFlags::ShaderResource, 
+			TextureClearValue(1.0f, 0)), "Main Depth Buffer");
 
 	DXGI_FORMAT format = mDevice->GetSwapChain()->cBackBufferFormat;
 	mCompositeTarget = mDevice->CreateTexture(
 		TextureSettings::Create2D(inWidth, inHeight, format, 1, ETextureFlags::UnorderedAccess), "Composite Target");
+}
+
+void ClusteredForwardApp::RenderScene(CommandContext& inContext)
+{
+	for (const Renderable& r : mRenderables)
+	{
+		const Mesh* mesh = r.Mesh;
+		inContext.SetRootCBV(ResourceBinding::PerInstance, r.InstanceId);
+		inContext.DispatchMesh(mesh->NumMeshlets, 1, 1);
+	}
 }
 
 void ClusteredForwardApp::UploadWorldData(CommandContext& inContext)

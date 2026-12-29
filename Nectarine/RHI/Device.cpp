@@ -218,6 +218,8 @@ Ref<Texture> Device::CreateTexture(const TextureSettings& inSettings, const char
     D3D12_CLEAR_VALUE clear_value = {};
     clear_value.Format = inSettings.Format;
 
+    DXGI_FORMAT srv_format = inSettings.Format;
+
     if (EnumHasAllFlags(inSettings.Flags, ETextureFlags::RenderTarget))
     {
         initial_state = D3D12_RESOURCE_STATE_RENDER_TARGET;
@@ -235,6 +237,9 @@ Ref<Texture> Device::CreateTexture(const TextureSettings& inSettings, const char
         clear_value.DepthStencil.Depth = inSettings.ClearValue.DepthStencil.Depth;
         clear_value.DepthStencil.Stencil = inSettings.ClearValue.DepthStencil.Stencil;
         clear_ptr = &clear_value;
+
+        if (EnumHasAllFlags(inSettings.Flags, ETextureFlags::ShaderResource))
+            srv_format = DXGI_FORMAT_R32_FLOAT; // TEMPORARY
     }
 
     ID3D12ResourceX* resource;
@@ -292,7 +297,7 @@ Ref<Texture> Device::CreateTexture(const TextureSettings& inSettings, const char
         mUploadRingBuffer->SubmitUpload(allocation);
     }
 
-    CreateTextureViews(texture);
+    CreateTextureViews(texture, srv_format);
 
     texture->SetResourceState(initial_state);
 
@@ -375,7 +380,7 @@ Ref<Texture> Device::CreateTextureForSwapChain(ID3D12ResourceX* inResource, uint
     texture->GetResource()->SetName(TO_WSTRING(std::format("Back Buffer {}", inIndex).c_str()));
 
     // texture->mSRV = CreateSRV(texture, TextureSRVSettings(0, 1));
-    CreateTextureViews(texture);
+    CreateTextureViews(texture, texture->GetFormat());
 
     // DescriptorAllocation rtv = mRtvHeap->Allocate();
     // mDevice->CreateRenderTargetView(texture->GetResource(), nullptr, rtv.CPUHandle);
@@ -443,7 +448,7 @@ Ref<Buffer> Device::CreateBuffer(const BufferSettings& inSettings, const char* i
     return buffer;
 }
 
-void Device::CreateTextureViews(Texture* inTexture)
+void Device::CreateTextureViews(Texture* inTexture, DXGI_FORMAT inSRVFormat)
 {
     const TextureSettings& Settings = inTexture->GetSettings();
 
@@ -454,7 +459,7 @@ void Device::CreateTextureViews(Texture* inTexture)
     {
         D3D12_SHADER_RESOURCE_VIEW_DESC desc = {};
 
-        desc.Format = Settings.Format;
+        desc.Format = inSRVFormat;
         desc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 
         switch (Settings.Type)

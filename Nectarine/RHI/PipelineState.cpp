@@ -82,29 +82,29 @@ void PipelineStateSettings::SetPrimitiveTopology(D3D12_PRIMITIVE_TOPOLOGY_TYPE i
 	mStream.PrimitiveTopology = inTopologyType;
 }
 
-void PipelineStateSettings::SetVertexShader(const char* inShaderPath, const char* inEntryPoint)
+void PipelineStateSettings::SetVertexShader(const char* inShaderPath, const char* inEntryPoint, Span<ShaderDefine> inDefines)
 {
-	mShaderSettings[(int)EShaderType::Vertex] = { inShaderPath, inEntryPoint };
+	mShaderSettings[(int)EShaderType::Vertex] = { inShaderPath, inEntryPoint, inDefines.ToVector() };
 }
 
-void PipelineStateSettings::SetPixelShader(const char* inShaderPath, const char* inEntryPoint)
+void PipelineStateSettings::SetPixelShader(const char* inShaderPath, const char* inEntryPoint, Span<ShaderDefine> inDefines)
 {
-	mShaderSettings[(int)EShaderType::Pixel] = { inShaderPath, inEntryPoint };
+	mShaderSettings[(int)EShaderType::Pixel] = { inShaderPath, inEntryPoint, inDefines.ToVector() };
 }
 
-void PipelineStateSettings::SetComputeShader(const char* inShaderPath, const char* inEntryPoint)
+void PipelineStateSettings::SetComputeShader(const char* inShaderPath, const char* inEntryPoint, Span<ShaderDefine> inDefines)
 {
-	mShaderSettings[(int)EShaderType::Compute] = { inShaderPath, inEntryPoint };
+	mShaderSettings[(int)EShaderType::Compute] = { inShaderPath, inEntryPoint, inDefines.ToVector() };
 }
 
-void PipelineStateSettings::SetMeshShader(const char* inShaderPath, const char* inEntryPoint)
+void PipelineStateSettings::SetMeshShader(const char* inShaderPath, const char* inEntryPoint, Span<ShaderDefine> inDefines)
 {
-	mShaderSettings[(int)EShaderType::Mesh] = { inShaderPath, inEntryPoint };
+	mShaderSettings[(int)EShaderType::Mesh] = { inShaderPath, inEntryPoint, inDefines.ToVector() };
 }
 
-void PipelineStateSettings::SetAmplificationShader(const char* inShaderPath, const char* inEntryPoint)
+void PipelineStateSettings::SetAmplificationShader(const char* inShaderPath, const char* inEntryPoint, Span<ShaderDefine> inDefines)
 {
-	mShaderSettings[(int)EShaderType::Amplification] = { inShaderPath, inEntryPoint };
+	mShaderSettings[(int)EShaderType::Amplification] = { inShaderPath, inEntryPoint, inDefines.ToVector() };
 }
 
 PipelineState::PipelineState(Device* inDevice, const PipelineStateSettings& inSettings)

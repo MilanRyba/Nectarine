@@ -64,6 +64,8 @@ private:
 
 	void CreateRenderTargets(uint32_t inWidth, uint32_t inHeight);
 
+	void RenderScene(CommandContext& inContext);
+
 	void UploadWorldData(CommandContext& inContext);
 
 	/// Upload contents of the mMainView and FrameConstants into a GPU buffer.
@@ -90,12 +92,17 @@ private:
 	Froxelizer mFroxelizer;
 
 	Ref<RootSignature> mRootSignature;
-	Ref<PipelineState> mPSOStandard;
-	Ref<PipelineState> mPSOMesh;
+
+	Ref<PipelineState> mPSODepthPrepass;
+
+	Ref<PipelineState> mPSOForward;
+	Ref<PipelineState> mPSOForwardDepthPrepass;
+
 	Ref<Texture> mRenderTarget;
 	Ref<Texture> mDepthBuffer;
 
 	DXGI_FORMAT mRTFormat[1] = { DXGI_FORMAT_R16G16B16A16_FLOAT };
+	DXGI_FORMAT mDepthFormat = DXGI_FORMAT_D32_FLOAT;
 
 	Ref<PipelineState> mPSOComposite;
 	Ref<Texture> mCompositeTarget;
@@ -106,5 +113,5 @@ private:
 	float mSunAzimuth = 45.0f;
 	float mSunElevation = 45.0f;
 	float mExposure = 2.0f;
-	bool mUseMeshShaders = true;
+	bool mDepthPrepass = false;
 };

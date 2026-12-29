@@ -58,7 +58,8 @@ public:
 	// TODO: At the moment we create a 'generic' SRV and UAV (spanning the entire resource, only first mip for UAVs...).
 	//       In the future we should allow for a finer control over creating these views,  
 	//       especially when we start dealing with mip maps for textures.
-	void CreateTextureViews(Texture* inTexture);
+	// TODO: inSRVFormat is temporary because we need a different format for reading the depth buffer.
+	void CreateTextureViews(Texture* inTexture, DXGI_FORMAT inSRVFormat);
 	void CreateBufferViews(Buffer* inBuffer);
 
 	void FreeResourceDescriptor(ResourceView& inResourceView);

@@ -26,11 +26,13 @@ ConstantBuffer<PassConstants> cPass : register(b1);
 struct PixelShaderInputs
 {
     float4 Position : SV_POSITION;
+    
+#ifndef DEPTH_ONLY
     float3 PositionWS : POSITION_WS;
     float3 Normal : NORMAL;
     float4 Tangent : TANGENT;
     float2 UV : UV;
-    nointerpolation uint MeshletIdx : MESHLET_IDX;
+#endif // DEPTH_ONLY
 };
 
 struct Vertex
@@ -46,35 +48,30 @@ Vertex LoadVertexAttributes(MeshData inMesh, uint inVertexId)
     // TODO: Later, this is where we will do unpacking
     Vertex v;
     v.Position = inMesh.DataBuffer.LoadObject<float3>(inVertexId, inMesh.PositionsOffset);
+    
+#ifndef DEPTH_ONLY
     v.Normal = inMesh.DataBuffer.LoadObject<float3>(inVertexId, inMesh.NormalsOffset);
     v.Tangent = inMesh.DataBuffer.LoadObject<float4>(inVertexId, inMesh.TangentsOffset);
     v.UV = inMesh.DataBuffer.LoadObject<float2>(inVertexId, inMesh.UVsOffset);
+#endif // DEPTH_ONLY
     return v;
 }
 
-PixelShaderInputs GetPixelShaderInputs(MeshData inMesh, uint inVertexId, float4x4 inLocalToWorld, uint inMeshletIdx)
+PixelShaderInputs GetPixelShaderInputs(MeshData inMesh, uint inVertexId, float4x4 inLocalToWorld)
 {
     Vertex v = LoadVertexAttributes(inMesh, inVertexId);
     
     PixelShaderInputs psi;
     float4 positionWS = mul(inLocalToWorld, float4(v.Position, 1.0));
-    psi.PositionWS = positionWS.xyz;
     psi.Position = mul(cView.WorldToClip, positionWS);
     
+#ifndef DEPTH_ONLY
+    psi.PositionWS = positionWS.xyz;
     psi.Normal = normalize(mul((float3x3)inLocalToWorld, v.Normal));
     psi.Tangent = float4(normalize(mul((float3x3)inLocalToWorld, v.Tangent.xyz)), v.Tangent.w);
     psi.UV = v.UV;
-    psi.MeshletIdx = inMeshletIdx;
+#endif // DEPTH_ONLY
     
-    return psi;
-}
-
-PixelShaderInputs VSMain(uint inVertexId : SV_VertexID)
-{
-    InstanceData instance = GetInstance(cInstance.Idx);
-    MeshData mesh = GetMesh(instance.MeshIdx);
-
-    PixelShaderInputs psi = GetPixelShaderInputs(mesh, inVertexId, instance.LocalToWorld, 1);
     return psi;
 }
 
@@ -98,7 +95,7 @@ void MSMain(
     for (uint i = groupThreadId; i < meshlet.VertexCount; i += NUM_MESH_SHADER_THREADS)
     {
         uint vertex_id = mesh.DataBuffer.LoadObject<uint>(meshlet.VertexOffset + i, mesh.MeshletVerticesOffset);
-        PixelShaderInputs psi = GetPixelShaderInputs(mesh, vertex_id, instance.LocalToWorld, groupId);
+        PixelShaderInputs psi = GetPixelShaderInputs(mesh, vertex_id, instance.LocalToWorld);
         vertices[i] = psi;
     }
     
