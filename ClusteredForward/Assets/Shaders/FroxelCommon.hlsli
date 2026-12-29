@@ -14,6 +14,11 @@ struct FroxelizerParams
     uint FroxelAABBsSRV;
     uint FroxelAABBsUAV;
     
+    // Buffer with flags for each froxel determining if it is active this frame.
+	// Only active froxels will be considered for light assignment.
+    uint ActiveFroxelFlagsSRV;
+    uint ActiveFroxelFlagsUAV;
+    
     // Buffer for storing indices of visible lights. Each froxel builds it's own list and writes it here.
     uint LightIndicesSRV;
     uint LightIndicesUAV;

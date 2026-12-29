@@ -22,17 +22,17 @@ public:
 	/// These AABB's are defined in view space so they only need to be recomputed 
 	/// when the size of the froxel grid or the screen dimensions change.
 	/// @param inContext Context for recording commands.
-	void FroxelizeFrustum(CommandContext& inContext, const FrameContext& inFrameContext);
+	void FroxelizeFrustum(CommandContext& inContext, const FrameContext& inFrameContext) const;
 
 	/// Build a light index buffer containing indices for all visible lights per froxel.
 	/// @param inContext Context for recording commands.
 	/// @param inDepthBuffer Depth buffer created from a depth prepass. If nullptr is passed in, then a standard light assignment is performed. 
 	///                      Otherwise, the froxelizer performs additional passes to find active froxels to speed up the subsequent assignment.
-	void CullLights(CommandContext& inContext, const FrameContext& inFrameContext, Texture* inDepthBuffer);
+	void CullLights(CommandContext& inContext, const FrameContext& inFrameContext, Texture* inDepthBuffer) const;
 
 	/// Adds barriers for transitioning light index and froxel records buffer to pixel shader resources.
 	/// @return SRV of the froxelizer buffer. This buffer is used to access anything Froxelizer related.
-	uint32_t PrepareForShading(CommandContext& inContext);
+	uint32_t PrepareForShading(CommandContext& inContext) const;
 
 	/// Stash sync point for when the current readback operation completes.
 	/// @param inSyncPoint Synchronization point that is singaled after the most recent readback is completed.
@@ -41,7 +41,9 @@ public:
 	void DrawUI();
 
 private:
-	void AssignLightsToFroxels(CommandContext& inContext, const FrameContext& inFrameContext);
+	void DetectActiveFroxels(CommandContext& inContext, const FrameContext& inFrameContext, Texture* inDepthBuffer) const;
+
+	void AssignLightsToFroxels(CommandContext& inContext, const FrameContext& inFrameContext) const;
 
 	/// Go through any pending buffers that have their readbacks finished and gather statistics.
 	void GatherStatistics();
@@ -57,7 +59,8 @@ private:
 	int mNumFroxelsZ = 32;      ///< Number of froxels along the Z axis.
 
 	static const uint32_t cAverageNumLightsPerFroxel = 32; ///< An estimate of the average number of intersecting lights per froxel's AABB.
-	static const uint32_t cMaxLightsPerFroxel = 256; ///< The maximum number of lights any froxel can write. See MAX_FROXEL_LIGHT_COUNT in AssignLights.hlsl.
+	static const uint32_t cMaxLightsPerFroxel = 256;       ///< The maximum number of lights any froxel can write.
+	                                                       ///< See MAX_FROXEL_LIGHT_COUNT in AssignLights.hlsl.
 
 	struct FroxelizerParams
 	{
@@ -68,6 +71,11 @@ private:
 		/// Buffer containing AABB's for each froxel as a result of froxelization.
 		uint32_t FroxelAABBsSRV;
 		uint32_t FroxelAABBsUAV;
+
+		/// Buffer with flags for each froxel determining if it is active this frame.
+		/// Only active froxels will be considered for light assignment.
+		uint32_t ActiveFroxelFlagsSRV;
+		uint32_t ActiveFroxelFlagsUAV;
 
 		/// Buffer for storing indices of visible lights. Each froxel builds it's own list and writes it here.
 		uint32_t LightIndicesSRV;
@@ -86,6 +94,9 @@ private:
 	Ref<PipelineState> mPSOFroxelizeFrustum;
 	Ref<Buffer> mFroxelAABBs;
 
+	Ref<PipelineState> mPSODetectActiveFroxels;
+	Ref<Buffer> mActiveFroxelFlags;
+
 	struct FroxelRecord
 	{
 		uint32_t Offset;
@@ -94,7 +105,7 @@ private:
 
 	Ref<PipelineState> mPSOAssignLights;
 	Ref<Buffer> mLightIndexBuffer; ///< Contains indices of visible lights for each froxel.
-	Ref<Buffer> mFroxelRecords; //< Stores the number of visible lights in each froxel.
+	Ref<Buffer> mFroxelRecords;
 	Ref<Buffer> mLightListIndexCounter;
 
 	static const int cFrameLatency = 2;
