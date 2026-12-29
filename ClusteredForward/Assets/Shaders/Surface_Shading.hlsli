@@ -3,6 +3,7 @@
 #include "Surface_BRDF.hlsli"
 #include "CommonGetters.hlsli"
 #include "Common.hlsli"
+#include "FroxelCommon.hlsli"
 
 // Data describing the material's properties as computed by the user's materialcode.
 struct MaterialInputs
@@ -137,22 +138,16 @@ float3 GetLightComplexityColor(float lightCount)
     return lerp(colors[index], colors[index + 1], blend);
 }
 
-struct FroxelRecord
-{
-    uint Offset;
-    uint NumLights;
-};
-
 void EvaluatePunctualLights(const SurfaceParams inSurface, inout float3 outColor)
 {
     uint num_lights;
     if (cPass.EnableClusteredForward)
     {
-        StructuredBuffer<FroxelRecord> FroxelRecords = ResourceDescriptorHeap[cPass.FroxelRecordsSRV];
+        StructuredBuffer<FroxelRecord> FroxelRecords = ResourceDescriptorHeap[Froxelizer.FroxelRecordsSRV];
         FroxelRecord record = FroxelRecords[Shading.FroxelIdx];
         num_lights = record.NumLights;
     
-        StructuredBuffer<uint> FroxelLightIndices = ResourceDescriptorHeap[cPass.FroxelLightIndicesSRV];
+        StructuredBuffer<uint> FroxelLightIndices = ResourceDescriptorHeap[Froxelizer.LightIndicesSRV];
     
         for (uint i = record.Offset; i < record.Offset + record.NumLights; i++)
         {

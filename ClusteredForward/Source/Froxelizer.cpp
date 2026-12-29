@@ -35,24 +35,24 @@ void Froxelizer::UpdateResources()
 {
 	uint32_t froxel_gridX = Math::DivideAndRoundUp(mView->ViewportDimensions.x, mFroxelScreenSize);
 	uint32_t froxel_gridY = Math::DivideAndRoundUp(mView->ViewportDimensions.y, mFroxelScreenSize);
-	mFroxelGridDim = Uint3(froxel_gridX, froxel_gridY, mNumFroxelsZ);
+	mParams.GridDimensions = Uint3(froxel_gridX, froxel_gridY, mNumFroxelsZ);
 
-	uint32_t num_froxels_prev = mNumFroxels;
-	mNumFroxels = mFroxelGridDim.x * mFroxelGridDim.y * mFroxelGridDim.z;
-	if (mNumFroxels == 0 || mNumFroxels == num_froxels_prev)
+	uint32_t num_froxels_prev = mStats.TotalNumFroxels;
+	mStats.TotalNumFroxels = mParams.GridDimensions.x * mParams.GridDimensions.y * mParams.GridDimensions.z;
+	if (mStats.TotalNumFroxels == 0 || mStats.TotalNumFroxels == num_froxels_prev)
 		return;
 
 	BufferSettings settings;
 
-	settings = BufferSettings::CreateStructured(mNumFroxels, sizeof(Vector4) * 2, EBufferFlags::ShaderResource | EBufferFlags::UnorderedAccess);
+	settings = BufferSettings::CreateStructured(mStats.TotalNumFroxels, sizeof(Vector4) * 2, EBufferFlags::ShaderResource | EBufferFlags::UnorderedAccess);
 	mFroxelAABBs = mDevice->CreateBuffer(settings, "Froxel AABBs");
 
-	settings = BufferSettings::CreateStructured(mNumFroxels * cAverageNumLightsPerFroxel, sizeof(uint32_t), EBufferFlags::ShaderResource | EBufferFlags::UnorderedAccess);
+	settings = BufferSettings::CreateStructured(mStats.TotalNumFroxels * cAverageNumLightsPerFroxel, sizeof(uint32_t), EBufferFlags::ShaderResource | EBufferFlags::UnorderedAccess);
 	mLightIndexBuffer = mDevice->CreateBuffer(settings, "Light Index Buffer");
 
 	mStats.TotalLightIndices = mLightIndexBuffer->GetNumElements();
 
-	settings = BufferSettings::CreateStructured(mNumFroxels, sizeof(FroxelRecord), EBufferFlags::ShaderResource | EBufferFlags::UnorderedAccess);
+	settings = BufferSettings::CreateStructured(mStats.TotalNumFroxels, sizeof(FroxelRecord), EBufferFlags::ShaderResource | EBufferFlags::UnorderedAccess);
 	mFroxelRecords = mDevice->CreateBuffer(settings, "Froxel Records");
 
 	settings = BufferSettings::CreateRaw(sizeof(uint32_t), EBufferFlags::UnorderedAccess);
@@ -61,6 +61,19 @@ void Froxelizer::UpdateResources()
 	settings = BufferSettings::CreateReadback(mFroxelRecords->GetSize());
 	mReadbackSlots[0].ReadbackBuffer = mDevice->CreateBuffer(settings, "Froxel Readback 0");
 	mReadbackSlots[1].ReadbackBuffer = mDevice->CreateBuffer(settings, "Froxel Readback 1");
+
+	mParams.FroxelSize = mFroxelScreenSize;
+	mParams.GridParams = GetFroxelGridParams();
+	mParams.FroxelAABBsSRV = mFroxelAABBs->GetSRV();
+	mParams.FroxelAABBsUAV = mFroxelAABBs->GetUAV();
+	mParams.LightIndicesSRV = mLightIndexBuffer->GetSRV();
+	mParams.LightIndicesUAV = mLightIndexBuffer->GetUAV();
+	mParams.FroxelRecordsSRV = mFroxelRecords->GetSRV();
+	mParams.FroxelRecordsUAV = mFroxelRecords->GetUAV();
+	mParams.LightListIndexCounterUAV = mLightListIndexCounter->GetUAV();
+
+	settings = BufferSettings::CreateStructured(1, sizeof(FroxelizerParams));
+	mFroxelizerBuffer = mDevice->CreateBuffer(settings, "Froxelizer Buffer", &mParams);
 }
 
 void Froxelizer::FroxelizeFrustum(CommandContext& inContext, const FrameContext& inFrameContext)
@@ -71,69 +84,38 @@ void Froxelizer::FroxelizeFrustum(CommandContext& inContext, const FrameContext&
 	
 	inContext.SetPipelineState(mPSOFroxelizeFrustum->Get());
 	inContext.SetComputeRootSignature(mCommonRootSignature);
-	
-	struct FroxelizeConstants
-	{
-		Uint3 FroxelGridDimensions;
-		uint32_t FroxelAABBsUAV;
-		Uint2 FroxelSize;
-	} constants;
-	constants.FroxelSize = Uint2(mFroxelScreenSize);
-	constants.FroxelGridDimensions = mFroxelGridDim;
-	constants.FroxelAABBsUAV= mFroxelAABBs->GetUAV();
-	inContext.SetRootCBV(ResourceBinding::PerInstance, constants);
+
+	inContext.SetRootCBV(ResourceBinding::PerInstance, mFroxelizerBuffer->GetSRV());
 	
 	mView->BindViewConstants(inContext);
 	inFrameContext.BindFrameConstants(inContext);
 
-	inContext.Dispatch(Math::NumberOfThreadGroups(mFroxelGridDim.x, 4, mFroxelGridDim.y, 4, mFroxelGridDim.z, 4));
+	Uint3 thread_group_size = Uint3(4, 4, 4);
+	inContext.Dispatch(Math::NumberOfThreadGroups(mParams.GridDimensions, thread_group_size));
 }
 
-void Froxelizer::AssignLightsToFroxels(CommandContext& inContext, const FrameContext& inFrameContext)
+void Froxelizer::CullLights(CommandContext& inContext, const FrameContext& inFrameContext, Texture* inDepthBuffer)
 {
+	if (inDepthBuffer == nullptr)
 	{
-		NCR_PROFILE_GPU_SCOPE("Assign Lights", inContext);
-
-		inContext.AddBarrier(mFroxelAABBs, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-		inContext.AddBarrier(mLightIndexBuffer, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-		inContext.AddBarrier(mFroxelRecords, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-		inContext.AddBarrier(mLightListIndexCounter, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-
-		inContext.SetPipelineState(mPSOAssignLights->Get());
-		inContext.SetComputeRootSignature(mCommonRootSignature);
-
-		inContext.ClearBufferUint(mLightListIndexCounter);
-
-		struct
-		{
-			Uint3 FroxelGridDim;
-			uint32_t FroxelAABBsSRV;
-			uint32_t LightIndicesUAV;
-			uint32_t FroxelRecordsUAV;
-			uint32_t LightListIndexCounterUAV;
-		} params;
-		params.FroxelGridDim = mFroxelGridDim;
-		params.FroxelAABBsSRV = mFroxelAABBs->GetSRV();
-		params.LightIndicesUAV = mLightIndexBuffer->GetUAV();
-		params.FroxelRecordsUAV = mFroxelRecords->GetUAV();
-		params.LightListIndexCounterUAV = mLightListIndexCounter->GetUAV();
-		inContext.SetRootCBV(ResourceBinding::PerInstance, params);
-
-		mView->BindViewConstants(inContext);
-		inFrameContext.BindFrameConstants(inContext);
-
-		inContext.Dispatch(mFroxelGridDim.x, mFroxelGridDim.y, mFroxelGridDim.z);
+		AssignLightsToFroxels(inContext, inFrameContext);
 	}
-
-	// Readback froxel records for debugging
+	else
 	{
-		NCR_PROFILE_GPU_SCOPE("Readback Froxel Records", inContext);
-	
-		inContext.AddBarrier(mFroxelRecords, D3D12_RESOURCE_STATE_COPY_SOURCE);
-		const Buffer* readback = mReadbackSlots[mCurrentSlot % cFrameLatency].ReadbackBuffer;
-		uint64_t size = readback->GetSize();
-		inContext.CopyBuffer(readback, 0, mFroxelRecords, 0, size);
+		// 1. Screen space pass to find active froxels
+		// 2. Find unique froxels
+		// 3. Build indirect dispatch args buffer
+		// 4. AssignLightsToFroxels via ExecuteIndirect
+		AssignLightsToFroxels(inContext, inFrameContext);
 	}
+}
+
+uint32_t Froxelizer::PrepareForShading(CommandContext& inContext)
+{
+	inContext.AddBarrier(mLightIndexBuffer, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+	inContext.AddBarrier(mFroxelRecords, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+
+	return mFroxelizerBuffer->GetSRV();
 }
 
 void Froxelizer::StashReadbackSync(const SyncPoint& inSyncPoint)
@@ -170,8 +152,8 @@ void Froxelizer::DrawUI()
 		float bufferUtilization = mStats.TotalLightIndices > 0
 			? 100.0f * static_cast<float>(mStats.TotalLightIndicesUsed) / static_cast<float>(mStats.TotalLightIndices) : 0.0f;
 
-		float emptyFroxelPercentage = mNumFroxels > 0
-			? 100.0f * static_cast<float>(mStats.EmptyFroxels) / static_cast<float>(mNumFroxels) : 0.0f;
+		float emptyFroxelPercentage = mStats.TotalNumFroxels > 0
+			? 100.0f * static_cast<float>(mStats.EmptyFroxels) / static_cast<float>(mStats.TotalNumFroxels) : 0.0f;
 
 		// Light index buffer statistics
 		ImGui::SeparatorText("Light Index Buffer");
@@ -184,13 +166,13 @@ void Froxelizer::DrawUI()
 		// Froxel statistics
 		ImGui::SeparatorText("Froxel Statistics");
 
-		ImGui::Text("Grid Dimensions: (%u, %u, %u)", mFroxelGridDim.x, mFroxelGridDim.y, mFroxelGridDim.z);
-		ImGui::Text("Total Froxels: %u", mNumFroxels);
+		ImGui::Text("Grid Dimensions: (%u, %u, %u)", mParams.GridDimensions.x, mParams.GridDimensions.y, mParams.GridDimensions.z);
+		ImGui::Text("Total Froxels: %u", mStats.TotalNumFroxels);
 		ImGui::Text("Average Lights per Froxel: %.2f", mStats.AverageLightsPerFroxel);
 		ImGui::Text("Maximum Lights in a Froxel: %u", mStats.MaxLightsInFroxel);
 		ImGui::Text("Empty Froxels: %u (%.1f%%)", mStats.EmptyFroxels, emptyFroxelPercentage);
 
-		ImGui::PlotHistogram("Lights per froxel", mStats.Histogram.data(), mStats.Histogram.size(), 0, nullptr, 0.0f, FLT_MAX, ImVec2(0, 125));
+		ImGui::PlotHistogram("Lights per froxel", mStats.Histogram.data(), (int)mStats.Histogram.size(), 0, nullptr, 0.0f, FLT_MAX, ImVec2(0, 125));
 
 		ImGui::SliderInt("Histogram Bins", &mNumHistogramBins, 32, 256);
 
@@ -198,15 +180,37 @@ void Froxelizer::DrawUI()
 	}
 }
 
-Vector2 Froxelizer::GetFroxelGridParams() const
+void Froxelizer::AssignLightsToFroxels(CommandContext& inContext, const FrameContext& inFrameContext)
 {
-	const float Near = mView->Camera.GetNear();
-	const float Far = mView->Camera.GetFar();
+	{
+		NCR_PROFILE_GPU_SCOPE("Assign Lights", inContext);
 
-	Vector2 params;
-	params.x = (float)mNumFroxelsZ / log(Far / Near);
-	params.y = ((float)mNumFroxelsZ * log(Near)) / log(Far / Near);
-	return params;
+		inContext.AddBarrier(mFroxelAABBs, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+		inContext.AddBarrier(mLightIndexBuffer, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+		inContext.AddBarrier(mFroxelRecords, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+		inContext.AddBarrier(mLightListIndexCounter, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+
+		inContext.SetPipelineState(mPSOAssignLights->Get());
+		inContext.SetComputeRootSignature(mCommonRootSignature);
+
+		inContext.ClearBufferUint(mLightListIndexCounter);
+
+		inContext.SetRootCBV(ResourceBinding::PerInstance, mFroxelizerBuffer->GetSRV());
+		mView->BindViewConstants(inContext);
+		inFrameContext.BindFrameConstants(inContext);
+
+		inContext.Dispatch(mParams.GridDimensions);
+	}
+
+	// Readback froxel records for debugging
+	{
+		NCR_PROFILE_GPU_SCOPE("Readback Froxel Records", inContext);
+
+		inContext.AddBarrier(mFroxelRecords, D3D12_RESOURCE_STATE_COPY_SOURCE);
+		const Buffer* readback = mReadbackSlots[mCurrentSlot % cFrameLatency].ReadbackBuffer;
+		uint64_t size = readback->GetSize();
+		inContext.CopyBuffer(readback, 0, mFroxelRecords, 0, size);
+	}
 }
 
 void Froxelizer::GatherStatistics()
@@ -225,7 +229,7 @@ void Froxelizer::GatherStatistics()
 		mStats.MaxLightsInFroxel = 0;
 		mStats.EmptyFroxels = 0;
 
-		for (uint32_t i = 0; i < mNumFroxels; i++)
+		for (uint32_t i = 0; i < mStats.TotalNumFroxels; i++)
 		{
 			const FroxelRecord& record = data[i];
 			const uint32_t lightCount = record.NumLights;
@@ -240,7 +244,7 @@ void Froxelizer::GatherStatistics()
 			mStats.MaxLightsInFroxel = Math::Max(mStats.MaxLightsInFroxel, lightCount);
 			mStats.EmptyFroxels += lightCount == 0 ? 1 : 0;
 		}
-		mStats.AverageLightsPerFroxel = (float)mStats.TotalLightIndicesUsed / (mNumFroxels);
+		mStats.AverageLightsPerFroxel = (float)mStats.TotalLightIndicesUsed / (mStats.TotalNumFroxels);
 
 		mStats.Histogram.resize(mNumHistogramBins + 1);
 		for (uint32_t i = 0; i < mStats.Histogram.size(); ++i)
@@ -250,4 +254,15 @@ void Froxelizer::GatherStatistics()
 
 		mSlotToReadback++;
 	}
+}
+
+Vector2 Froxelizer::GetFroxelGridParams() const
+{
+	const float Near = mView->Camera.GetNear();
+	const float Far = mView->Camera.GetFar();
+
+	Vector2 params;
+	params.x = (float)mNumFroxelsZ / log(Far / Near);
+	params.y = ((float)mNumFroxelsZ * log(Near)) / log(Far / Near);
+	return params;
 }

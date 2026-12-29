@@ -1,6 +1,7 @@
 #include "Common.hlsli"
 #include "CommonGetters.hlsli"
 #include "Samplers.hlsli"
+#include "FroxelCommon.hlsli"
 
 struct InstanceConstants
 {
@@ -10,14 +11,9 @@ ConstantBuffer<InstanceConstants> cInstance : register(b0);
 
 struct PassConstants
 {
-    uint3 FroxelGridDim; // Dimensions of the froxel grid
-    uint FroxelRecordsSRV;
-    uint2 FroxelSize; // Size in pixels of a froxel in screen space
-    float2 FroxelGridParams; // X = scale, Y = bias for calculating the a slice from depth. See Froxelizer.
-    
-    uint FroxelLightIndicesSRV;
     uint EnableFroxelViz;
     uint EnableClusteredForward;
+    uint FroxelizerBufferSRV;
 };
 ConstantBuffer<PassConstants> cPass : register(b1);
 
@@ -134,24 +130,10 @@ void GetMaterialInputs(const MaterialData inMaterialData, float2 inUV, out Mater
     outMaterial.Reflectance = 0.5;
 }
 
-// Convert device depth to a linear view space depth.
-float LinearizeDepth(float inDeviceDepth, float inNearPlane, float inFarPlane)
-{
-    return (inNearPlane * inFarPlane) / (inFarPlane - inDeviceDepth * (inFarPlane - inNearPlane));
-}
-
-uint GetFroxelIndex(const float2 inScreenPos, float inViewDepth)
-{
-    uint3 froxel_coord;
-    froxel_coord.xy = uint2(floor(inScreenPos / cPass.FroxelSize));
-    froxel_coord.z = (uint)floor(log(max(inViewDepth, cView.NearPlane)) * cPass.FroxelGridParams.x - cPass.FroxelGridParams.y);
-
-    froxel_coord = min(froxel_coord, cPass.FroxelGridDim - 1);
-    return Flatten3D(froxel_coord, cPass.FroxelGridDim.xy);
-}
-
 float4 PSMain(PixelShaderInputs inPSI) : SV_Target
 {
+    SetFroxelizerParams(cPass.FroxelizerBufferSRV);
+    
     InstanceData instance = GetInstance(cInstance.Idx);
     MaterialData material = GetMaterial(instance.MaterialIdx);
     

@@ -154,7 +154,7 @@ void CommandContext::Dispatch(uint32_t inThreadGroupsX, uint32_t inThreadGroupsY
 	mCommandList->Dispatch(inThreadGroupsX, inThreadGroupsY, inThreadGroupsZ);
 }
 
-void CommandContext::Dispatch(const Int3& inGroupCounts)
+void CommandContext::Dispatch(const Uint3& inGroupCounts)
 {
 	Dispatch(inGroupCounts.x, inGroupCounts.y, inGroupCounts.z);
 }

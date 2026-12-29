@@ -49,7 +49,7 @@ struct BufferSettings
 		return { .Size = inNumBytes, .ElementSize = 4, .Flags = inFlags | EBufferFlags::Raw | EBufferFlags::ShaderResource };
 	}
 
-	static BufferSettings CreateReadback(uint32_t inNumBytes)
+	static BufferSettings CreateReadback(uint64_t inNumBytes)
 	{
 		NCR_ASSERT(inNumBytes % 4 == 0);
 		return { .Size = inNumBytes, .ElementSize = 4, .Flags = EBufferFlags::Readback };

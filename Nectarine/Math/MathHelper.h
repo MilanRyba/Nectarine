@@ -62,10 +62,10 @@ namespace Math {
 
 	uint32_t NumberOfMipmapLevels(uint32_t inWidth, uint32_t inHeight);
 
-	Int3 NumberOfThreadGroups(uint32_t inThreadsX = 1, uint32_t inGroupSizeX = 1, 
-							  uint32_t inThreadsY = 1, uint32_t inGroupSizeY = 1, 
-							  uint32_t inThreadsZ = 1, uint32_t inGroupSizeZ = 1);
-	Int3 NumberOfThreadGroups(const Int3& inNumThreads, const Int3& inThreadGroupSize);
+	Uint3 NumberOfThreadGroups(uint32_t inThreadsX = 1, uint32_t inGroupSizeX = 1,
+							   uint32_t inThreadsY = 1, uint32_t inGroupSizeY = 1, 
+							   uint32_t inThreadsZ = 1, uint32_t inGroupSizeZ = 1);
+	Uint3 NumberOfThreadGroups(const Uint3& inNumThreads, const Uint3& inThreadGroupSize);
 
 	Matrix CreatePerspectiveMatrix(float inFOV, float inAspectRatio, float inNearPlane, float inFarPlane);
 	Matrix CreatePerspectiveOffCenterMatrix(float inLeft, float inRight, float inBottom, float inTop, float inNearPlane, float inFarPlane);

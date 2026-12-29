@@ -27,6 +27,13 @@ bool SphereAABBIntersection(float3 sphereCenter, float sphereRadius, float3 aabb
     return distanceSquared <= sphereRadius * sphereRadius;
 }
 
+float3 RayFromOriginIntersectZ(float3 inDirection, float inZ)
+{
+    const float3 Normal = float3(0, 0, 1);
+    float t = inZ / dot(inDirection, Normal);
+    return t * inDirection;
+}
+
 float Square(float inV)
 {
     return inV * inV;
@@ -139,6 +146,12 @@ ModFuncionDef(float)
 ModFuncionDef(float2)
 ModFuncionDef(float3)
 ModFuncionDef(float4)
+
+// Convert device depth to a linear view space depth.
+float LinearizeDepth(float inDeviceDepth, float inNearPlane, float inFarPlane)
+{
+    return (inNearPlane * inFarPlane) / (inFarPlane - inDeviceDepth * (inFarPlane - inNearPlane));
+}
 
 // Convert clip space coordinates to view space, where
 // X, Y are [-1, 1], 

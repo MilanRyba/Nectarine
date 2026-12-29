@@ -84,7 +84,7 @@ void ClusteredForwardApp::Initialize()
 		settings.SetName("PSO Forward");
 		mPSOForward = new PipelineState(mDevice, settings);
 		
-		settings.SetDepthTest(D3D12_COMPARISON_FUNC_EQUAL);
+		settings.SetDepthTest(D3D12_COMPARISON_FUNC_LESS_EQUAL);
 		settings.SetDepthWrite(false);
 		settings.SetName("PSO Forward Depth Prepass");
 		mPSOForwardDepthPrepass = new PipelineState(mDevice, settings);
@@ -97,6 +97,8 @@ void ClusteredForwardApp::Initialize()
 	}
 
 	mFroxelizer.Initialize(mDevice, mRootSignature, &mMainView);
+
+	mWindow.Maximize();
 }
 
 void ClusteredForwardApp::Shutdown()
@@ -138,27 +140,35 @@ void ClusteredForwardApp::Update()
 	if (sShowSettings)
 	{
 		ImGui::Begin("Settings", &sShowSettings);
-		if (ImGui::CollapsingHeader("Rendering"))
+		if (ImGui::CollapsingHeader("General"))
 		{
-			ImGui::Checkbox("Depht Prepass", &mDepthPrepass);
+			ImGui::Checkbox("Depth Prepass", &mSettings.DepthPrepass);
 
-			ImGui::Checkbox("Show Light Complexity", (bool*)(&mMainPassConstants.EnableFroxelViz));
-			ImGuiHelper::AddTooltip(
-				"Display a heatmap showing how many lights each point in the scene evaluated.\n"
-				"(Blue (1 light) -> Cyan -> Green -> Yellow -> Red (32+ lights))");
-
-			ImGui::Checkbox("Clustered Forward", (bool*)(&mMainPassConstants.EnableClusteredForward));
+			ImGui::Checkbox("Clustered Forward", &mSettings.EnableClusteredForward);
 			ImGuiHelper::AddTooltip(
 				"Disable the clusterd forward algotithm. This makes every fragment evaluate every light in the scene.");
 
-			ImGui::SliderFloat("Exposure", &mExposure, 0.0f, 7.0f);
+			ImGui::BeginDisabled(!mSettings.DepthPrepass);
+
+			ImGui::Checkbox("Find Active Froxels", &mSettings.FindActiveFroxels);
+			ImGuiHelper::AddTooltip(
+				"Perform additional compute passes to determine froxels containing scene geometry to (hopefully) "
+				"optimize the light assignment pass.\n"
+				"This operation requires a depth prepass to be enabled.");
+
+			ImGui::EndDisabled();
+
+			ImGui::Checkbox("Show Light Complexity", &mSettings.EnableFroxelViz);
+			ImGuiHelper::AddTooltip(
+				"Display a heatmap showing how many lights each point in the scene has evaluated.\n"
+				"(Blue (1 light) -> Cyan -> Green -> Yellow -> Red (32+ lights))");
 		}
 
 		DrawGenerateLightsSettings();
 
 		mFroxelizer.DrawUI();
 
-		if (ImGui::CollapsingHeader("Sun"))
+		if (ImGui::CollapsingHeader("Misc"))
 		{
 			ImGui::SliderFloat("Sun Azimuth", &mSunAzimuth, 0.0f, 360.0f);
 			ImGui::SliderFloat("Sun Elevation", &mSunElevation, -90.0f, 90.0f);
@@ -166,6 +176,8 @@ void ClusteredForwardApp::Update()
 			mWorld.Sunlight.Direction = GetSunDirection();
 			ImGui::ColorEdit3("Sun Color", &mWorld.Sunlight.Color.x);
 			ImGui::DragFloat("Sun Intensity", &mWorld.Sunlight.Intensity, 0.1f, 0.0f, 100.0f, "%.1f");
+
+			ImGui::SliderFloat("Exposure", &mExposure, 0.0f, 7.0f);
 		}
 		ImGui::End();
 	}
@@ -190,7 +202,7 @@ void ClusteredForwardApp::Render()
 		}
 
 		// Depth Prepass
-		if (mDepthPrepass)
+		if (mSettings.DepthPrepass)
 		{
 			NCR_PROFILE_GPU_SCOPE("Depth Prepass", *context);
 
@@ -215,22 +227,20 @@ void ClusteredForwardApp::Render()
 		// However for simplicity and benchmarking, we do it always.
 		mFroxelizer.FroxelizeFrustum(*context, mFrameContext);
 
-		mFroxelizer.AssignLightsToFroxels(*context, mFrameContext);
+		mFroxelizer.CullLights(*context, mFrameContext, mSettings.DepthPrepass ? mDepthBuffer : nullptr);
 
 		// Render Opaque
 		{
 			NCR_PROFILE_GPU_SCOPE("Render Opaque", *context);
 
 			context->AddBarrier(mRenderTarget, D3D12_RESOURCE_STATE_RENDER_TARGET);
-			D3D12_RESOURCE_STATES depth_buffer_state = mDepthPrepass ? D3D12_RESOURCE_STATE_DEPTH_READ : D3D12_RESOURCE_STATE_DEPTH_WRITE;
+			D3D12_RESOURCE_STATES depth_buffer_state = mSettings.DepthPrepass ? D3D12_RESOURCE_STATE_DEPTH_READ : D3D12_RESOURCE_STATE_DEPTH_WRITE;
 			context->AddBarrier(mDepthBuffer, depth_buffer_state);
 
-			Buffer* light_index_buffer = mFroxelizer.GetLightIndexBuffer();
-			Buffer* froxel_records = mFroxelizer.GetFroxelRecords();
-			context->AddBarrier(light_index_buffer, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-			context->AddBarrier(froxel_records, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+			// PrepareForShading does barriers, so we call here to flush all barriers at once
+			mMainPassConstants.FroxelizerBufferSRV = mFroxelizer.PrepareForShading(*context);
 
-			ERenderPassDepthFlags depth_flags = mDepthPrepass ? ERenderPassDepthFlags::None : ERenderPassDepthFlags::ClearDepth;
+			ERenderPassDepthFlags depth_flags = mSettings.DepthPrepass ? ERenderPassDepthFlags::None : ERenderPassDepthFlags::ClearDepth;
 			RenderPassSettings render_pass(mRenderTarget, ERenderPassColorFlags::Clear, mDepthBuffer, depth_flags);
 			context->BeginRenderPass(render_pass);
 
@@ -238,17 +248,14 @@ void ClusteredForwardApp::Render()
 
 			context->SetGraphicsRootSignature(mRootSignature);
 
-			mMainPassConstants.FroxelGridDim = mFroxelizer.GetFroxelGridDim();
-			mMainPassConstants.FroxelSize = mFroxelizer.GetFroxelScreenSize();
-			mMainPassConstants.FroxelGridParams = mFroxelizer.GetFroxelGridParams();
-			mMainPassConstants.FroxelLightIndicesSRV = light_index_buffer->GetSRV();
-			mMainPassConstants.FroxelRecordsSRV = froxel_records->GetSRV();
+			mMainPassConstants.EnableFroxelViz = mSettings.EnableFroxelViz;
+			mMainPassConstants.EnableClusteredForward = mSettings.EnableClusteredForward;
 			context->SetRootCBV(ResourceBinding::PerPass, mMainPassConstants);
 
 			mMainView.BindViewConstants(*context);
 			mFrameContext.BindFrameConstants(*context);
 
-			PipelineState* pipeline = mDepthPrepass ? mPSOForwardDepthPrepass : mPSOForward;
+			PipelineState* pipeline = mSettings.DepthPrepass ? mPSOForwardDepthPrepass : mPSOForward;
 			context->SetPipelineState(pipeline->Get());
 
 			RenderScene(*context);

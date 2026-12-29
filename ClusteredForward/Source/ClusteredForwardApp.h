@@ -21,6 +21,11 @@
 
 struct ClusteredForwardSettings
 {
+	bool DepthPrepass = false;
+	bool FindActiveFroxels = false;
+	bool EnableFroxelViz = false;
+	bool EnableClusteredForward = true;
+
 	static const uint32_t cMaxLightCount = 1024; ///< The maximum number of lights that can be in a scene
 
 	uint32_t NumPointLights = 1024;
@@ -37,14 +42,9 @@ struct ClusteredForwardSettings
 
 struct MainPassConstants
 {
-	Uint3 FroxelGridDim; // Dimensions of the froxel grid
-	uint32_t FroxelRecordsSRV;
-	Uint2 FroxelSize; // Size in pixels of a froxel in screen space
-	Vector2 FroxelGridParams; // X = scale, Y = bias for calculating the a slice from depth. See Froxelizer.
-
-	uint32_t FroxelLightIndicesSRV;
 	uint32_t EnableFroxelViz = false;
 	uint32_t EnableClusteredForward = true;
+	uint32_t FroxelizerBufferSRV;
 };
 
 class ClusteredForwardApp : public Application
@@ -113,5 +113,4 @@ private:
 	float mSunAzimuth = 45.0f;
 	float mSunElevation = 45.0f;
 	float mExposure = 2.0f;
-	bool mDepthPrepass = false;
 };

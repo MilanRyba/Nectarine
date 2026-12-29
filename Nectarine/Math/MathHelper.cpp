@@ -16,18 +16,18 @@ namespace Math {
         return levels;
     }
 
-    Int3 NumberOfThreadGroups(uint32_t inThreadsX, uint32_t inGroupSizeX, uint32_t inThreadsY, uint32_t inGroupSizeY, uint32_t inThreadsZ, uint32_t inGroupSizeZ)
+    Uint3 NumberOfThreadGroups(uint32_t inThreadsX, uint32_t inGroupSizeX, uint32_t inThreadsY, uint32_t inGroupSizeY, uint32_t inThreadsZ, uint32_t inGroupSizeZ)
     {
-        Int3 groups;
+        Uint3 groups;
         groups.x = DivideAndRoundUp(inThreadsX, inGroupSizeX);
         groups.y = DivideAndRoundUp(inThreadsY, inGroupSizeY);
         groups.z = DivideAndRoundUp(inThreadsZ, inGroupSizeZ);
         return groups;
     }
 
-    Int3 NumberOfThreadGroups(const Int3& inNumThreads, const Int3& inThreadGroupSize)
+    Uint3 NumberOfThreadGroups(const Uint3& inNumThreads, const Uint3& inThreadGroupSize)
     {
-        Int3 groups;
+        Uint3 groups;
         groups.x = DivideAndRoundUp(inNumThreads.x, inThreadGroupSize.x);
         groups.y = DivideAndRoundUp(inNumThreads.y, inThreadGroupSize.y);
         groups.z = DivideAndRoundUp(inNumThreads.z, inThreadGroupSize.z);

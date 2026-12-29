@@ -1,26 +1,17 @@
 #include "Common.hlsli"
 #include "CommonGetters.hlsli"
+#include "FroxelCommon.hlsli"
 
 #define THREAD_GROUP_SIZE 64
 #define MAX_FROXEL_LIGHT_COUNT 256
 
 struct PassConstants
 {
-    uint3 FroxelGridDim; // Dimensions of the froxel grid
-    uint FroxelAABBsSRV;
-    uint LightIndicesUAV;
-    uint FroxelRecordsUAV;
-    uint LightListIndexCounterUAV;
+    uint FroxelizerBufferSRV;
 };
 ConstantBuffer<PassConstants> cPass : register(b0);
 
-struct FroxelRecord
-{
-    uint Offset;
-    uint NumLights;
-};
-
-// Counter keeping track of how many lights intersect the cluster.
+// Group shared counter keeping track of how many lights intersect the current froxel
 groupshared uint gsVisibleLightCount;
 groupshared uint gsVisibleLightIndices[MAX_FROXEL_LIGHT_COUNT];
 
@@ -30,9 +21,11 @@ groupshared uint gsWritableLightCount;
 [numthreads(THREAD_GROUP_SIZE, 1, 1)]
 void AssignLightsCS(ComputeShaderInput In)
 {
-    uint froxel_idx = Flatten3D(In.GroupID, cPass.FroxelGridDim.xy);
+    SetFroxelizerParams(cPass.FroxelizerBufferSRV);
     
-    StructuredBuffer<AABB> FroxelAABBs = ResourceDescriptorHeap[cPass.FroxelAABBsSRV];
+    uint froxel_idx = Flatten3D(In.GroupID, Froxelizer.GridDimensions.xy);
+    
+    StructuredBuffer<AABB> FroxelAABBs = ResourceDescriptorHeap[Froxelizer.FroxelAABBsSRV];
     AABB froxel_aabb = FroxelAABBs[froxel_idx];
     
     // Initialize shared memory by the first thread in a group
@@ -71,9 +64,9 @@ void AssignLightsCS(ComputeShaderInput In)
     // Clamp the number of visible lights in case of overflow
     uint visible_light_count = min(gsVisibleLightCount, MAX_FROXEL_LIGHT_COUNT);
     
-    RWByteAddressBuffer LightListIndexCounter = ResourceDescriptorHeap[cPass.LightListIndexCounterUAV];
-    RWStructuredBuffer<FroxelRecord> FroxelRecords = ResourceDescriptorHeap[cPass.FroxelRecordsUAV];
-    RWStructuredBuffer<uint> LightIndices = ResourceDescriptorHeap[cPass.LightIndicesUAV];
+    RWByteAddressBuffer LightListIndexCounter = ResourceDescriptorHeap[Froxelizer.LightListIndexCounterUAV];
+    RWStructuredBuffer<FroxelRecord> FroxelRecords = ResourceDescriptorHeap[Froxelizer.FroxelRecordsUAV];
+    RWStructuredBuffer<uint> LightIndices = ResourceDescriptorHeap[Froxelizer.LightIndicesUAV];
     
     uint num_light_indices, stride;
     LightIndices.GetDimensions(num_light_indices, stride);
