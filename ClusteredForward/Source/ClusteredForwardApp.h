@@ -10,7 +10,6 @@
 #include "Nectarine/RHI/Device.h"
 
 #include "Nectarine/Graphics/Camera/FreeFlightManipulator.h"
-#include "Nectarine/Graphics/Camera/OrbitManipulator.h"
 
 #include "Assets/Shaders/SharedWithShaders.h"
 

@@ -227,11 +227,12 @@ void ClusteredForwardApp::Render()
 		// However for simplicity and benchmarking, we do it always.
 		mFroxelizer.FroxelizeFrustum(*context, mFrameContext);
 
-		mFroxelizer.CullLights(*context, mFrameContext, mSettings.DepthPrepass ? mDepthBuffer : nullptr);
+		Texture* depth_buffer = mSettings.DepthPrepass && mSettings.FindActiveFroxels ? mDepthBuffer : nullptr;
+		mFroxelizer.CullLights(*context, mFrameContext, depth_buffer);
 
-		// Render Opaque
+		// Render scene
 		{
-			NCR_PROFILE_GPU_SCOPE("Render Opaque", *context);
+			NCR_PROFILE_GPU_SCOPE("Render Scene", *context);
 
 			context->AddBarrier(mRenderTarget, D3D12_RESOURCE_STATE_RENDER_TARGET);
 			D3D12_RESOURCE_STATES depth_buffer_state = mSettings.DepthPrepass ? D3D12_RESOURCE_STATE_DEPTH_READ : D3D12_RESOURCE_STATE_DEPTH_WRITE;

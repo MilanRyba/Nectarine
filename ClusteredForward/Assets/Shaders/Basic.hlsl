@@ -102,6 +102,8 @@ void MSMain(
     }
 }
 
+#ifndef DEPTH_ONLY
+
 // This function could serve as some sort of shader graph in Unity or Unreal.
 // Based on the mateial that you get, output whatever (color, roughness, ...) you want into the output struct.
 // Though we would have to expose stuff like ShadingParams globally.
@@ -159,6 +161,22 @@ float4 PSMain(PixelShaderInputs inPSI) : SV_Target
     
     Shading.FroxelIdx = GetFroxelIndex(inPSI.Position.xy, LinearizeDepth(inPSI.Position.z, cView.NearPlane, cView.FarPlane));
     
+    // Debug ========
+    // ByteAddressBuffer ActiveFroxelFlags = ResourceDescriptorHeap[Froxelizer.ActiveFroxelFlagsSRV];
+    // ByteAddressBuffer ProcessedFlags = ResourceDescriptorHeap[Froxelizer.ProcessedFroxelFlagsSRV];
+    // 
+    // uint active = ActiveFroxelFlags.Load(Shading.FroxelIdx * 4);
+    // uint processed = ProcessedFlags.Load(Shading.FroxelIdx * 4);
+    // 
+    // if (active == 0)
+    //     return float4(1, 0, 0, 1);
+    // 
+    // if (processed == 0)
+    //     return float4(1, 0, 1, 1);
+    // Debug ========
+        
     float4 color = EvaluateMaterial(material_inputs);
     return color;
 }
+
+#endif // DEPTH_ONLY

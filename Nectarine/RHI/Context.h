@@ -7,6 +7,7 @@ class SyncPoint;
 class Buffer;
 class Texture;
 class RootSignature;
+class CommandSignature;
 
 enum class CommandContextState : uint8_t
 {
@@ -94,6 +95,8 @@ public:
 
 	void DispatchMesh(uint32_t inThreadGroupsX, uint32_t inThreadGroupsY = 1, uint32_t inThreadGroupsZ = 1);
 
+	void ExecuteIndirect(const CommandSignature* inCommandSignature, uint32_t inMaxCommandCount, Buffer* inArgumentBuffer, uint32_t inArgumentBufferOffset);
+
 	// TODO: Switch destination and source order (to source, destination)
 	void CopyResource(const GraphicsResource* inSource, const GraphicsResource* inDestination);
 	void CopyTexture(const Texture* inSource, const Buffer* inDestination, const Uint3& inSourceOffset, const Uint3& inSourceSize, 
@@ -101,6 +104,11 @@ public:
 	void CopyBuffer(const Buffer* inDestination, uint64_t inDestinationOffset, const Buffer* inSource, uint64_t inSourceOffset, uint64_t inSize);
 
 	void AddBarrier(GraphicsResource* inResource, D3D12_RESOURCE_STATES inNewState);
+
+	/// Add a barrier for a resource in which all unordered access view (UAV) accesses (reads or writes) 
+	/// must complete before any future UAV accesses (read or write) can begin.
+	/// Use nullptr to indicate that any UAV access could require the barrier.
+	void AddUAVBarrier(GraphicsResource* inResource = nullptr);
 	void FlushBarriers();
 
 	/// Sets all of the elements in a texture to the specified float values.
@@ -178,4 +186,14 @@ private:
 
 	RenderPassSettings mCurrentRenderPassSettings;
 	bool mIsInRenderPass = false;
+};
+
+class CommandSignature : public GraphicsObject
+{
+public:
+	CommandSignature(Device* inDevice, ID3D12CommandSignature* inCommandSignature);
+	ID3D12CommandSignature* Get() const { return mCommandSignature.Get(); }
+
+private:
+	ComPtr<ID3D12CommandSignature> mCommandSignature;
 };

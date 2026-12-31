@@ -65,7 +65,7 @@ public:
 	void FreeResourceDescriptor(ResourceView& inResourceView);
 	Descriptor GetResourceDescriptor(ResourceView inResourceView);
 
-	ComPtr<ID3DBlob> CompileShader(const char* inFileName, const char* inEntryPoint, EShaderType inType);
+	ComPtr<ID3DBlob> CompileShader(const char* inFileName, const char* inEntryPoint, EShaderType inType, Span<ShaderDefine> inDefines = {});
 
 	// TODO: This maybe should take reference to the pointer and set it to nullptr
 	SyncPoint SubmitContextWork(CommandContext* inContext);
@@ -87,8 +87,12 @@ public:
 
 	UploadRingBuffer* GetUploadRingBuffer() const { return mUploadRingBuffer; }
 
+	CommandSignature* GetDispatchCommandSignature() const { return mDispatchCommandSignature; }
+
 private:
 	void SyncFrame();
+
+	void CreateCommandSignatures();
 
 	uint32_t ConvertCommandListTypeToIndex(D3D12_COMMAND_LIST_TYPE inType);
 
@@ -121,6 +125,8 @@ private:
 
 	Ref<TempBufferManager> mTempBufferManager;
 	Ref<UploadRingBuffer> mUploadRingBuffer;
+
+	Ref<CommandSignature> mDispatchCommandSignature;
 
 	class DeferredReleaseQueue : public GraphicsObject
 	{

@@ -1,6 +1,13 @@
 #ifndef __COMMON_HLSLI__
 #define __COMMON_HLSLI__
 
+struct DispatchArguments
+{
+    uint ThreadGroupCountX;
+    uint ThreadGroupCountY;
+    uint ThreadGroupCountZ;
+};
+
 struct ComputeShaderInput
 {
     uint3 GroupID          : SV_GroupID;           // 3D index of the thread group in the dispatch.
@@ -73,6 +80,16 @@ uint Flatten2D(uint2 inCoords, uint inDimensionsX)
 uint Flatten3D(uint3 inCoords, uint2 inDimensionsXY)
 {
     return inCoords.x + (inCoords.y * inDimensionsXY.x) + (inCoords.z * inDimensionsXY.x * inDimensionsXY.y);
+}
+
+uint3 Unflatten3D(uint inIdx, uint2 inDimensionsXY)
+{
+    uint3 coords;
+    coords.z = inIdx / (inDimensionsXY.x * inDimensionsXY.y);
+    inIdx -= (coords.z * inDimensionsXY.x * inDimensionsXY.y);
+    coords.y = inIdx / inDimensionsXY.x;
+    coords.x = inIdx % inDimensionsXY.x;
+    return coords;
 }
 
 // SRGB Transfer functions

@@ -106,6 +106,8 @@ Device::Device(Window* inWindow)
     uint8_t major, minor;
     mGraphicsCapabilities.GetShaderModel(major, minor);
     mShaderCompiler = std::make_unique<ShaderCompiler>(major, minor);
+
+    CreateCommandSignatures();
 }
 
 Device::~Device()
@@ -674,9 +676,9 @@ Descriptor Device::GetResourceDescriptor(ResourceView inResourceView)
     return mResourceHeap->DescriptorFromResourceView(inResourceView);
 }
 
-ComPtr<ID3DBlob> Device::CompileShader(const char* inFileName, const char* inEntryPoint, EShaderType inType)
+ComPtr<ID3DBlob> Device::CompileShader(const char* inFileName, const char* inEntryPoint, EShaderType inType, Span<ShaderDefine> inDefines)
 {
-    return mShaderCompiler->CompileFromFile(inFileName, inEntryPoint, inType);
+    return mShaderCompiler->CompileFromFile(inFileName, inEntryPoint, inType, inDefines);
 }
 
 SyncPoint Device::SubmitContextWork(CommandContext* inContext)
@@ -725,6 +727,21 @@ void Device::SyncFrame()
 
     // If the next frame is not finished yet, wait until it is ready
     mFrameFence->CPUWait(mFrameFenceValues[mFrameIndex]);
+}
+
+void Device::CreateCommandSignatures()
+{
+    D3D12_INDIRECT_ARGUMENT_DESC argumentDesc = {};
+    argumentDesc.Type = D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH;
+
+    D3D12_COMMAND_SIGNATURE_DESC desc = {};
+    desc.ByteStride = sizeof(D3D12_DISPATCH_ARGUMENTS);
+    desc.NumArgumentDescs = 1;
+    desc.pArgumentDescs = &argumentDesc;
+
+    ID3D12CommandSignature* signature;
+    NCR_VERIFY_HR(mDevice->CreateCommandSignature(&desc, nullptr, IID_PPV_ARGS(&signature)));
+    mDispatchCommandSignature = new CommandSignature(this, signature);
 }
 
 uint32_t Device::ConvertCommandListTypeToIndex(D3D12_COMMAND_LIST_TYPE inType)

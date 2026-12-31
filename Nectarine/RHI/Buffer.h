@@ -55,6 +55,7 @@ struct BufferSettings
 		return { .Size = inNumBytes, .ElementSize = 4, .Flags = EBufferFlags::Readback };
 	}
 
+
 	uint32_t NumElements() const
 	{
 		return (uint32_t)Size / ElementSize;

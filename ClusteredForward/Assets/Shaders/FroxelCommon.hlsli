@@ -7,29 +7,52 @@
 struct FroxelizerParams
 {
     uint3 GridDimensions;    // Dimensions of the froxel grid
+    uint NumFroxels;         // Total number of froxels
     uint2 FroxelSize;        // Size in pixels of a froxel in screen space
     float2 GridParams;       // X = scale, Y = bias for calculating a froxel slice from depth
     
     // Buffer containing AABB's for each froxel as a result of froxelization.
+    // (RW)StructuredBuffer<AABB>
     uint FroxelAABBsSRV;
     uint FroxelAABBsUAV;
     
     // Buffer with flags for each froxel determining if it is active this frame.
 	// Only active froxels will be considered for light assignment.
+    // (RW)ByteAddressBuffer
     uint ActiveFroxelFlagsSRV;
     uint ActiveFroxelFlagsUAV;
     
+    // After DetectActiveFroxelsCS, ActiveFroxelFlags buffer contains information about 
+    // which froxels in the scene are currentlu active.
+    // This buffer serves as a compacted list housing 1D indices of these active froxels.
+    // (RW)StructuredBuffer<uint>
+    uint ActiveFroxelIndicesSRV;
+    uint ActiveFroxelIndicesUAV;
+    
+    // Buffer holding the arguments for an indirect dispatch, populated in CompactActiveFroxelsCS.
+    // We use indirect dispatch to launch as many thread groups as there are active froxels.
+    // X = Number of active froxels, Y = Z = 1.
+    // RWByteAddressBuffer
+    uint DispatchArgsUAV;
+    
     // Buffer for storing indices of visible lights. Each froxel builds it's own list and writes it here.
+    // (RW)StructuredBuffer<uint>
     uint LightIndicesSRV;
     uint LightIndicesUAV;
     
     // Buffer of froxel records. Used during rendering to find light indices corresponding to a particular froxel.
+    // (RW)StructuredBuffer<FroxelRecord>
     uint FroxelRecordsSRV;
     uint FroxelRecordsUAV;
     
-    // A byte address buffer with only a single uint serving as a counter.
+    // Buffer with only a single uint serving as a counter.
     // Used during light assignment pass to determine the offset for writing light indices.
+    // RWByteAddressBuffer
     uint LightListIndexCounterUAV;
+    
+    
+    uint ProcessedFroxelFlagsSRV;
+    uint ProcessedFroxelFlagsUAV;
 };
 static FroxelizerParams Froxelizer;
 

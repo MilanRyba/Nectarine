@@ -117,7 +117,7 @@ PipelineState::PipelineState(Device* inDevice, const PipelineStateSettings& inSe
 			continue;
 
 		// TODO: Have a 'shader manager' and check if the same shader was already compiled and cached
-		mShaders[i] = inDevice->CompileShader(shader_settings.Path.c_str(), shader_settings.EntryPoint.c_str(), (EShaderType)i);
+		mShaders[i] = inDevice->CompileShader(shader_settings.Path.c_str(), shader_settings.EntryPoint.c_str(), (EShaderType)i, shader_settings.Defines);
 		D3D12_SHADER_BYTECODE byte_code = { reinterpret_cast<uint8_t*>(mShaders[i]->GetBufferPointer()), mShaders[i]->GetBufferSize() };
 		switch ((EShaderType)i)
 		{

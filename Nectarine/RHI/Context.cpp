@@ -167,6 +167,14 @@ void CommandContext::DispatchMesh(uint32_t inThreadGroupsX, uint32_t inThreadGro
 	mCommandList->DispatchMesh(inThreadGroupsX, inThreadGroupsY, inThreadGroupsZ);
 }
 
+void CommandContext::ExecuteIndirect(const CommandSignature* inCommandSignature, uint32_t inMaxCommandCount, Buffer* inArgumentBuffer, uint32_t inArgumentBufferOffset)
+{
+	NCR_ASSERT(mCurrentContextState != CommandContextState::None);
+
+	FlushBarriers();
+	mCommandList->ExecuteIndirect(inCommandSignature->Get(), inMaxCommandCount, inArgumentBuffer->GetResource(), inArgumentBufferOffset, nullptr, 0);
+}
+
 void CommandContext::CopyResource(const GraphicsResource* inSource, const GraphicsResource* inDestination)
 {
 	NCR_ASSERT_MSG(inSource && inSource->GetResource(), "Source resource is invalid.");
@@ -236,6 +244,19 @@ void CommandContext::AddBarrier(GraphicsResource* inResource, D3D12_RESOURCE_STA
 	barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
 
 	inResource->SetResourceState(inNewState);
+}
+
+void CommandContext::AddUAVBarrier(GraphicsResource* inResource)
+{
+	if (mNumQueuedBarriers >= cMaxQueuedBarriers)
+	{
+		FlushBarriers();
+	}
+
+	D3D12_RESOURCE_BARRIER& barrier = mResourceBarriers[mNumQueuedBarriers];
+	mNumQueuedBarriers++;
+
+	barrier = CD3DX12_RESOURCE_BARRIER::UAV(inResource ? inResource->GetResource() : nullptr);
 }
 
 void CommandContext::FlushBarriers()
@@ -403,4 +424,9 @@ D3D12_CPU_DESCRIPTOR_HANDLE CommandContext::CreateDSV(const Texture* inTexture)
 	D3D12_CPU_DESCRIPTOR_HANDLE dsv = mDsvHeap->GetCPUDescriptorHandleForHeapStart();
 	GetD3D12Device()->CreateDepthStencilView(inTexture->GetResource(), nullptr, dsv);
 	return dsv;
+}
+
+CommandSignature::CommandSignature(Device* inDevice, ID3D12CommandSignature* inCommandSignature)
+	: GraphicsObject(inDevice), mCommandSignature(inCommandSignature)
+{
 }
