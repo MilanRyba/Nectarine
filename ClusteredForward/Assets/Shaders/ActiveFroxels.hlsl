@@ -29,11 +29,11 @@ void DetectActiveFroxelsCS(ComputeShaderInput In)
     RWByteAddressBuffer RWActiveFroxelFlags = ResourceDescriptorHeap[Froxelizer.ActiveFroxelFlagsUAV];
     
     uint byte_offset = froxel_idx * sizeof(uint);
-    // RWActiveFroxelFlags.Store(byte_offset, 1);
+    RWActiveFroxelFlags.Store(byte_offset, 1);
     
     // This slows the shader considerably, so we use the above
-    uint unused;
-    RWActiveFroxelFlags.InterlockedOr(byte_offset, 1, unused);
+    // uint unused;
+    // RWActiveFroxelFlags.InterlockedOr(byte_offset, 1, unused);
 }
 
 #define THREAD_GROUP_SIZE 256
@@ -61,9 +61,6 @@ void CompactActiveFroxelsCS(ComputeShaderInput In)
         return;
     
     // Ignore inactive froxels
-    // TODO: Could the problem be that every thread fails this condition
-    // and no one writes anything into the dispatch args buffer.
-    // Thus no light assignment shader would be launched.
     uint byte_offset = froxel_idx * sizeof(uint);
     if (ActiveFroxelFlags.Load(byte_offset) == 0)
         return;

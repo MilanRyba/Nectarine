@@ -152,29 +152,12 @@ float4 PSMain(PixelShaderInputs inPSI) : SV_Target
     float3 B = cross(Shading.GeometricNormal, T);
     float3x3 TBN = float3x3(T, B, Shading.GeometricNormal);
     Shading.Normal = normalize(mul(material_inputs.Normal, TBN));
-    // if (cPass.EnableNormalMaps)
-    // else
-    //     Shading.Normal = Shading.GeometricNormal;
         
     Shading.NoV = ClampNoV(dot(Shading.Normal, Shading.View));
     Shading.Reflected = reflect(-Shading.View, Shading.Normal);
     
     Shading.FroxelIdx = GetFroxelIndex(inPSI.Position.xy, LinearizeDepth(inPSI.Position.z, cView.NearPlane, cView.FarPlane));
     
-    // Debug ========
-    // ByteAddressBuffer ActiveFroxelFlags = ResourceDescriptorHeap[Froxelizer.ActiveFroxelFlagsSRV];
-    // ByteAddressBuffer ProcessedFlags = ResourceDescriptorHeap[Froxelizer.ProcessedFroxelFlagsSRV];
-    // 
-    // uint active = ActiveFroxelFlags.Load(Shading.FroxelIdx * 4);
-    // uint processed = ProcessedFlags.Load(Shading.FroxelIdx * 4);
-    // 
-    // if (active == 0)
-    //     return float4(1, 0, 0, 1);
-    // 
-    // if (processed == 0)
-    //     return float4(1, 0, 1, 1);
-    // Debug ========
-        
     float4 color = EvaluateMaterial(material_inputs);
     return color;
 }

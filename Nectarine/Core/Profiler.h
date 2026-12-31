@@ -68,6 +68,16 @@ struct EventData
 	int64_t mEnd = 0;
 
 	TimingHistory mHistory;
+
+	void AfterRecord()
+	{
+		mStart = mEnd = std::numeric_limits<int64_t>::max();
+	}
+
+	bool WasRecordedThisFrame() const
+	{
+		return mStart != std::numeric_limits<int64_t>::max() && mEnd != std::numeric_limits<int64_t>::max();
+	}
 };
 
 class GPUProfiler

@@ -49,10 +49,6 @@ struct FroxelizerParams
     // Used during light assignment pass to determine the offset for writing light indices.
     // RWByteAddressBuffer
     uint LightListIndexCounterUAV;
-    
-    
-    uint ProcessedFroxelFlagsSRV;
-    uint ProcessedFroxelFlagsUAV;
 };
 static FroxelizerParams Froxelizer;
 

@@ -21,7 +21,7 @@
 struct ClusteredForwardSettings
 {
 	bool DepthPrepass = true;
-	bool FindActiveFroxels = false;
+	bool FindActiveFroxels = true;
 	bool EnableFroxelViz = false;
 	bool EnableClusteredForward = true;
 

@@ -69,9 +69,18 @@ void GPUProfiler::Update()
 		for (uint32_t i = 0; i < mNumEvents; i++)
 		{
 			EventData& event = mEvents[i];
+
+			if (!event.WasRecordedThisFrame())
+			{
+				event.mHistory.RecordTiming(mFrameToReadback, 0.0f);
+				continue;
+			}
+
 			uint64_t start = queries[event.mStart];
 			uint64_t end = queries[event.mEnd];
 			event.mHistory.RecordTiming(mFrameToReadback, static_cast<float>(1000.0 * mGPUTickDelta * (end - start)));
+
+			event.AfterRecord();
 		}
 
 		mFrameToReadback++;
@@ -102,12 +111,11 @@ void GPUProfiler::DrawUI()
 		ImGui::TableHeadersRow();
 
 		const EventData* gpu_frame = GetEvent("GPU Frame");
-		// float total_gpu_time = gpu_frame->mHistory.mHistory[mFrameIndex % 64];
 		float total_gpu_time = gpu_frame->mHistory.GetAverage();
 
 		for (uint32_t i = 0; i < mNumEvents; i++)
 		{
-			const EventData& event = mEvents[i];
+			EventData& event = mEvents[i];
 
 			ImGui::TableNextRow();
 

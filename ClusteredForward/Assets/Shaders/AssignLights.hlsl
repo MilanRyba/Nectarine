@@ -31,14 +31,6 @@ void AssignLightsToFroxelsCS(ComputeShaderInput In)
     
     // Retrieve the actual froxel index
     uint froxel_idx = ActiveFroxelIndices[active_froxel_idx];
-    
-    // Debug ========
-    if (In.GroupIndex == 0)
-    {
-        RWByteAddressBuffer ProcessedFlags = ResourceDescriptorHeap[Froxelizer.ProcessedFroxelFlagsUAV];
-        ProcessedFlags.Store(froxel_idx * 4, 1);
-    }
-    // Debug ========
 #else
     uint froxel_idx = In.GroupID.x;
 #endif

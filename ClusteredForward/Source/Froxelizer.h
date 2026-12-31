@@ -63,6 +63,8 @@ private:
 	static const uint32_t cMaxLightsPerFroxel = 256;       ///< The maximum number of lights any froxel can write.
 	                                                       ///< See MAX_FROXEL_LIGHT_COUNT in AssignLights.hlsl.
 
+	/// Structure housing all data related to froxelizer in one place. This is a convenience for writing shader, 
+	/// since now we only need to send one SRV and the shader can simply retrieve whatever resource it needs.
 	struct FroxelizerParams
 	{
 		Uint3 GridDimensions;    ///< Dimensions of the froxel grid
@@ -108,10 +110,6 @@ private:
 		/// Used during light assignment pass to determine the offset for writing light indices.
 		/// RWByteAddressBuffer
 		uint32_t LightListIndexCounterUAV;
-
-
-		uint32_t ProcessedFroxelFlagsSRV;
-		uint32_t ProcessedFroxelFlagsUAV;
 	} mParams;
 	Ref<Buffer> mFroxelizerBuffer;
 
@@ -137,9 +135,7 @@ private:
 	Ref<Buffer> mFroxelRecords;
 	Ref<Buffer> mLightListIndexCounter;
 
-	// Debug
-	Ref<Buffer> mProcessedFroxelFlags;
-
+	/// Statistics and their readback
 
 	static const int cFrameLatency = 2;
 
