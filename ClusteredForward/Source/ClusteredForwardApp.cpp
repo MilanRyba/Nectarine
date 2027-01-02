@@ -223,12 +223,16 @@ void ClusteredForwardApp::Render()
 			context->EndRenderPass();
 		}
 
-		// This should only be done when we resize the screen (or other parameters change, e.g. the near plane).
-		// However for simplicity and benchmarking, we do it always.
-		mFroxelizer.FroxelizeFrustum(*context, mFrameContext);
+		// Passes for culling lights using froxels
+		if (mSettings.EnableClusteredForward)
+		{
+			// This should only be done when we resize the screen (or other parameters change, e.g. the near plane).
+			// However for simplicity and benchmarking, we do it always.
+			mFroxelizer.FroxelizeFrustum(*context, mFrameContext);
 
-		Texture* depth_buffer = mSettings.DepthPrepass && mSettings.FindActiveFroxels ? mDepthBuffer : nullptr;
-		mFroxelizer.CullLights(*context, mFrameContext, depth_buffer);
+			Texture* depth_buffer = mSettings.DepthPrepass && mSettings.FindActiveFroxels ? mDepthBuffer : nullptr;
+			mFroxelizer.CullLights(*context, mFrameContext, depth_buffer);
+		}
 
 		// Render scene
 		{

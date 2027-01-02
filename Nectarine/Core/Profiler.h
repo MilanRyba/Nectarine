@@ -9,7 +9,10 @@ extern class GPUProfiler gGPUProfiler;
 extern class CPUProfiler gCPUProfiler;
 
 #define NCR_UPDATE_PROFILERS() gGPUProfiler.Update(); gCPUProfiler.Update();
-#define NCR_DRAW_PROFILERS() gGPUProfiler.DrawUI(); gCPUProfiler.DrawUI();
+
+void DrawProfilers();
+
+#define NCR_DRAW_PROFILERS() DrawProfilers();
 
 #define NCR_PROFILE_GPU_SCOPE(...) GPUProfileScope NCR_CONCAT(profiler, __COUNTER__)(__VA_ARGS__)
 #define NCR_PROFILE_CPU_SCOPE(...) CPUProfileScope NCR_CONCAT(profiler, __COUNTER__)(__VA_ARGS__)

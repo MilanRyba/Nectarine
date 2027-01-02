@@ -139,7 +139,7 @@ private:
 
 	static const int cFrameLatency = 2;
 
-	bool mReadbackFroxelRecords = true;
+	bool mGatherStatistics = true;
 
 	struct FroxelReadbackSlot
 	{

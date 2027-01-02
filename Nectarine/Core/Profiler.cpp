@@ -13,6 +13,8 @@ CPUProfiler gCPUProfiler;
 
 static const uint32_t MaxProfiles = 64;
 
+static bool sShowProfiler = true;
+
 void GPUProfiler::Initialize(Device* inDevice)
 {
 	mDevice = inDevice;
@@ -94,14 +96,13 @@ void GPUProfiler::Update()
 
 void GPUProfiler::DrawUI()
 {
-	ImGui::Begin("Profiler");
 	ImGui::PushID("GPU");
 
 	ImGui::SeparatorText("GPU Profiler");
 
 	ImGui::Checkbox("Pause", &mIsPaused);
 
-	if (ImGui::BeginTable("ProfilerTable", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders))
+	if (ImGui::BeginTable("ProfilerTable", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders | ImGuiTableFlags_Resizable))
 	{
 		ImGui::TableSetupColumn("Event");
 		ImGui::TableSetupColumn("Last (ms)");
@@ -142,9 +143,7 @@ void GPUProfiler::DrawUI()
 	}
 	
 	ImGui::PopID();
-	ImGui::End();
 }
-
 
 void CPUProfiler::Initialize()
 {
@@ -186,14 +185,13 @@ void CPUProfiler::Update()
 
 void CPUProfiler::DrawUI()
 {
-	ImGui::Begin("Profiler");
 	ImGui::PushID("CPU");
 
 	ImGui::SeparatorText("CPU Profiler");
 
 	ImGui::Checkbox("Pause", &mIsPaused);
 
-	if (ImGui::BeginTable("ProfilerTable", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders))
+	if (ImGui::BeginTable("ProfilerTable", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders | ImGuiTableFlags_Resizable))
 	{
 		ImGui::TableSetupColumn("Event");
 		ImGui::TableSetupColumn("Avg64 (ms)");
@@ -220,7 +218,6 @@ void CPUProfiler::DrawUI()
 	}
 
 	ImGui::PopID();
-	ImGui::End();
 }
 
 CPUProfileScope::CPUProfileScope(std::string_view inName)
@@ -324,4 +321,28 @@ void GPUProfiler::QueryHeap::WaitForResolvedFrame(uint32_t inFrameIndex)
 
 	NCR_VERIFY_HR(mResolveFence->SetEventOnCompletion(inFrameIndex, mResolveWaitEvent));
 	WaitForSingleObjectEx(mResolveWaitEvent, INFINITE, false);
+}
+
+void DrawProfilers()
+{
+	if (ImGui::BeginMainMenuBar())
+	{
+		if (ImGui::BeginMenu("Profiler"))
+		{
+			ImGui::MenuItem("Profiler", nullptr, &sShowProfiler);
+			ImGui::EndMenu();
+		}
+
+		ImGui::EndMainMenuBar();
+	}
+
+	if (sShowProfiler == false)
+		return;
+
+	ImGui::Begin("Profiler", &sShowProfiler);
+
+	gGPUProfiler.DrawUI();
+	gCPUProfiler.DrawUI();
+
+	ImGui::End();
 }

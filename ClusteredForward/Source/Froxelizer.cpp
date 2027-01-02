@@ -154,6 +154,9 @@ uint32_t Froxelizer::PrepareForShading(CommandContext& inContext) const
 
 void Froxelizer::StashReadbackSync(const SyncPoint& inSyncPoint)
 {
+	if (mGatherStatistics == false)
+		return;
+
 	mReadbackSlots[mCurrentSlot % cFrameLatency].Sync = inSyncPoint;
 	mCurrentSlot++;
 }
@@ -167,22 +170,18 @@ void Froxelizer::DrawUI()
 		ImGui::Indent();
 
 		bool dirty = false;
-
 		dirty |= ImGui::SliderInt("Froxel Screen Size", &mFroxelScreenSize, 8, 64);
 		dirty |= ImGui::SliderInt("Num Froxels Z", &mNumFroxelsZ, 8, 64);
 
 		if (dirty)
 			UpdateResources();
 
-		ImGui::Checkbox("Gather Statistics", &mReadbackFroxelRecords);
-		ImGui::SameLine();
-		ImGuiHelper::HelpMarker(
+		ImGui::Checkbox("Gather Statistics", &mGatherStatistics);
+		ImGuiHelper::AddTooltip(
 			"Enabling this setting reads back data from the GPU to calculate statistics about the light assignment pass.");
 
 		ImGui::SeparatorText("Statistics");
 		ImGui::Spacing();
-
-		ImGui::Text("Dispatch Args: (X: %u, Y: %u, Z: %u)", mStats.DispatchArgs.x, mStats.DispatchArgs.y, mStats.DispatchArgs.z);
 
 		// Buffer utilizations
 		float bufferUtilization = mStats.TotalLightIndices > 0
@@ -203,13 +202,13 @@ void Froxelizer::DrawUI()
 		ImGui::SeparatorText("Froxel Statistics");
 
 		ImGui::Text("Grid Dimensions: (%u, %u, %u)", mParams.GridDimensions.x, mParams.GridDimensions.y, mParams.GridDimensions.z);
+		ImGui::Text("Active Froxels: %u", mStats.DispatchArgs.x);
 		ImGui::Text("Total Froxels: %u", mStats.TotalNumFroxels);
 		ImGui::Text("Average Lights per Froxel: %.2f", mStats.AverageLightsPerFroxel);
 		ImGui::Text("Maximum Lights in a Froxel: %u", mStats.MaxLightsInFroxel);
 		ImGui::Text("Empty Froxels: %u (%.1f%%)", mStats.EmptyFroxels, emptyFroxelPercentage);
 
 		ImGui::PlotHistogram("Lights per froxel", mStats.Histogram.data(), (int)mStats.Histogram.size(), 0, nullptr, 0.0f, FLT_MAX, ImVec2(0, 125));
-
 		ImGui::SliderInt("Histogram Bins", &mNumHistogramBins, 32, 256);
 
 		ImGui::Unindent();
@@ -229,7 +228,6 @@ void Froxelizer::DetermineActiveFroxels(CommandContext& inContext, const FrameCo
 	{
 		NCR_PROFILE_GPU_SCOPE("Detect Active Froxels", inContext);
 
-		// TODO: Is the DEPTH_READ state flag needed?
 		inContext.AddBarrier(inDepthBuffer, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 		inContext.AddBarrier(mActiveFroxelFlags, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
@@ -309,9 +307,10 @@ void Froxelizer::AssignLightsToFroxels(CommandContext& inContext, const FrameCon
 			inContext.Dispatch(mStats.TotalNumFroxels, 1, 1);
 	}
 
-	// Readback froxel records and indirect dispatch args for debugging
+	// Readback froxel records and indirect dispatch args for debug informations
+	if (mGatherStatistics)
 	{
-		NCR_PROFILE_GPU_SCOPE("Readback", inContext);
+		NCR_PROFILE_GPU_SCOPE("Readback Froxel Stats", inContext);
 
 		inContext.AddBarrier(mFroxelRecords, D3D12_RESOURCE_STATE_COPY_SOURCE);
 		inContext.AddBarrier(mDispatchArguments, D3D12_RESOURCE_STATE_COPY_SOURCE);
@@ -334,39 +333,43 @@ void Froxelizer::GatherStatistics()
 		if (!readback.Sync.IsComplete())
 			break;
 
-		const FroxelRecord* data = (const FroxelRecord*)readback.ReadbackBuffer->GetMappedData();
-
-		std::array<uint32_t, cMaxLightsPerFroxel + 1> histogram{};
-
-		mStats.TotalLightIndicesUsed = 0;
-		mStats.MaxLightsInFroxel = 0;
-		mStats.EmptyFroxels = 0;
-
-		for (uint32_t i = 0; i < mStats.TotalNumFroxels; i++)
+		if (mGatherStatistics)
 		{
-			const FroxelRecord& record = data[i];
-			const uint32_t lightCount = record.NumLights;
+			// Read froxel records first
+			const FroxelRecord* data = (const FroxelRecord*)readback.ReadbackBuffer->GetMappedData();
 
-			// Protect against unexpected values.
-			if (lightCount > cMaxLightsPerFroxel)
-				continue;
+			std::array<uint32_t, cMaxLightsPerFroxel + 1> histogram{};
 
-			histogram[lightCount]++;
+			mStats.TotalLightIndicesUsed = 0;
+			mStats.MaxLightsInFroxel = 0;
+			mStats.EmptyFroxels = 0;
 
-			mStats.TotalLightIndicesUsed += lightCount;
-			mStats.MaxLightsInFroxel = Math::Max(mStats.MaxLightsInFroxel, lightCount);
-			mStats.EmptyFroxels += lightCount == 0 ? 1 : 0;
+			for (uint32_t i = 0; i < mStats.TotalNumFroxels; i++)
+			{
+				const FroxelRecord& record = data[i];
+				const uint32_t lightCount = record.NumLights;
+
+				// Protect against unexpected values.
+				if (lightCount > cMaxLightsPerFroxel)
+					continue;
+
+				histogram[lightCount]++;
+
+				mStats.TotalLightIndicesUsed += lightCount;
+				mStats.MaxLightsInFroxel = Math::Max(mStats.MaxLightsInFroxel, lightCount);
+				mStats.EmptyFroxels += lightCount == 0 ? 1 : 0;
+			}
+			mStats.AverageLightsPerFroxel = (float)mStats.TotalLightIndicesUsed / (mStats.TotalNumFroxels);
+
+			mStats.Histogram.resize(mNumHistogramBins + 1);
+			for (uint32_t i = 0; i < mStats.Histogram.size(); ++i)
+			{
+				mStats.Histogram[i] = static_cast<float>(histogram[i]);
+			}
+
+			const Uint3* args = (const Uint3*)(readback.ReadbackBuffer->GetMappedData() + mStats.TotalNumFroxels * sizeof(FroxelRecord));
+			mStats.DispatchArgs = args[0];
 		}
-		mStats.AverageLightsPerFroxel = (float)mStats.TotalLightIndicesUsed / (mStats.TotalNumFroxels);
-
-		mStats.Histogram.resize(mNumHistogramBins + 1);
-		for (uint32_t i = 0; i < mStats.Histogram.size(); ++i)
-		{
-			mStats.Histogram[i] = static_cast<float>(histogram[i]);
-		}
-
-		const Uint3* args = (const Uint3*)(readback.ReadbackBuffer->GetMappedData() + mStats.TotalNumFroxels * sizeof(FroxelRecord));
-		mStats.DispatchArgs = args[0];
 
 		mSlotToReadback++;
 	}
