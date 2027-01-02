@@ -75,6 +75,8 @@ private:
 	void GeneratePointLights();
 	void DrawGenerateLightsSettings();
 
+	void MakeScreenshot(Texture* inSource, const wchar_t* inFileName);
+
 	RenderView mMainView;
 	FreeFlightManipulator mFreeFlightMan;
 
@@ -112,4 +114,7 @@ private:
 	float mSunAzimuth = 45.0f;
 	float mSunElevation = 45.0f;
 	float mExposure = 2.0f;
+
+	bool mMakeScreenshot = false;
+	std::string mScreenshotName = "Render.png";
 };

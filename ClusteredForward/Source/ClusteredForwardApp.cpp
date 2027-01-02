@@ -12,6 +12,7 @@
 #include "Mesh/MeshLoader.h"
 #include <random>
 #include "Graphics/ImGuiHelper.h"
+#include <DirectXTex.h>
 
 ClusteredForwardApp::ClusteredForwardApp()
 {
@@ -162,6 +163,20 @@ void ClusteredForwardApp::Update()
 			ImGuiHelper::AddTooltip(
 				"Display a heatmap showing how many lights each point in the scene has evaluated.\n"
 				"(Blue (1 light) -> Cyan -> Green -> Yellow -> Red (32+ lights))");
+
+			ImGui::Separator();
+
+			char buffer[256];
+			memcpy(buffer, mScreenshotName.c_str(), mScreenshotName.size() + 1);
+			if (ImGui::InputText("Screenshot Name", buffer, 255))
+			{
+				mScreenshotName = buffer;
+			}
+
+			if (ImGui::Button("Screenshot"))
+			{
+				mMakeScreenshot = true;
+			}
 		}
 
 		DrawGenerateLightsSettings();
@@ -311,6 +326,12 @@ void ClusteredForwardApp::Render()
 	SyncPoint sync = mDevice->SubmitContextWork(context);
 
 	mFroxelizer.StashReadbackSync(sync);
+
+	if (mMakeScreenshot)
+	{
+		mMakeScreenshot = false;
+		MakeScreenshot(mDevice->GetSwapChain()->GetCurrentBackBuffer(), TO_WSTRING(mScreenshotName.c_str()));
+	}
 }
 
 void ClusteredForwardApp::AfterResize()
@@ -567,6 +588,42 @@ void ClusteredForwardApp::DrawGenerateLightsSettings()
 
 		ImGui::Unindent();
 	}
+}
+
+void ClusteredForwardApp::MakeScreenshot(Texture* inSource, const wchar_t* inFileName)
+{
+	CommandContext* screenshot_context = mDevice->AllocateCommandContext(D3D12_COMMAND_LIST_TYPE_DIRECT);
+
+	D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint = {};
+	D3D12_RESOURCE_DESC desc = inSource->GetResource()->GetDesc();
+	uint64_t total_bytes;
+	mDevice->GetDevice()->GetCopyableFootprints(&desc, 0, 1, 0, &footprint, nullptr, nullptr, &total_bytes);
+	Ref<Buffer> screenshot_buffer = mDevice->CreateBuffer(
+		BufferSettings::CreateReadback(footprint.Footprint.RowPitch * footprint.Footprint.Height), "Screenshot buffer");
+
+	screenshot_context->AddBarrier(inSource, D3D12_RESOURCE_STATE_COPY_SOURCE);
+	screenshot_context->CopyTexture(inSource, screenshot_buffer, Uint3::Zero(), Uint3((uint32_t)desc.Width, (uint32_t)desc.Height, 1));
+
+	SyncPoint sync = mDevice->SubmitContextWork(screenshot_context);
+	sync.Wait();
+
+	uint8_t* data = screenshot_buffer->GetMappedData();
+	uint64_t size = screenshot_buffer->GetSize();
+
+	DirectX::ScratchImage image;
+	image.Initialize2D(DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, inSource->GetWidth(), inSource->GetHeight(), inSource->GetArraySize(), 1);
+
+	uint32_t target_offset = 0;
+	uint32_t image_row_pitch = inSource->GetWidth() * 4;
+	for (uint32_t i = 0; i < inSource->GetHeight(); i++)
+	{
+		memcpy(image.GetPixels() + target_offset, data, image_row_pitch);
+		data += footprint.Footprint.RowPitch;
+		target_offset += image_row_pitch;
+	}
+
+	NCR_VERIFY_HR(DirectX::SaveToWICFile(image.GetImages(), image.GetImageCount(), DirectX::WIC_FLAGS_NONE,
+		DirectX::GetWICCodec(DirectX::WIC_CODEC_PNG), inFileName));
 }
 
 ENTRY_POINT(ClusteredForwardApp)
